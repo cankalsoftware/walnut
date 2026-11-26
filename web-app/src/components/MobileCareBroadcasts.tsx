@@ -3,6 +3,348 @@ import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import { WebHelpButton } from './HelpModal';
 
+const ADMIN_MAP_PROVIDER_OPTIONS = [
+  {
+    id: 'esri_satellite',
+    label: 'Esri World Imagery (Free Satellite • No Key Required)',
+    isFreeNoKey: true,
+    note: 'Real aerial satellite photos of fields & trees. 100% free, zero API key needed.',
+  },
+  {
+    id: 'openfreemap',
+    label: 'OpenFreeMap (100% Free Vector / Open Map • No Key Required)',
+    isFreeNoKey: true,
+    note: 'Uses free OpenFreeMap Liberty style & OSM HOT tiles. Zero API key, unlimited map views.',
+  },
+  {
+    id: 'osm_standard',
+    label: 'OpenStreetMap / OSMaps (Free Roads & Villages • No Key)',
+    isFreeNoKey: true,
+    note: 'OpenStreetMap community road, farm-track & village map with zero key required.',
+  },
+  {
+    id: 'opentopomap',
+    label: 'OpenTopoMap (Free Terrain & Contours • No Key)',
+    isFreeNoKey: true,
+    note: 'Topographic elevation contours for hillside drainage & irrigation setup.',
+  },
+  {
+    id: 'google_hybrid',
+    label: 'Google Maps Hybrid (Satellite + Road Labels • Optional Key)',
+    isFreeNoKey: false,
+    note: 'Google Satellite + roads. Add an optional Google Static Maps key below if desired.',
+  },
+] as const;
+
+export function AdminMapServiceSection({
+  hasConvex,
+  careDefaults,
+  onChangeMapProvider,
+  onChangeApiKey,
+  onSaveLocal,
+  onNotice,
+  styles,
+}: {
+  hasConvex: boolean;
+  careDefaults: {
+    irrigationIntervalDays: number;
+    targetSoilMoisturePct: number;
+    chillHoursTarget: number;
+    nitrogenCutoffDate: string;
+    harvestHullSplitPct: number;
+    dailyGuidanceNote: string;
+    mapProvider?: string;
+    googleMapsApiKey?: string;
+  };
+  onChangeMapProvider: (provider: string) => void;
+  onChangeApiKey: (key: string) => void;
+  onSaveLocal: () => void;
+  onNotice: (msg: string) => void;
+  styles: Record<string, React.CSSProperties>;
+}) {
+  if (hasConvex) {
+    return (
+      <LiveAdminMapServiceSection
+        careDefaults={careDefaults}
+        onChangeMapProvider={onChangeMapProvider}
+        onChangeApiKey={onChangeApiKey}
+        onSaveLocal={onSaveLocal}
+        onNotice={onNotice}
+        styles={styles}
+      />
+    );
+  }
+  return (
+    <AdminMapServiceCardUI
+      hasConvex={false}
+      liveCloudDefaults={null}
+      careDefaults={careDefaults}
+      onChangeMapProvider={onChangeMapProvider}
+      onChangeApiKey={onChangeApiKey}
+      onPushActivate={async () => {
+        onSaveLocal();
+        onNotice('Saved Map Service locally (connect Convex to push live to mobile devices).');
+        return { ok: true, message: 'Saved locally (Convex offline demo mode).' };
+      }}
+      styles={styles}
+    />
+  );
+}
+
+function LiveAdminMapServiceSection({
+  careDefaults,
+  onChangeMapProvider,
+  onChangeApiKey,
+  onSaveLocal,
+  onNotice,
+  styles,
+}: {
+  careDefaults: {
+    irrigationIntervalDays: number;
+    targetSoilMoisturePct: number;
+    chillHoursTarget: number;
+    nitrogenCutoffDate: string;
+    harvestHullSplitPct: number;
+    dailyGuidanceNote: string;
+    mapProvider?: string;
+    googleMapsApiKey?: string;
+  };
+  onChangeMapProvider: (provider: string) => void;
+  onChangeApiKey: (key: string) => void;
+  onSaveLocal: () => void;
+  onNotice: (msg: string) => void;
+  styles: Record<string, React.CSSProperties>;
+}) {
+  const liveCloudDefaults = useQuery(anyApi.careBroadcasts.getCareDefaults) as
+    | {
+        mapProvider?: string;
+        googleMapsApiKey?: string;
+        updatedByAdminAtMs?: number;
+      }
+    | null
+    | undefined;
+  const publishMutation = useMutation(anyApi.careBroadcasts.publishCareDefaults);
+
+  return (
+    <AdminMapServiceCardUI
+      hasConvex
+      liveCloudDefaults={liveCloudDefaults ?? null}
+      careDefaults={careDefaults}
+      onChangeMapProvider={onChangeMapProvider}
+      onChangeApiKey={onChangeApiKey}
+      onPushActivate={async () => {
+        onSaveLocal();
+        const selectedId = careDefaults.mapProvider || 'esri_satellite';
+        const chosenMeta =
+          ADMIN_MAP_PROVIDER_OPTIONS.find((p) => p.id === selectedId) ??
+          ADMIN_MAP_PROVIDER_OPTIONS[0];
+        try {
+          await publishMutation({
+            irrigationIntervalDays: careDefaults.irrigationIntervalDays,
+            targetSoilMoisturePct: careDefaults.targetSoilMoisturePct,
+            chillHoursTarget: careDefaults.chillHoursTarget,
+            nitrogenCutoffMonthDay: careDefaults.nitrogenCutoffDate,
+            harvestHullSplitPct: careDefaults.harvestHullSplitPct,
+            dailyGuidanceNote: careDefaults.dailyGuidanceNote,
+            mapProvider: selectedId,
+            googleMapsApiKey: careDefaults.googleMapsApiKey?.trim() || undefined,
+          });
+          const msg = `✓ Pushed & Active on Front End: ${chosenMeta.label}`;
+          onNotice(msg);
+          return { ok: true, message: msg };
+        } catch (err) {
+          const msg = `Push failed: ${err instanceof Error ? err.message : 'Check admin login or run npx convex dev to sync schema'}`;
+          onNotice(msg);
+          return { ok: false, message: msg };
+        }
+      }}
+      styles={styles}
+    />
+  );
+}
+
+function AdminMapServiceCardUI({
+  hasConvex,
+  liveCloudDefaults,
+  careDefaults,
+  onChangeMapProvider,
+  onChangeApiKey,
+  onPushActivate,
+  styles,
+}: {
+  hasConvex: boolean;
+  liveCloudDefaults: {
+    mapProvider?: string;
+    googleMapsApiKey?: string;
+    updatedByAdminAtMs?: number;
+  } | null;
+  careDefaults: {
+    mapProvider?: string;
+    googleMapsApiKey?: string;
+  };
+  onChangeMapProvider: (provider: string) => void;
+  onChangeApiKey: (key: string) => void;
+  onPushActivate: () => Promise<{ ok: boolean; message: string }>;
+  styles: Record<string, React.CSSProperties>;
+}) {
+  const [pushing, setPushing] = useState(false);
+  const [pushResult, setPushResult] = useState<{
+    ok: boolean;
+    message: string;
+    at: string;
+  } | null>(null);
+
+  const selectedId = careDefaults.mapProvider || 'esri_satellite';
+  const selectedMeta =
+    ADMIN_MAP_PROVIDER_OPTIONS.find((p) => p.id === selectedId) ??
+    ADMIN_MAP_PROVIDER_OPTIONS[0];
+  const activeCloudMeta = liveCloudDefaults?.mapProvider
+    ? ADMIN_MAP_PROVIDER_OPTIONS.find(
+        (p) => p.id === liveCloudDefaults.mapProvider
+      ) ?? null
+    : null;
+
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        marginBottom: 14,
+        padding: 14,
+        borderRadius: 12,
+        border: '1.5px solid #9bc486',
+        backgroundColor: '#f3f8ef',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <label style={{ ...styles.label, marginBottom: 0 }}>
+          Orchard Map Service Provider (Synced to Mobile &amp; Web Front End)
+        </label>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 800,
+            padding: '3px 9px',
+            borderRadius: 999,
+            backgroundColor: selectedMeta.isFreeNoKey ? '#dcfce7' : '#fef3c7',
+            color: selectedMeta.isFreeNoKey ? '#14532d' : '#92400e',
+            border: selectedMeta.isFreeNoKey
+              ? '1px solid #86efac'
+              : '1px solid #fcd34d',
+          }}
+        >
+          {selectedMeta.isFreeNoKey
+            ? 'FREE • NO API KEY NEEDED'
+            : 'OPTIONAL API KEY'}
+        </span>
+      </div>
+
+      <select
+        style={{ ...styles.input, marginBottom: 8 }}
+        value={selectedId}
+        onChange={(e) => onChangeMapProvider(e.target.value)}
+      >
+        {ADMIN_MAP_PROVIDER_OPTIONS.map((opt) => (
+          <option key={opt.id} value={opt.id}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+
+      <div
+        style={{
+          fontSize: 12,
+          color: '#294A1F',
+          lineHeight: 1.45,
+          marginBottom: 10,
+        }}
+      >
+        {selectedMeta.note}
+      </div>
+
+      <label style={styles.label}>
+        Optional Map API Key (Leave Blank for Free Maps / OpenFreeMap / OSMaps)
+      </label>
+      <input
+        type="text"
+        style={{ ...styles.input, marginBottom: 10 }}
+        value={careDefaults.googleMapsApiKey || ''}
+        onChange={(e) => onChangeApiKey(e.target.value)}
+        placeholder="Not needed for Free Maps — optional AIza... key for Google Hybrid/Static"
+      />
+
+      <button
+        type="button"
+        style={{
+          ...styles.primaryBtn,
+          backgroundColor: pushing ? '#6d8f5d' : '#256029',
+        }}
+        disabled={pushing}
+        onClick={async () => {
+          setPushing(true);
+          const res = await onPushActivate();
+          setPushing(false);
+          setPushResult({
+            ok: res.ok,
+            message: res.message,
+            at: new Date().toLocaleTimeString(),
+          });
+        }}
+      >
+        {pushing
+          ? 'Pushing Map Service to Front End...'
+          : 'Push & Activate Map Service on Front End'}
+      </button>
+
+      {pushResult && (
+        <div
+          style={{
+            marginTop: 10,
+            padding: '10px 12px',
+            borderRadius: 9,
+            fontSize: 12.5,
+            fontWeight: 700,
+            backgroundColor: pushResult.ok ? '#dcfce7' : '#fef2f2',
+            border: pushResult.ok
+              ? '1px solid #4ade80'
+              : '1px solid #fca5a5',
+            color: pushResult.ok ? '#14532d' : '#991b1b',
+          }}
+        >
+          {pushResult.message} ({pushResult.at})
+        </div>
+      )}
+
+      {hasConvex && activeCloudMeta && (
+        <div
+          style={{
+            marginTop: 8,
+            padding: '8px 10px',
+            borderRadius: 8,
+            backgroundColor: '#ffffff',
+            border: '1px solid #cfe3c4',
+            fontSize: 11.5,
+            color: '#25421b',
+          }}
+        >
+          <strong>Live Cloud Front-End Active Map:</strong> {activeCloudMeta.label}
+          {liveCloudDefaults?.updatedByAdminAtMs
+            ? ` • Last synced ${new Date(liveCloudDefaults.updatedByAdminAtMs).toLocaleString()}`
+            : ''}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface CareCardItem {
   _id?: string;
   slug: string;
@@ -145,6 +487,8 @@ export function CareDefaultsPublishButton({
     nitrogenCutoffDate: string;
     harvestHullSplitPct: number;
     dailyGuidanceNote: string;
+    mapProvider?: string;
+    googleMapsApiKey?: string;
   };
   onSaveLocal: () => void;
   onNotice: (msg: string) => void;
@@ -188,6 +532,8 @@ function LiveCareDefaultsPublishButton({
     nitrogenCutoffDate: string;
     harvestHullSplitPct: number;
     dailyGuidanceNote: string;
+    mapProvider?: string;
+    googleMapsApiKey?: string;
   };
   onSaveLocal: () => void;
   onNotice: (msg: string) => void;
@@ -208,6 +554,8 @@ function LiveCareDefaultsPublishButton({
             nitrogenCutoffMonthDay: careDefaults.nitrogenCutoffDate,
             harvestHullSplitPct: careDefaults.harvestHullSplitPct,
             dailyGuidanceNote: careDefaults.dailyGuidanceNote,
+            mapProvider: careDefaults.mapProvider || 'esri_satellite',
+            googleMapsApiKey: careDefaults.googleMapsApiKey?.trim() || undefined,
           });
           onNotice(
             res.pushedBannerNotification

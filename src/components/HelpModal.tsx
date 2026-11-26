@@ -19,7 +19,7 @@ export interface MobileHelpContent {
 
 export function HelpButton({
   help,
-  size = 20,
+  size = 22,
 }: {
   help: MobileHelpContent;
   size?: number;
@@ -32,7 +32,7 @@ export function HelpButton({
         accessibilityLabel={`Help: ${help.title}`}
         onPress={() => setVisible(true)}
         style={styles.iconBtn}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       >
         <Ionicons
           name="help-circle-outline"
@@ -69,6 +69,7 @@ export function HelpButton({
               <TouchableOpacity
                 onPress={() => setVisible(false)}
                 style={styles.closeBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Text style={styles.closeText}>Done</Text>
               </TouchableOpacity>
@@ -99,8 +100,12 @@ export function HelpButton({
 
 const styles = StyleSheet.create({
   iconBtn: {
-    padding: 4,
+    minWidth: 42,
+    minHeight: 42,
+    padding: 8,
     borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Colors.walnutGreen[100],
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
@@ -142,13 +147,17 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   closeBtn: {
+    minHeight: 42,
+    minWidth: 68,
     backgroundColor: Colors.walnutGreen[100],
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   closeText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     color: Colors.walnutGreen[800],
   },

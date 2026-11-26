@@ -7,29 +7,57 @@ import {
   Modal,
   TextInput,
   ScrollView,
-  Linking,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '../theme/colors';
+import { computeExpectedOrchardBlockYield } from '../data/walnutLifecycle';
 import {
   OrchardFieldBlock,
   QuadrantSample,
   useWalnutCloud,
 } from '../providers/ConvexClerkProvider';
+
+function formatAreaConversions(areaHa: number) {
+  const safeHa = Number.isFinite(areaHa) && areaHa > 0 ? areaHa : 0;
+  const acres = safeHa * 2.47105;
+  const sqMeters = Math.round(safeHa * 10000);
+  const sqKm = safeHa * 0.01;
+  const sqFeet = Math.round(safeHa * 107639.1);
+  const sqMiles = safeHa * 0.003861;
+  return {
+    acresText: acres.toFixed(2),
+    sqMetersText: sqMeters.toLocaleString(),
+    sqKmText: sqKm.toFixed(4),
+    sqFeetText: sqFeet.toLocaleString(),
+    sqMilesText: sqMiles.toFixed(5),
+  };
+}
+
+const AREA_UNITS_HELP = {
+  title: 'Hectare (ha) vs. Acre Land Measurements',
+  whatItDoes:
+    'Explains land area units across Metric (m², km²) and Imperial (ft², mi²) systems so growers worldwide can enter exact orchard block sizes.',
+  howToDoIt: [
+    '1 Hectare (ha) = a 100m × 100m square = 10,000 m² = 0.01 km² = 2.471 acres = 107,639 ft² = 0.003861 mi².',
+    '1 Acre (ac) = 0.4047 ha = 4,047 m² = 0.004047 km² = 43,560 ft² = 0.001563 mi² (1/640 mi²).',
+    'Quick convert from Acres to Hectares: divide your acres by 2.471 (e.g. 5 acres ÷ 2.471 = 2.02 ha).',
+  ],
+  whatToExpect:
+    'Orchard density (5m × 5m = 400 trees/ha ≈ 162 trees/acre) and expected block yield recalculate live when you update area.',
+};
 import {
   BoundaryPin,
   buildFieldSections,
   computePolygonMetrics,
   computeTreeSpacingGuidance,
   DEFAULT_TREE_SPACING_METERS,
-  generateRectPinsFromCenter,
   MAX_TREES_PER_SECTION,
-  parseLatLngText,
 } from '../utils/orchardGeometry';
 import { HelpButton } from './HelpModal';
 import { FieldGoogleMapPicker } from './FieldGoogleMapPicker';
+import { FieldNeighborhoodSnapshot } from './FieldNeighborhoodSnapshot';
 
 const VARIETIES: OrchardFieldBlock['variety'][] = [
   'Chandler',
@@ -60,10 +88,15 @@ export function OrchardFieldsSection() {
   const {
     isSignedIn,
     fields,
+    recordedScans,
     addOrchardField,
     updateOrchardField,
     updateQuadrantSample,
     attachQuadrantEvidenceBlob,
+    liveWeather,
+    isFetchingWeather,
+    refreshOrchardLiveWeather,
+    updateCareSetup,
   } = useWalnutCloud();
 
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
@@ -75,6 +108,7 @@ export function OrchardFieldsSection() {
   const [fieldModalVisible, setFieldModalVisible] = useState(false);
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
   const [fName, setFName] = useState('');
+  const [fLocationName, setFLocationName] = useState('');
   const [fVariety, setFVariety] =
     useState<OrchardFieldBlock['variety']>('Chandler');
   const [fTreeCount, setFTreeCount] = useState('100');
@@ -85,8 +119,9 @@ export function OrchardFieldsSection() {
   );
   const [fDensity, setFDensity] =
     useState<OrchardFieldBlock['canopyDensity']>('standard');
-  const [fLat, setFLat] = useState('');
-  const [fLng, setFLng] = useState('');
+  const [fCenterLat, setFCenterLat] = useState<number | undefined>(38.5449);
+  const [fCenterLng, setFCenterLng] = useState<number | undefined>(-121.7405);
+  const [fBoundaryPins, setFBoundaryPins] = useState<BoundaryPin[]>([]);
   const [fNote, setFNote] = useState('');
 
   // Quadrant Editor Modal state
@@ -98,26 +133,25 @@ export function OrchardFieldsSection() {
   const [qKg, setQKg] = useState('0');
   const [qNote, setQNote] = useState('');
 
-  // Google Maps Boundary Pinning & Auto-Split Modal state
+  // Visual Satellite Boundary Pinning & Auto-Split Modal state
   const [mapModalVisible, setMapModalVisible] = useState(false);
-  const [pinInputs, setPinInputs] = useState<string[]>([
-    '38.5458, -121.7415',
-    '38.5458, -121.7395',
-    '38.5440, -121.7395',
-    '38.5440, -121.7415',
-  ]);
+  const [mapSourceMode, setMapSourceMode] = useState<'card' | 'modal'>('card');
+  const [activePins, setActivePins] = useState<BoundaryPin[]>([]);
+  const [pinLocationName, setPinLocationName] = useState('');
 
   const openAddField = () => {
     setEditingFieldId(null);
     setFName(`Field Block #${fields.length + 1}`);
+    setFLocationName(`Tavas ${fields.length + 1}`);
     setFVariety('Chandler');
     setFTreeCount('100');
     setFAreaHa('2.0');
     setFPlantedYear('2020');
     setFSeasonYear(String(new Date().getFullYear()));
     setFDensity('standard');
-    setFLat('38.5449');
-    setFLng('-121.7405');
+    setFCenterLat(38.5449);
+    setFCenterLng(-121.7405);
+    setFBoundaryPins([]);
     setFNote('');
     setFieldModalVisible(true);
   };
@@ -125,29 +159,35 @@ export function OrchardFieldsSection() {
   const openEditField = (field: OrchardFieldBlock) => {
     setEditingFieldId(field.id);
     setFName(field.name);
+    setFLocationName(field.locationName || field.name);
     setFVariety(field.variety);
     setFTreeCount(String(field.treeCount));
     setFAreaHa(String(field.areaHectares));
     setFPlantedYear(String(field.plantedYear));
     setFSeasonYear(String(field.seasonYear));
     setFDensity(field.canopyDensity);
-    setFLat(field.latitude !== undefined ? String(field.latitude) : '');
-    setFLng(field.longitude !== undefined ? String(field.longitude) : '');
+    setFCenterLat(field.latitude);
+    setFCenterLng(field.longitude);
+    setFBoundaryPins(field.boundaryPins ?? []);
     setFNote(field.fieldNote);
     setFieldModalVisible(true);
   };
 
   const handleSaveField = async () => {
+    const cleanLocationName =
+      fLocationName.trim() || fName.trim() || 'Orchard Field Location';
     const payload = {
       name: fName.trim() || 'Orchard Field Block',
+      locationName: cleanLocationName,
       variety: fVariety,
       treeCount: Math.max(1, parseInt(fTreeCount, 10) || 1),
       areaHectares: Math.max(0.1, parseFloat(fAreaHa) || 1),
       plantedYear: parseInt(fPlantedYear, 10) || 2020,
       seasonYear: parseInt(fSeasonYear, 10) || new Date().getFullYear(),
       canopyDensity: fDensity,
-      latitude: fLat.trim() ? parseFloat(fLat) : undefined,
-      longitude: fLng.trim() ? parseFloat(fLng) : undefined,
+      latitude: fCenterLat,
+      longitude: fCenterLng,
+      boundaryPins: fBoundaryPins.length >= 3 ? fBoundaryPins : undefined,
       fieldNote: fNote.trim(),
     };
     if (editingFieldId) {
@@ -155,6 +195,16 @@ export function OrchardFieldsSection() {
     } else {
       const newId = await addOrchardField(payload);
       setSelectedFieldId(newId);
+    }
+    updateCareSetup({ locationZone: cleanLocationName });
+    if (fCenterLat !== undefined && fCenterLng !== undefined) {
+      void refreshOrchardLiveWeather({
+        latitude: fCenterLat,
+        longitude: fCenterLng,
+        query: cleanLocationName,
+      });
+    } else {
+      void refreshOrchardLiveWeather({ query: cleanLocationName });
     }
     setFieldModalVisible(false);
   };
@@ -200,75 +250,94 @@ export function OrchardFieldsSection() {
     );
   };
 
-  const openGoogleMapsPinModal = (field: OrchardFieldBlock) => {
-    if (field.boundaryPins && field.boundaryPins.length >= 3) {
-      setPinInputs(
-        field.boundaryPins.map(
-          (p) => `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}`
-        )
-      );
-    } else {
-      const centerLat = field.latitude ?? 38.5449;
-      const centerLng = field.longitude ?? -121.7405;
-      const generated = generateRectPinsFromCenter(
-        centerLat,
-        centerLng,
-        field.areaHectares
-      );
-      setPinInputs(
-        generated.map(
-          (p) => `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}`
-        )
-      );
-    }
+  const openGoogleMapsPinModalFromCard = (field: OrchardFieldBlock) => {
+    setMapSourceMode('card');
+    setPinLocationName(field.locationName || field.name);
+    setActivePins(field.boundaryPins ?? []);
     setMapModalVisible(true);
   };
 
-  const launchExternalGoogleMaps = (lat?: number, lng?: number) => {
-    const safeLat = lat ?? 38.5449;
-    const safeLng = lng ?? -121.7405;
-    void Linking.openURL(
-      `https://www.google.com/maps/@${safeLat},${safeLng},18z/data=!3m1!1e3`
+  const openGoogleMapsPinModalFromForm = () => {
+    setMapSourceMode('modal');
+    setPinLocationName(fLocationName.trim() || fName.trim() || 'Tavas 1');
+    setActivePins(fBoundaryPins);
+    setMapModalVisible(true);
+  };
+
+  const mapMetrics = computePolygonMetrics(activePins);
+
+  const handleSyncFieldWeather = async (field: OrchardFieldBlock) => {
+    const locLabel = field.locationName || field.name;
+    updateCareSetup({ locationZone: locLabel });
+    if (field.latitude !== undefined && field.longitude !== undefined) {
+      await refreshOrchardLiveWeather({
+        latitude: field.latitude,
+        longitude: field.longitude,
+        query: locLabel,
+      });
+    } else {
+      await refreshOrchardLiveWeather({ query: locLabel });
+    }
+    Alert.alert(
+      'Weather & Notifications Linked',
+      `14-day frost, rain, heat, and Bell care alerts now use "${locLabel}".`
     );
   };
 
-  const parsedMapPins: BoundaryPin[] = pinInputs
-    .map<BoundaryPin | null>((txt, idx) => {
-      const parsed = parseLatLngText(txt);
-      if (!parsed) return null;
-      const labels = ['NW Corner', 'NE Corner', 'SE Corner', 'SW Corner'];
-      return { ...parsed, label: labels[idx] ?? `Pin ${idx + 1}` };
-    })
-    .filter((p): p is BoundaryPin => p !== null);
-
-  const mapMetrics = computePolygonMetrics(parsedMapPins);
-
   const handleApplyMapPins = async () => {
-    if (!selectedField) return;
-    if (!mapMetrics || parsedMapPins.length < 3) {
+    if (!mapMetrics || activePins.length < 3) {
       Alert.alert(
-        'Need 3+ Valid Pins',
-        'Please enter at least 3 valid corner coordinates (lat, lng) from Google Maps.'
+        'Drop at Least 3 Corner Pins',
+        'Tap on the satellite map to drop at least 3 corners around your walnut field so we can measure the area and lock weather alerts.'
       );
       return;
     }
+
+    const chosenLocationName =
+      pinLocationName.trim() ||
+      (mapSourceMode === 'modal'
+        ? fName.trim() || 'My Orchard Field'
+        : selectedField?.locationName ||
+          selectedField?.name ||
+          'My Orchard Field');
+
+    if (mapSourceMode === 'modal') {
+      setFLocationName(chosenLocationName);
+      setFCenterLat(mapMetrics.centerLat);
+      setFCenterLng(mapMetrics.centerLng);
+      setFBoundaryPins(activePins);
+      setFAreaHa(String(mapMetrics.areaHectares));
+      setMapModalVisible(false);
+      return;
+    }
+
+    if (!selectedField) return;
     const nextSections = buildFieldSections(
       selectedField.treeCount,
       selectedField.quadrants
     );
     await updateOrchardField(selectedField.id, {
+      locationName: chosenLocationName,
       latitude: mapMetrics.centerLat,
       longitude: mapMetrics.centerLng,
       areaHectares: mapMetrics.areaHectares,
-      boundaryPins: parsedMapPins,
+      boundaryPins: activePins,
       treeSpacingMeters:
         selectedField.treeSpacingMeters ?? DEFAULT_TREE_SPACING_METERS,
       quadrants: nextSections,
     });
+
+    updateCareSetup({ locationZone: chosenLocationName });
+    void refreshOrchardLiveWeather({
+      latitude: mapMetrics.centerLat,
+      longitude: mapMetrics.centerLng,
+      query: chosenLocationName,
+    });
+
     setMapModalVisible(false);
     Alert.alert(
-      'Field Mapped & Split',
-      `Mapped ${mapMetrics.areaHectares} ha (${mapMetrics.areaM2.toLocaleString()} m²) and split into ${nextSections.length} sampling section${nextSections.length > 1 ? 's' : ''}.`
+      'Location Pinned & Weather Synced',
+      `"${chosenLocationName}" mapped at ${mapMetrics.areaHectares} ha (${mapMetrics.areaM2.toLocaleString()} m²), split into ${nextSections.length} sections, and linked to live weather alerts.`
     );
   };
 
@@ -301,6 +370,27 @@ export function OrchardFieldsSection() {
   const estFieldKg = selectedField
     ? Math.round(avgKgPerTree * selectedField.treeCount)
     : 0;
+
+  const expectedYield = selectedField
+    ? computeExpectedOrchardBlockYield({
+        plantedYear: selectedField.plantedYear,
+        seasonYear: selectedField.seasonYear,
+        treeCount: selectedField.treeCount,
+        areaHectares: selectedField.areaHectares,
+        variety: selectedField.variety,
+        canopyDensity: selectedField.canopyDensity,
+      })
+    : null;
+
+  const selectedAreaConversions = selectedField
+    ? formatAreaConversions(selectedField.areaHectares)
+    : null;
+
+  const fieldRecordedScans = selectedField
+    ? recordedScans.filter((s) => s.fieldId === selectedField.id)
+    : [];
+
+  const modalAreaConversions = formatAreaConversions(parseFloat(fAreaHa) || 0);
 
   return (
     <View style={styles.container}>
@@ -378,11 +468,22 @@ export function OrchardFieldsSection() {
           <View style={styles.fieldHeaderRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.fieldTitle}>{selectedField.name}</Text>
-              <Text style={styles.fieldSubtitle}>
-                {selectedField.variety} • {selectedField.treeCount} Trees •{' '}
-                {selectedField.areaHectares} ha • Planted{' '}
-                {selectedField.plantedYear} • Season {selectedField.seasonYear}
-              </Text>
+              <View style={styles.fieldSubtitleRow}>
+                <Text style={styles.fieldSubtitle}>
+                  {selectedField.variety} • {selectedField.treeCount} Trees •{' '}
+                  {selectedField.areaHectares} ha ({selectedAreaConversions?.acresText} ac) • Planted{' '}
+                  {selectedField.plantedYear} • Age {expectedYield?.treeAgeYears ?? 1} yrs
+                </Text>
+                <HelpButton help={AREA_UNITS_HELP} />
+              </View>
+              {selectedAreaConversions && (
+                <Text style={styles.areaConvLine}>
+                  Area Conversions: {selectedAreaConversions.sqMetersText} m² •{' '}
+                  {selectedAreaConversions.sqKmText} km² •{' '}
+                  {selectedAreaConversions.sqFeetText} ft² •{' '}
+                  {selectedAreaConversions.sqMilesText} mi²
+                </Text>
+              )}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <TouchableOpacity
@@ -410,14 +511,19 @@ export function OrchardFieldsSection() {
             </View>
           </View>
 
-          {/* Google Maps Pin & Field Note */}
+          {/* Visual Location Name, Live Weather Sync & 4x Neighbor Snapshot */}
           <View style={styles.mapBar}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.mapCoordText}>
                 {selectedField.latitude !== undefined &&
                 selectedField.longitude !== undefined
-                  ? `GPS Pin: ${selectedField.latitude.toFixed(4)}, ${selectedField.longitude.toFixed(4)}`
-                  : 'No GPS coordinates pinned yet'}
+                  ? `📍 Saved Place: ${selectedField.locationName || selectedField.name}`
+                  : '📍 No satellite location pinned yet — tap Pin on Map'}
+              </Text>
+              <Text style={styles.weatherLinkSub}>
+                {liveWeather
+                  ? `Weather Alerts Synced (${liveWeather.locationLabel}): ${liveWeather.conditionSummary}`
+                  : 'Tap Sync Weather Alerts to link 14-day rain, frost & heat warnings to this field.'}
               </Text>
               {selectedField.fieldNote ? (
                 <Text style={styles.fieldNoteText}>
@@ -427,12 +533,37 @@ export function OrchardFieldsSection() {
             </View>
             <TouchableOpacity
               style={styles.mapBtn}
-              onPress={() => openGoogleMapsPinModal(selectedField)}
+              onPress={() => openGoogleMapsPinModalFromCard(selectedField)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="map-outline" size={14} color="#FFFFFF" />
-              <Text style={styles.mapBtnText}>Pin & Split Map</Text>
+              <Ionicons name="map-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.mapBtnText}>Pin &amp; Split Map</Text>
             </TouchableOpacity>
           </View>
+
+          <TouchableOpacity
+            style={styles.syncWeatherFieldBtn}
+            onPress={() => void handleSyncFieldWeather(selectedField)}
+          >
+            <Ionicons name="partly-sunny" size={16} color={Colors.walnutGreen[900]} />
+            <Text style={styles.syncWeatherFieldBtnText}>
+              {isFetchingWeather
+                ? 'Syncing 14-Day Weather Alerts...'
+                : `Sync Weather & Bell Notifications to "${selectedField.locationName || selectedField.name}"`}
+            </Text>
+          </TouchableOpacity>
+
+          {selectedField.latitude !== undefined &&
+            selectedField.longitude !== undefined && (
+              <FieldNeighborhoodSnapshot
+                centerLat={selectedField.latitude}
+                centerLng={selectedField.longitude}
+                pins={selectedField.boundaryPins}
+                locationName={selectedField.locationName || selectedField.name}
+                areaHectares={selectedField.areaHectares}
+                onPressOpenMap={() => openGoogleMapsPinModalFromCard(selectedField)}
+              />
+            )}
 
           {/* 5m x 5m Tree Spacing Guidance */}
           {fieldSpacingGuidance && (
@@ -452,6 +583,82 @@ export function OrchardFieldsSection() {
               <Text style={styles.spacingBannerText}>
                 {fieldSpacingGuidance.message}
               </Text>
+            </View>
+          )}
+
+          {/* Expected Agronomic Yield Baseline vs. Camera-Scanned Actuals */}
+          {expectedYield && (
+            <View style={styles.expectedYieldCard}>
+              <View style={styles.expectedHeaderRow}>
+                <Text style={styles.expectedTitle}>
+                  Expected Yield vs. Camera Scans
+                </Text>
+                <View
+                  style={[
+                    styles.expectedStagePill,
+                    !expectedYield.isBearingAge && styles.expectedStageNonBearing,
+                  ]}
+                >
+                  <Text style={styles.expectedStageText}>
+                    {expectedYield.stageBadge}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.expectedCompareRow}>
+                <View style={styles.expectedCompareBox}>
+                  <Text style={styles.expectedBoxLbl}>
+                    Expected ({expectedYield.treeAgeYears} yr stats)
+                  </Text>
+                  <Text style={styles.expectedBoxMain}>
+                    {expectedYield.expectedNutsPerTree} nuts/tree
+                  </Text>
+                  <Text style={styles.expectedBoxSub}>
+                    {expectedYield.expectedTotalNuts.toLocaleString()} nuts •{' '}
+                    {expectedYield.expectedTotalKg.toLocaleString()} kg
+                  </Text>
+                  <Text style={styles.expectedBoxMicro}>
+                    {expectedYield.expectedKgPerHectare.toLocaleString()} kg/ha •{' '}
+                    {expectedYield.treesPerHectare} trees/ha
+                  </Text>
+                </View>
+
+                <View style={styles.expectedCompareBoxActual}>
+                  <Text style={styles.expectedBoxLbl}>
+                    Actual (Camera Scans)
+                  </Text>
+                  <Text style={styles.expectedBoxMain}>
+                    {avgNutsPerTree} nuts/tree
+                  </Text>
+                  <Text style={styles.expectedBoxSub}>
+                    {estFieldNuts.toLocaleString()} nuts •{' '}
+                    {estFieldKg.toLocaleString()} kg
+                  </Text>
+                  <Text style={styles.expectedBoxMicro}>
+                    {sampledQuadrants.length}/{selectedField.quadrants.length}{' '}
+                    sections •{' '}
+                    {expectedYield.expectedTotalKg > 0
+                      ? `${Math.round((estFieldKg / expectedYield.expectedTotalKg) * 100)}% of expected`
+                      : expectedYield.isBearingAge
+                        ? 'Scan trees to update'
+                        : '0 expected (<4 yrs)'}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.expectedNoteText}>
+                {expectedYield.agronomicNote}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.scanUpdateBtn}
+                onPress={() => router.push('/(tabs)/scanner')}
+              >
+                <Ionicons name="camera" size={14} color="#FFFFFF" />
+                <Text style={styles.scanUpdateBtnText}>
+                  Scan Trees with Camera AI to Update Actual Count & Yield →
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
 
@@ -512,6 +719,47 @@ export function OrchardFieldsSection() {
               </TouchableOpacity>
             ))}
           </View>
+
+          {/* Recorded Camera Scan Statistics History for This Block */}
+          <View style={styles.scanStatsBox}>
+            <View style={styles.scanStatsHeader}>
+              <Ionicons
+                name="analytics-outline"
+                size={15}
+                color={Colors.walnutGreen[800]}
+              />
+              <Text style={styles.scanStatsTitle}>
+                Recorded Camera AI Scan Statistics ({fieldRecordedScans.length})
+              </Text>
+            </View>
+            {fieldRecordedScans.length === 0 ? (
+              <Text style={styles.scanStatsEmpty}>
+                No Camera AI scans saved for this block yet. Open the Camera tab to record tree or ground nut detections into this block&apos;s statistics.
+              </Text>
+            ) : (
+              fieldRecordedScans.slice(0, 4).map((scan) => (
+                <View key={scan.id} style={styles.scanStatsRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.scanStatsRowTitle}>
+                      {scan.quadrantId} • {scan.treeName} ({scan.mode})
+                    </Text>
+                    <Text style={styles.scanStatsRowSub}>
+                      {scan.detectedInFrame} detected in frame • Avg{' '}
+                      {scan.avgNutDiameterMm} mm
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.scanStatsVal}>
+                      {scan.estimatedTreeNuts} nuts
+                    </Text>
+                    <Text style={styles.scanStatsRowSub}>
+                      ~{scan.estimatedTreeKg} kg/tree
+                    </Text>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
         </View>
       )}
 
@@ -571,7 +819,12 @@ export function OrchardFieldsSection() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Area (Hectares)</Text>
+                  <View style={styles.areaLabelRow}>
+                    <Text style={[styles.inputLabel, { marginBottom: 0, marginTop: 8 }]}>
+                      Area (Hectares)
+                    </Text>
+                    <HelpButton help={AREA_UNITS_HELP} />
+                  </View>
                   <TextInput
                     style={styles.input}
                     keyboardType="decimal-pad"
@@ -579,6 +832,19 @@ export function OrchardFieldsSection() {
                     onChangeText={setFAreaHa}
                   />
                 </View>
+              </View>
+
+              <View style={styles.areaConvModalBanner}>
+                <Text style={styles.areaConvModalTitle}>
+                  Live Area Equivalents ({parseFloat(fAreaHa) || 0} ha ={' '}
+                  {modalAreaConversions.acresText} acres)
+                </Text>
+                <Text style={styles.areaConvModalText}>
+                  {modalAreaConversions.sqMetersText} m² •{' '}
+                  {modalAreaConversions.sqKmText} km² •{' '}
+                  {modalAreaConversions.sqFeetText} ft² •{' '}
+                  {modalAreaConversions.sqMilesText} mi²
+                </Text>
               </View>
 
               <View style={styles.spacingBanner}>
@@ -637,27 +903,50 @@ export function OrchardFieldsSection() {
                 ))}
               </View>
 
-              <View style={styles.twoCol}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Google Maps Latitude</Text>
-                  <TextInput
-                    style={styles.input}
-                    keyboardType="numbers-and-punctuation"
-                    value={fLat}
-                    onChangeText={setFLat}
-                    placeholder="38.5449"
-                  />
+              <Text style={styles.inputLabel}>
+                Memorable Location Name (For Grower &amp; Weather Alerts)
+              </Text>
+              <TextInput
+                style={styles.input}
+                value={fLocationName}
+                onChangeText={setFLocationName}
+                placeholder="e.g. Tavas 1 • Upper Creek"
+              />
+
+              <View style={styles.visualLocationBox}>
+                <View style={styles.visualLocationHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.visualLocationTitle}>
+                      Orchard Map Location &amp; Weather Link
+                    </Text>
+                    <Text style={styles.visualLocationSub}>
+                      {fBoundaryPins.length >= 3
+                        ? `${fBoundaryPins.length} map corners pinned • Area & 14-day weather alerts linked`
+                        : 'Drop corners visually on Satellite Map — no coordinate numbers needed'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.openMapFormBtn}
+                    onPress={openGoogleMapsPinModalFromForm}
+                  >
+                    <Ionicons name="pin" size={16} color="#FFFFFF" />
+                    <Text style={styles.openMapFormBtnText}>
+                      {fBoundaryPins.length >= 3 ? 'Adjust Map' : 'Drop Map Pin'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Google Maps Longitude</Text>
-                  <TextInput
-                    style={styles.input}
-                    keyboardType="numbers-and-punctuation"
-                    value={fLng}
-                    onChangeText={setFLng}
-                    placeholder="-121.7405"
+
+                {fCenterLat !== undefined && fCenterLng !== undefined && (
+                  <FieldNeighborhoodSnapshot
+                    compact
+                    centerLat={fCenterLat}
+                    centerLng={fCenterLng}
+                    pins={fBoundaryPins}
+                    locationName={fLocationName || fName || 'My Orchard Block'}
+                    areaHectares={parseFloat(fAreaHa) || 1}
+                    onPressOpenMap={openGoogleMapsPinModalFromForm}
                   />
-                </View>
+                )}
               </View>
 
               <Text style={styles.inputLabel}>Field / Season Notes</Text>
@@ -790,7 +1079,7 @@ export function OrchardFieldsSection() {
           </View>
         </View>
       </Modal>
-      {/* Google Maps Boundary Pinning & 4-Section / 14x14 Auto-Split Modal */}
+      {/* Visual Satellite Boundary Pinning & 4-Section / 14x14 Auto-Split Modal */}
       <Modal
         visible={mapModalVisible}
         transparent
@@ -801,60 +1090,116 @@ export function OrchardFieldsSection() {
           <ScrollView contentContainerStyle={styles.modalScrollWrap}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>
-                Google Maps Field Pinning & Auto-Split
+                Pin Field on Satellite Map &amp; Calculate Area
               </Text>
               <Text style={styles.modalSubtitle}>
-                Tap on the Google Map below to drop & drag field corner pins.
-                We automatically cross and split your field (5m tree spacing,
-                14×14 sub-areas if any section exceeds 200 trees).
+                Search your village or town, tap at least 3 corners around your field (minimum 3 pins), give it a name you remember (like &quot;Tavas 1&quot;), and save to link area and live weather alerts.
               </Text>
-
-              <FieldGoogleMapPicker
-                pins={parsedMapPins}
-                onChangePins={(nextPins) =>
-                  setPinInputs(
-                    nextPins.map(
-                      (p) => `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}`
-                    )
-                  )
-                }
-                initialCenter={{
-                  latitude: selectedField?.latitude ?? 38.5449,
-                  longitude: selectedField?.longitude ?? -121.7405,
-                }}
-                treeCount={selectedField?.treeCount ?? 100}
-              />
 
               <Text style={styles.inputLabel}>
-                Field Corner Coordinates (lat, lng — synced with map pins)
+                Memorable Location Name (e.g. Tavas 1)
               </Text>
-              {pinInputs.map((val, idx) => {
-                const labels = [
-                  'Pin 1 (NW Corner)',
-                  'Pin 2 (NE Corner)',
-                  'Pin 3 (SE Corner)',
-                  'Pin 4 (SW Corner)',
-                ];
-                return (
-                  <View key={idx} style={{ marginBottom: 6 }}>
-                    <Text style={styles.pinLabel}>
-                      {labels[idx] ?? `Pin ${idx + 1}`}
-                    </Text>
-                    <TextInput
-                      style={styles.input}
-                      value={val}
-                      onChangeText={(txt) =>
-                        setPinInputs((prev) =>
-                          prev.map((item, i) => (i === idx ? txt : item))
-                        )
-                      }
-                      placeholder="38.5458, -121.7415"
-                    />
-                  </View>
-                );
-              })}
+              <TextInput
+                style={styles.input}
+                value={pinLocationName}
+                onChangeText={setPinLocationName}
+                placeholder="e.g. Tavas 1 • Next to Well"
+              />
 
-              {mapMetrics && selectedField ? (
+              <FieldGoogleMapPicker
+                pins={activePins}
+                onChangePins={setActivePins}
+                initialCenter={{
+                  latitude:
+                    (mapSourceMode === 'modal'
+                      ? fCenterLat
+                      : selectedField?.latitude) ?? 38.5449,
+                  longitude:
+                    (mapSourceMode === 'modal'
+                      ? fCenterLng
+                      : selectedField?.longitude) ?? -121.7405,
+                }}
+                treeCount={
+                  mapSourceMode === 'modal'
+                    ? parseInt(fTreeCount, 10) || 100
+                    : selectedField?.treeCount ?? 100
+                }
+                locationLabel={pinLocationName}
+                onLocationNameSuggested={(suggested) => {
+                  if (!pinLocationName.trim() || pinLocationName.startsWith('North Block')) {
+                    setPinLocationName(suggested);
+                  }
+                }}
+              />
+
+              {/* Visual Pin Status Badges (Zero raw numbers) */}
+              <View style={styles.pinStatusRow}>
+                {[0, 1, 2, 3].map((idx) => {
+                  const placed = Boolean(activePins[idx]);
+                  const cornerNames = [
+                    'Corner 1 (NW)',
+                    'Corner 2 (NE)',
+                    'Corner 3 (SE)',
+                    'Corner 4 (SW)',
+                  ];
+                  return (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.pinStatusChip,
+                        placed && styles.pinStatusChipReady,
+                      ]}
+                    >
+                      <Ionicons
+                        name={placed ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={14}
+                        color={placed ? '#15803D' : Colors.text.muted}
+                      />
+                      <Text
+                        style={[
+                          styles.pinStatusText,
+                          placed && { color: '#14532D' },
+                        ]}
+                      >
+                        {cornerNames[idx]}
+                      </Text>
+                    </View>
+                  );
+                })}
+                {activePins.length > 4 && (
+                  <View style={[styles.pinStatusChip, styles.pinStatusChipReady]}>
+                    <Text style={[styles.pinStatusText, { color: '#14532D' }]}>
+                      +{activePins.length - 4} Extra Corner
+                      {activePins.length - 4 === 1 ? '' : 's'}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* 4x Zoomed-Out Snapshot Showing Surrounding Neighbor Fields */}
+              {mapMetrics && activePins.length >= 3 && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={styles.inputLabel}>
+                    Visual Check • 4× Zoomed-Out Neighbor Fields Snapshot
+                  </Text>
+                  <FieldNeighborhoodSnapshot
+                    compact
+                    centerLat={mapMetrics.centerLat}
+                    centerLng={mapMetrics.centerLng}
+                    pins={activePins}
+                    locationName={
+                      pinLocationName.trim() ||
+                      selectedField?.name ||
+                      fName ||
+                      'My Walnut Field'
+                    }
+                    areaHectares={mapMetrics.areaHectares}
+                    areaM2={mapMetrics.areaM2}
+                  />
+                </View>
+              )}
+
+              {mapMetrics && activePins.length >= 3 ? (
                 <View style={styles.mapPreviewBox}>
                   <Text style={styles.mapPreviewTitle}>
                     Mapped Area: {mapMetrics.areaHectares} ha (
@@ -864,24 +1209,27 @@ export function OrchardFieldsSection() {
                   <Text style={styles.mapPreviewMeta}>
                     {computeTreeSpacingGuidance(
                       mapMetrics.areaHectares,
-                      selectedField.treeCount,
+                      mapSourceMode === 'modal'
+                        ? parseInt(fTreeCount, 10) || 100
+                        : selectedField?.treeCount ?? 100,
                       DEFAULT_TREE_SPACING_METERS
                     ).message}
                   </Text>
                   <Text style={styles.mapPreviewSplit}>
                     Auto-Split Result:{' '}
                     {buildFieldSections(
-                      selectedField.treeCount,
-                      selectedField.quadrants
+                      mapSourceMode === 'modal'
+                        ? parseInt(fTreeCount, 10) || 100
+                        : selectedField?.treeCount ?? 100,
+                      selectedField?.quadrants ?? []
                     ).length > 4
-                      ? `${buildFieldSections(selectedField.treeCount, selectedField.quadrants).length} sub-areas (14×14 trees each, section > 200 trees)`
+                      ? `${buildFieldSections(mapSourceMode === 'modal' ? parseInt(fTreeCount, 10) || 100 : selectedField?.treeCount ?? 100, selectedField?.quadrants ?? []).length} sub-areas (14×14 trees each, section > 200 trees)`
                       : '4 Crossed Sections (NW, NE, SW, SE)'}
                   </Text>
                 </View>
               ) : (
                 <Text style={styles.spacingBannerText}>
-                  Enter at least 3 valid corner coordinates to compute field
-                  area and auto-split.
+                  Drop at least 3 corner pins on the satellite map above (or tap &quot;Drop 4 Corners Here&quot;) to calculate field area and see neighbor fields.
                 </Text>
               )}
 
@@ -896,7 +1244,7 @@ export function OrchardFieldsSection() {
                   style={styles.saveBtn}
                   onPress={() => void handleApplyMapPins()}
                 >
-                  <Text style={styles.saveBtnText}>Apply Pins & Split</Text>
+                  <Text style={styles.saveBtnText}>Save Location &amp; Split</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -941,7 +1289,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   collapseFieldBtn: {
-    padding: 6,
+    minWidth: 42,
+    minHeight: 42,
+    padding: 8,
     borderRadius: 10,
     backgroundColor: Colors.walnutGreen[100],
     alignItems: 'center',
@@ -983,16 +1333,18 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   editBtn: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 10,
     backgroundColor: Colors.walnutGreen[100],
   },
   editBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: Colors.walnutGreen[800],
   },
@@ -1005,20 +1357,49 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.walnutShell[50],
     borderWidth: 1,
     borderColor: Colors.walnutShell[200],
-    marginBottom: 10,
+    marginBottom: 8,
   },
-  mapCoordText: { fontSize: 11, fontWeight: '700', color: Colors.walnutShell[700] },
+  mapCoordText: { fontSize: 12, fontWeight: '800', color: Colors.walnutGreen[900] },
+  weatherLinkSub: {
+    fontSize: 10.5,
+    color: Colors.walnutGreen[800],
+    fontWeight: '600',
+    marginTop: 2,
+    lineHeight: 14,
+  },
   fieldNoteText: { fontSize: 11, color: Colors.walnutShell[500], marginTop: 2 },
   mapBtn: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 5,
     backgroundColor: Colors.walnutGreen[700],
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 10,
   },
-  mapBtnText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  mapBtnText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+  syncWeatherFieldBtn: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.walnutGreen[100],
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  syncWeatherFieldBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+    flexShrink: 1,
+  },
   yieldSummaryBar: {
     flexDirection: 'row',
     gap: 8,
@@ -1194,11 +1575,13 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   cancelBtn: {
+    minHeight: 44,
     flex: 1,
     paddingVertical: 11,
     borderRadius: 10,
     backgroundColor: Colors.walnutShell[100],
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelBtnText: {
     fontSize: 13,
@@ -1206,13 +1589,83 @@ const styles = StyleSheet.create({
     color: Colors.walnutShell[700],
   },
   saveBtn: {
+    minHeight: 44,
     flex: 1,
     paddingVertical: 11,
     borderRadius: 10,
     backgroundColor: Colors.walnutGreen[700],
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
+  visualLocationBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+    backgroundColor: Colors.walnutGreen[50],
+    gap: 8,
+  },
+  visualLocationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  visualLocationTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  visualLocationSub: {
+    fontSize: 10.5,
+    color: Colors.text.secondary,
+    marginTop: 2,
+    lineHeight: 14,
+  },
+  openMapFormBtn: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: Colors.walnutGreen[700],
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  openMapFormBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  pinStatusRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+  },
+  pinStatusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F3F5F0',
+    borderWidth: 1,
+    borderColor: '#D6DBD0',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  pinStatusChipReady: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
+  },
+  pinStatusText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: Colors.text.secondary,
+  },
   spacingBanner: {
     marginTop: 8,
     padding: 10,
@@ -1285,5 +1738,184 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: Colors.walnutGreen[800],
+  },
+  fieldSubtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  areaConvLine: {
+    fontSize: 10,
+    color: Colors.walnutGreen[800],
+    fontWeight: '600',
+    marginTop: 3,
+  },
+  areaLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  areaConvModalBanner: {
+    marginTop: 8,
+    padding: 9,
+    borderRadius: 10,
+    backgroundColor: Colors.walnutGreen[50],
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[200],
+  },
+  areaConvModalTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  areaConvModalText: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+    marginTop: 2,
+  },
+  expectedYieldCard: {
+    backgroundColor: '#F6FAF3',
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+    borderRadius: 12,
+    padding: 11,
+    marginBottom: 10,
+    gap: 8,
+  },
+  expectedHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  expectedTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  expectedStagePill: {
+    backgroundColor: Colors.walnutGreen[200],
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  expectedStageNonBearing: {
+    backgroundColor: '#FEF3C7',
+  },
+  expectedStageText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  expectedCompareRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  expectedCompareBox: {
+    flex: 1,
+    backgroundColor: Colors.surface.card,
+    borderRadius: 10,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[200],
+  },
+  expectedCompareBoxActual: {
+    flex: 1,
+    backgroundColor: Colors.walnutGreen[100],
+    borderRadius: 10,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[400],
+  },
+  expectedBoxLbl: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.text.secondary,
+  },
+  expectedBoxMain: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: Colors.walnutGreen[900],
+    marginTop: 2,
+  },
+  expectedBoxSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.walnutGreen[800],
+    marginTop: 2,
+  },
+  expectedBoxMicro: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+    marginTop: 2,
+  },
+  expectedNoteText: {
+    fontSize: 11,
+    color: Colors.text.secondary,
+    lineHeight: 15,
+  },
+  scanUpdateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.walnutGreen[700],
+    borderRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+  },
+  scanUpdateBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  scanStatsBox: {
+    marginTop: 12,
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: '#FAFDF8',
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[200],
+    gap: 6,
+  },
+  scanStatsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  scanStatsTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  scanStatsEmpty: {
+    fontSize: 11,
+    color: Colors.text.secondary,
+    lineHeight: 16,
+  },
+  scanStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: Colors.walnutGreen[100],
+    paddingTop: 6,
+  },
+  scanStatsRowTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  scanStatsRowSub: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+  },
+  scanStatsVal: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[700],
   },
 });

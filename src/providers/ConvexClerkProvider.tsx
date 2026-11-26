@@ -50,7 +50,25 @@ import {
   buildFieldSections,
   DEFAULT_TREE_SPACING_METERS,
 } from '../utils/orchardGeometry';
-import { INITIAL_TREES, WalnutTree } from '../data/walnutLifecycle';
+import {
+  MapTileProviderId,
+  normalizeMapProviderId,
+} from '../utils/mapTileProviders';
+import {
+  CareTask,
+  INITIAL_CARE_TASKS,
+  INITIAL_TREES,
+  TUYA_SENSOR_NODES,
+  TuyaSensorNode,
+  WalnutTree,
+} from '../data/walnutLifecycle';
+import {
+  applyLiveWeatherToSensors,
+  fetchLiveOrchardWeather,
+  geocodeOrchardLocation,
+  OrchardLiveWeatherSnapshot,
+  WeatherProviderMode,
+} from '../services/weatherApiService';
 import {
   AccountType,
   CurrencyCode,
@@ -155,6 +173,7 @@ export interface QuadrantSample {
 export interface OrchardFieldBlock {
   id: string;
   name: string;
+  locationName?: string;
   variety: WalnutTree['variety'];
   plantedYear: number;
   treeCount: number;
@@ -298,6 +317,7 @@ const INITIAL_FIELDS: OrchardFieldBlock[] = [
   {
     id: 'field-north-01',
     name: 'North Block • Main Chandler',
+    locationName: 'Tavas 1 • Main Road',
     variety: 'Chandler',
     plantedYear: 2019,
     treeCount: 120,
@@ -312,16 +332,92 @@ const INITIAL_FIELDS: OrchardFieldBlock[] = [
   {
     id: 'field-south-02',
     name: 'South Slope • Howard Mix',
+    locationName: 'Tavas 2 • South Slope',
     variety: 'Howard',
     plantedYear: 2021,
     treeCount: 80,
     areaHectares: 1.6,
     canopyDensity: 'open',
-    seasonYear: new Date().getFullYear(),
+    seasonYear: 2026,
     latitude: 38.5412,
     longitude: -121.7378,
-    fieldNote: 'Young canopy • watch spring blight moisture',
-    quadrants: makeDefaultQuadrants(265),
+    fieldNote: 'Year 5 onset block • verify spring blight moisture',
+    quadrants: makeDefaultQuadrants(175),
+  },
+  {
+    id: 'field-west-03',
+    name: 'West Nursery • Young Chandler',
+    locationName: 'Tavas 3 • West Nursery',
+    variety: 'Chandler',
+    plantedYear: 2024,
+    treeCount: 60,
+    areaHectares: 1.2,
+    canopyDensity: 'open',
+    seasonYear: 2026,
+    latitude: 38.5465,
+    longitude: -121.7432,
+    fieldNote: 'Year 2 non-bearing establishment • 0 nuts until Years 4–5',
+    quadrants: makeDefaultQuadrants(0),
+  },
+];
+
+export interface RecordedCameraScan {
+  id: string;
+  fieldId: string;
+  fieldName: string;
+  quadrantId: QuadrantId;
+  treeName: string;
+  variety: string;
+  mode: 'canopy' | 'ground' | 'growth';
+  detectedInFrame: number;
+  estimatedTreeNuts: number;
+  estimatedTreeKg: number;
+  avgNutDiameterMm: number;
+  recordedAtMs: number;
+}
+
+const INITIAL_RECORDED_SCANS: RecordedCameraScan[] = [
+  {
+    id: 'scan-seed-1',
+    fieldId: 'field-north-01',
+    fieldName: 'North Block • Main Chandler',
+    quadrantId: 'NW',
+    treeName: 'Tree #01 • North Grove',
+    variety: 'Chandler',
+    mode: 'canopy',
+    detectedInFrame: 64,
+    estimatedTreeNuts: 410,
+    estimatedTreeKg: 5.3,
+    avgNutDiameterMm: 36.4,
+    recordedAtMs: Date.now() - 2 * 24 * 60 * 60 * 1000,
+  },
+  {
+    id: 'scan-seed-2',
+    fieldId: 'field-north-01',
+    fieldName: 'North Block • Main Chandler',
+    quadrantId: 'NE',
+    treeName: 'Tree #02 • Creek Side',
+    variety: 'Chandler',
+    mode: 'canopy',
+    detectedInFrame: 72,
+    estimatedTreeNuts: 428,
+    estimatedTreeKg: 5.6,
+    avgNutDiameterMm: 36.8,
+    recordedAtMs: Date.now() - 26 * 60 * 60 * 1000,
+  },
+  {
+    id: 'scan-seed-3',
+    fieldId: 'field-south-02',
+    fieldName: 'South Slope • Howard Mix',
+    quadrantId: 'SW',
+    treeName: 'Tree #03 • Sunny Slope',
+    variety: 'Howard',
+    mode: 'growth',
+    detectedInFrame: 44,
+    estimatedTreeNuts: 163,
+    estimatedTreeKg: 2.1,
+    avgNutDiameterMm: 35.0,
+    recordedAtMs: Date.now() - 18 * 60 * 60 * 1000,
   },
 ];
 
@@ -334,6 +430,38 @@ export interface WalnutCloudContextValue {
   clearLastRecoveryCode: () => void;
   trees: WalnutTree[];
   addOrchardTree: (name: string, variety: WalnutTree['variety']) => void;
+  careTasks: CareTask[];
+  toggleCareTask: (taskId: string) => void;
+  toggleCareTaskPushAlert: (taskId: string) => void;
+  overdueAlertDismissed: boolean;
+  dismissOverdueAlert: () => void;
+  archivedNotificationIds: string[];
+  archiveMobileNotification: (id: string) => void;
+  archiveAllMobileNotifications: (ids: string[]) => void;
+  restoreArchivedMobileNotification: (id: string) => void;
+  recordedScans: RecordedCameraScan[];
+  recordCameraScanToStatistics: (
+    input: Omit<RecordedCameraScan, 'id' | 'recordedAtMs'>
+  ) => Promise<void>;
+  sensors: TuyaSensorNode[];
+  toggleSensorFrontDisplay: (sensorId: string) => void;
+  setSensorTestStatus: (
+    sensorId: string,
+    status: TuyaSensorNode['statusLabel']
+  ) => void;
+  liveWeather: OrchardLiveWeatherSnapshot | null;
+  isFetchingWeather: boolean;
+  weatherProviderMode: WeatherProviderMode;
+  setWeatherProviderMode: (mode: WeatherProviderMode) => void;
+  mapProvider: MapTileProviderId;
+  setMapProvider: (provider: MapTileProviderId) => void;
+  adminGoogleMapsApiKey: string | null;
+  refreshOrchardLiveWeather: (custom?: {
+    query?: string;
+    latitude?: number;
+    longitude?: number;
+    provider?: WeatherProviderMode;
+  }) => Promise<void>;
   fields: OrchardFieldBlock[];
   addOrchardField: (
     field: Omit<OrchardFieldBlock, 'id' | 'quadrants'>
@@ -558,6 +686,234 @@ const convexClient = hasLiveConvexAndClerkKeys
   ? new ConvexReactClient(rawConvexUrl)
   : null;
 
+function useOrchardCareAndScanState(params: {
+  fields: OrchardFieldBlock[];
+  careSetup: OrchardCareSetup;
+  setFields: React.Dispatch<React.SetStateAction<OrchardFieldBlock[]>>;
+  setTrees: React.Dispatch<React.SetStateAction<WalnutTree[]>>;
+  onAddOfflineScanRecord: (title: string, sizeKb?: number) => void;
+  onSyncField?: (field: OrchardFieldBlock) => Promise<void>;
+  setLastSyncMessage: (msg: string | null) => void;
+}) {
+  const [careTasks, setCareTasks] = useState<CareTask[]>(INITIAL_CARE_TASKS);
+  const [recordedScans, setRecordedScans] = useState<RecordedCameraScan[]>(
+    INITIAL_RECORDED_SCANS
+  );
+  const [sensors, setSensors] = useState<TuyaSensorNode[]>(TUYA_SENSOR_NODES);
+  const [liveWeather, setLiveWeather] =
+    useState<OrchardLiveWeatherSnapshot | null>(null);
+  const [isFetchingWeather, setIsFetchingWeather] = useState(false);
+  const [weatherProviderMode, setWeatherProviderMode] =
+    useState<WeatherProviderMode>('auto_nokey');
+  const [mapProvider, setMapProvider] =
+    useState<MapTileProviderId>('esri_satellite');
+  const [overdueAlertDismissed, setOverdueAlertDismissed] = useState(false);
+  const [archivedNotificationIds, setArchivedNotificationIds] = useState<string[]>([]);
+
+  const dismissOverdueAlert = () => setOverdueAlertDismissed(true);
+  const archiveMobileNotification = (id: string) =>
+    setArchivedNotificationIds((prev) =>
+      prev.includes(id) ? prev : [...prev, id]
+    );
+  const archiveAllMobileNotifications = (ids: string[]) =>
+    setArchivedNotificationIds((prev) =>
+      Array.from(new Set([...prev, ...ids]))
+    );
+  const restoreArchivedMobileNotification = (id: string) =>
+    setArchivedNotificationIds((prev) => prev.filter((item) => item !== id));
+
+  const toggleSensorFrontDisplay = (sensorId: string) => {
+    setSensors((prev) =>
+      prev.map((s) =>
+        s.id === sensorId
+          ? { ...s, enabledOnFrontDisplay: !s.enabledOnFrontDisplay }
+          : s
+      )
+    );
+  };
+
+  const setSensorTestStatus = (
+    sensorId: string,
+    status: TuyaSensorNode['statusLabel']
+  ) => {
+    setSensors((prev) =>
+      prev.map((s) => (s.id === sensorId ? { ...s, statusLabel: status } : s))
+    );
+  };
+
+  const refreshOrchardLiveWeather = async (custom?: {
+    query?: string;
+    latitude?: number;
+    longitude?: number;
+    provider?: WeatherProviderMode;
+  }) => {
+    setIsFetchingWeather(true);
+    try {
+      const primaryField = params.fields[0];
+      let targetLat = custom?.latitude ?? primaryField?.latitude ?? 38.5449;
+      let targetLng = custom?.longitude ?? primaryField?.longitude ?? -121.7405;
+      let resolvedName =
+        custom?.query?.trim() ||
+        primaryField?.locationName ||
+        primaryField?.name ||
+        params.careSetup.locationZone ||
+        'Orchard GPS';
+
+      const queryText =
+        custom?.query ??
+        (params.careSetup.isCustomizedByUser
+          ? params.careSetup.locationZone
+          : undefined);
+      if (queryText && custom?.latitude === undefined) {
+        const geo = await geocodeOrchardLocation(queryText);
+        if (geo) {
+          targetLat = geo.latitude;
+          targetLng = geo.longitude;
+          resolvedName = geo.resolvedName;
+        }
+      }
+
+      const snapshot = await fetchLiveOrchardWeather({
+        latitude: targetLat,
+        longitude: targetLng,
+        locationName: resolvedName,
+        preferredProvider: custom?.provider ?? weatherProviderMode,
+      });
+
+      setLiveWeather(snapshot);
+      setSensors((prev) => applyLiveWeatherToSensors(prev, snapshot));
+      params.setLastSyncMessage(
+        `Updated live weather & 14-day alerts from ${snapshot.providerLabel}.`
+      );
+    } catch {
+      params.setLastSyncMessage(
+        'Offline / API unavailable: showing cached seasonal baseline sensor values.'
+      );
+    } finally {
+      setIsFetchingWeather(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshOrchardLiveWeather();
+  }, []);
+
+  const toggleCareTask = (taskId: string) => {
+    setCareTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              completed: !t.completed,
+              countdownLabel: !t.completed
+                ? 'Completed'
+                : `Year ${t.treeAgeYear} Active`,
+            }
+          : t
+      )
+    );
+  };
+
+  const toggleCareTaskPushAlert = (taskId: string) => {
+    setCareTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? { ...t, pushNotificationEnabled: !t.pushNotificationEnabled }
+          : t
+      )
+    );
+  };
+
+  const recordCameraScanToStatistics = async (
+    input: Omit<RecordedCameraScan, 'id' | 'recordedAtMs'>
+  ) => {
+    const newScan: RecordedCameraScan = {
+      ...input,
+      id: `scan-${Date.now()}`,
+      recordedAtMs: Date.now(),
+    };
+    setRecordedScans((prev) => [newScan, ...prev]);
+
+    let updatedFieldForSync: OrchardFieldBlock | null = null;
+    params.setFields((prev) =>
+      prev.map((f) => {
+        if (f.id !== input.fieldId) return f;
+        const targetExists = f.quadrants.some(
+          (q) => q.quadrantId === input.quadrantId
+        );
+        const nextQuadrants = targetExists
+          ? f.quadrants.map((q) =>
+              q.quadrantId === input.quadrantId
+                ? {
+                    ...q,
+                    sampledTreeLabel: input.treeName,
+                    scannedNutsPerTree: input.estimatedTreeNuts,
+                    estimatedWeightKgPerTree: input.estimatedTreeKg,
+                    note: `Camera AI (${input.mode}): ${input.detectedInFrame} detected • Avg ${input.avgNutDiameterMm} mm`,
+                    updatedAtMs: newScan.recordedAtMs,
+                  }
+                : q
+            )
+          : f.quadrants;
+        updatedFieldForSync = { ...f, quadrants: nextQuadrants };
+        return updatedFieldForSync;
+      })
+    );
+
+    params.setTrees((prev) =>
+      prev.map((t) =>
+        t.name === input.treeName || t.variety === input.variety
+          ? {
+              ...t,
+              lastCanopyCount: input.detectedInFrame,
+              estimatedTotalNuts: input.estimatedTreeNuts,
+              estimatedWeightKg: input.estimatedTreeKg,
+              avgNutDiameterMm: input.avgNutDiameterMm,
+              lastScannedLabel: 'Just now',
+            }
+          : t
+      )
+    );
+
+    params.onAddOfflineScanRecord(
+      `${input.fieldName} (${input.quadrantId}) • ${input.estimatedTreeNuts} nuts / ${input.estimatedTreeKg} kg`,
+      1620
+    );
+
+    if (updatedFieldForSync && params.onSyncField) {
+      await params.onSyncField(updatedFieldForSync);
+    }
+
+    params.setLastSyncMessage(
+      `Saved Camera AI scan to ${input.fieldName} (${input.quadrantId}).`
+    );
+  };
+
+  return {
+    careTasks,
+    toggleCareTask,
+    toggleCareTaskPushAlert,
+    overdueAlertDismissed,
+    dismissOverdueAlert,
+    archivedNotificationIds,
+    archiveMobileNotification,
+    archiveAllMobileNotifications,
+    restoreArchivedMobileNotification,
+    recordedScans,
+    recordCameraScanToStatistics,
+    sensors,
+    toggleSensorFrontDisplay,
+    setSensorTestStatus,
+    liveWeather,
+    isFetchingWeather,
+    weatherProviderMode,
+    setWeatherProviderMode,
+    mapProvider,
+    setMapProvider,
+    refreshOrchardLiveWeather,
+  };
+}
+
 /**
  * Live Clerk + Convex + SQLite State Provider
  */
@@ -677,7 +1033,11 @@ function LiveClerkConvexStateProvider({
     | undefined;
 
   const liveCareDefaults = useQuery(anyApi.careBroadcasts.getCareDefaults) as
-    | { dailyGuidanceNote?: string }
+    | {
+        dailyGuidanceNote?: string;
+        mapProvider?: string;
+        googleMapsApiKey?: string;
+      }
     | null
     | undefined;
   const liveCareFeed = useQuery(
@@ -1454,6 +1814,25 @@ function LiveClerkConvexStateProvider({
     return newField.id;
   };
 
+  const orchardCareAndScan = useOrchardCareAndScanState({
+    fields,
+    careSetup,
+    setFields,
+    setTrees,
+    onAddOfflineScanRecord: (title, sizeKb) =>
+      addOfflineFieldRecord('YOLO_SCAN', title, sizeKb),
+    onSyncField: syncFieldToConvex,
+    setLastSyncMessage,
+  });
+
+  useEffect(() => {
+    if (liveCareDefaults?.mapProvider) {
+      orchardCareAndScan.setMapProvider(
+        normalizeMapProviderId(liveCareDefaults.mapProvider)
+      );
+    }
+  }, [liveCareDefaults?.mapProvider]);
+
   const updateOrchardField = async (
     fieldId: string,
     patch: Partial<Omit<OrchardFieldBlock, 'id'>>
@@ -1729,6 +2108,29 @@ function LiveClerkConvexStateProvider({
     clearLastRecoveryCode: () => setLastRecoveryCode(null),
     trees,
     addOrchardTree,
+    careTasks: orchardCareAndScan.careTasks,
+    toggleCareTask: orchardCareAndScan.toggleCareTask,
+    toggleCareTaskPushAlert: orchardCareAndScan.toggleCareTaskPushAlert,
+    overdueAlertDismissed: orchardCareAndScan.overdueAlertDismissed,
+    dismissOverdueAlert: orchardCareAndScan.dismissOverdueAlert,
+    archivedNotificationIds: orchardCareAndScan.archivedNotificationIds,
+    archiveMobileNotification: orchardCareAndScan.archiveMobileNotification,
+    archiveAllMobileNotifications: orchardCareAndScan.archiveAllMobileNotifications,
+    restoreArchivedMobileNotification:
+      orchardCareAndScan.restoreArchivedMobileNotification,
+    recordedScans: orchardCareAndScan.recordedScans,
+    recordCameraScanToStatistics: orchardCareAndScan.recordCameraScanToStatistics,
+    sensors: orchardCareAndScan.sensors,
+    toggleSensorFrontDisplay: orchardCareAndScan.toggleSensorFrontDisplay,
+    setSensorTestStatus: orchardCareAndScan.setSensorTestStatus,
+    liveWeather: orchardCareAndScan.liveWeather,
+    isFetchingWeather: orchardCareAndScan.isFetchingWeather,
+    weatherProviderMode: orchardCareAndScan.weatherProviderMode,
+    setWeatherProviderMode: orchardCareAndScan.setWeatherProviderMode,
+    mapProvider: orchardCareAndScan.mapProvider,
+    setMapProvider: orchardCareAndScan.setMapProvider,
+    adminGoogleMapsApiKey: liveCareDefaults?.googleMapsApiKey?.trim() || null,
+    refreshOrchardLiveWeather: orchardCareAndScan.refreshOrchardLiveWeather,
     fields,
     addOrchardField,
     updateOrchardField,
@@ -1931,6 +2333,33 @@ function FallbackLocalStateProvider({
     ]);
   };
 
+  const addOfflineFieldRecord = (
+    recordType: LocalCachedRecord['recordType'],
+    title: string,
+    sizeKb = 1480
+  ) => {
+    const rec: LocalCachedRecord = {
+      id: `cache-${Date.now()}`,
+      recordType,
+      title,
+      sizeKb,
+      createdAtMs: Date.now(),
+      syncStatus: 'PENDING_UPLOAD',
+    };
+    insertOfflineRecordToSqlite(rec);
+    setLocalCache((prev) => [rec, ...prev]);
+  };
+
+  const orchardCareAndScan = useOrchardCareAndScanState({
+    fields,
+    careSetup,
+    setFields,
+    setTrees,
+    onAddOfflineScanRecord: (title, sizeKb) =>
+      addOfflineFieldRecord('YOLO_SCAN', title, sizeKb),
+    setLastSyncMessage,
+  });
+
   const contextValue: WalnutCloudContextValue = {
     isCloudConfigured: false,
     isSignedIn,
@@ -1940,6 +2369,29 @@ function FallbackLocalStateProvider({
     clearLastRecoveryCode: () => setLastRecoveryCode(null),
     trees,
     addOrchardTree,
+    careTasks: orchardCareAndScan.careTasks,
+    toggleCareTask: orchardCareAndScan.toggleCareTask,
+    toggleCareTaskPushAlert: orchardCareAndScan.toggleCareTaskPushAlert,
+    overdueAlertDismissed: orchardCareAndScan.overdueAlertDismissed,
+    dismissOverdueAlert: orchardCareAndScan.dismissOverdueAlert,
+    archivedNotificationIds: orchardCareAndScan.archivedNotificationIds,
+    archiveMobileNotification: orchardCareAndScan.archiveMobileNotification,
+    archiveAllMobileNotifications: orchardCareAndScan.archiveAllMobileNotifications,
+    restoreArchivedMobileNotification:
+      orchardCareAndScan.restoreArchivedMobileNotification,
+    recordedScans: orchardCareAndScan.recordedScans,
+    recordCameraScanToStatistics: orchardCareAndScan.recordCameraScanToStatistics,
+    sensors: orchardCareAndScan.sensors,
+    toggleSensorFrontDisplay: orchardCareAndScan.toggleSensorFrontDisplay,
+    setSensorTestStatus: orchardCareAndScan.setSensorTestStatus,
+    liveWeather: orchardCareAndScan.liveWeather,
+    isFetchingWeather: orchardCareAndScan.isFetchingWeather,
+    weatherProviderMode: orchardCareAndScan.weatherProviderMode,
+    setWeatherProviderMode: orchardCareAndScan.setWeatherProviderMode,
+    mapProvider: orchardCareAndScan.mapProvider,
+    setMapProvider: orchardCareAndScan.setMapProvider,
+    adminGoogleMapsApiKey: null,
+    refreshOrchardLiveWeather: orchardCareAndScan.refreshOrchardLiveWeather,
     fields,
     addOrchardField: async (field) => {
       const id = `field-${Date.now()}`;
@@ -2157,18 +2609,7 @@ function FallbackLocalStateProvider({
       setLocalCache(loadOfflineCacheFromSqlite());
       return result;
     },
-    addOfflineFieldRecord: (recordType, title, sizeKb = 1480) => {
-      const rec: LocalCachedRecord = {
-        id: `cache-${Date.now()}`,
-        recordType,
-        title,
-        sizeKb,
-        createdAtMs: Date.now(),
-        syncStatus: 'PENDING_UPLOAD',
-      };
-      insertOfflineRecordToSqlite(rec);
-      setLocalCache((prev) => [rec, ...prev]);
-    },
+    addOfflineFieldRecord,
     marketplaceListings: listings,
     myListings: listings.filter((l) => l.userId === userProfile.clerkId),
     wholesalers,

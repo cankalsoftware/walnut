@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
+      "image": "./assets/images/walnut-splash.png",
       "backgroundColor": "#DCEAD5",
       "resizeMode": "contain"
     },

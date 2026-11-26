@@ -18,6 +18,7 @@ import { WebHelpButton } from './components/HelpModal';
 import {
   MobileCareBroadcasts,
   CareDefaultsPublishButton,
+  AdminMapServiceSection,
 } from './components/MobileCareBroadcasts';
 
 const ADMIN_EMAIL = 'pinarlik99@gmail.com';
@@ -52,6 +53,8 @@ interface CareDefaultsConfig {
   nitrogenCutoffDate: string;
   harvestHullSplitPct: number;
   dailyGuidanceNote: string;
+  mapProvider?: string;
+  googleMapsApiKey?: string;
 }
 
 const DEFAULT_WORKER_URL =
@@ -70,6 +73,8 @@ const INITIAL_CARE_DEFAULTS: CareDefaultsConfig = {
   harvestHullSplitPct: 80,
   dailyGuidanceNote:
     'Check 30cm root zone moisture before irrigation; clear dark hulls around young trunks.',
+  mapProvider: 'esri_satellite',
+  googleMapsApiKey: '',
 };
 
 const SCRAPE_QUERY_OPTIONS: Record<
@@ -284,7 +289,9 @@ function AdminPortalApp({
   const [careDefaults, setCareDefaults] = useState<CareDefaultsConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CARE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_CARE_DEFAULTS;
+      return saved
+        ? { ...INITIAL_CARE_DEFAULTS, ...JSON.parse(saved) }
+        : INITIAL_CARE_DEFAULTS;
     } catch {
       return INITIAL_CARE_DEFAULTS;
     }
@@ -851,6 +858,25 @@ function AdminPortalApp({
               </div>
             </div>
           </div>
+
+          <AdminMapServiceSection
+            hasConvex={hasConvex}
+            careDefaults={careDefaults}
+            onChangeMapProvider={(provider) =>
+              setCareDefaults((p) => ({ ...p, mapProvider: provider }))
+            }
+            onChangeApiKey={(key) =>
+              setCareDefaults((p) => ({ ...p, googleMapsApiKey: key }))
+            }
+            onSaveLocal={() => {
+              localStorage.setItem(
+                STORAGE_CARE_KEY,
+                JSON.stringify(careDefaults)
+              );
+            }}
+            onNotice={setNotice}
+            styles={styles}
+          />
 
           <label style={styles.label}>Daily Mobile Guidance Banner</label>
           <textarea

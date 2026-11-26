@@ -26,10 +26,23 @@ const QUADRANTS: CanopyQuadrant[] = ['North', 'East', 'South', 'West'];
 
 export default function CameraAiScreen() {
   const router = useRouter();
-  const { isSignedIn, userProfile } = useWalnutCloud();
+  const {
+    isSignedIn,
+    userProfile,
+    fields,
+    trees,
+    recordedScans,
+    recordCameraScanToStatistics,
+  } = useWalnutCloud();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<ScannerMode>('canopy');
   const [selectedTreeIndex, setSelectedTreeIndex] = useState(0);
+  const [selectedFieldId, setSelectedFieldId] = useState<string>(
+    fields[0]?.id ?? 'field-north-01'
+  );
+  const [selectedSectionId, setSelectedSectionId] = useState<string>(
+    fields[0]?.quadrants[0]?.quadrantId ?? 'NW'
+  );
   const [frameSeed, setFrameSeed] = useState(1);
   const [activeQuadrant, setActiveQuadrant] = useState<CanopyQuadrant>('North');
   const [quadrantCounts, setQuadrantCounts] = useState<
@@ -41,6 +54,7 @@ export default function CameraAiScreen() {
     West: 58,
   });
   const [groundPickedSession, setGroundPickedSession] = useState(42);
+  const [savedScanBanner, setSavedScanBanner] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -69,7 +83,13 @@ export default function CameraAiScreen() {
   }
 
   const weightsStatus = getWeightsStatus();
-  const activeTree = INITIAL_TREES[selectedTreeIndex];
+  const treePool = trees.length > 0 ? trees : INITIAL_TREES;
+  const activeTree = treePool[selectedTreeIndex % treePool.length];
+  const activeField = fields.find((f) => f.id === selectedFieldId) ?? fields[0] ?? null;
+  const activeSectionId =
+    activeField?.quadrants.some((q) => q.quadrantId === selectedSectionId)
+      ? selectedSectionId
+      : activeField?.quadrants[0]?.quadrantId ?? 'NW';
   const detections = runFrameDetection(mode, frameSeed);
 
   const yieldEstimate = calculateTreeYieldEstimate(
@@ -77,21 +97,52 @@ export default function CameraAiScreen() {
     activeTree.canopyDensity
   );
 
+  const saveScanRecord = async (
+    nextCounts: Record<CanopyQuadrant, number>,
+    nextDetectionsCount: number
+  ) => {
+    if (!activeField) return;
+    const est = calculateTreeYieldEstimate(
+      nextCounts,
+      activeField.canopyDensity
+    );
+    const avgDia = Number((35.6 + ((frameSeed % 5) * 0.4)).toFixed(1));
+    await recordCameraScanToStatistics({
+      fieldId: activeField.id,
+      fieldName: activeField.name,
+      quadrantId: activeSectionId,
+      treeName: activeTree.name,
+      variety: activeField.variety,
+      mode,
+      detectedInFrame: nextDetectionsCount,
+      estimatedTreeNuts: est.estimatedTotalNuts,
+      estimatedTreeKg: est.estimatedWeightKg,
+      avgNutDiameterMm: avgDia,
+    });
+    setSavedScanBanner(
+      `Recorded scan to ${activeField.name} (${activeSectionId}): ${est.estimatedTotalNuts} nuts/tree (~${est.estimatedWeightKg} kg).`
+    );
+  };
+
   const handleCaptureFrame = () => {
     if (!isSignedIn) {
       router.push('/auth');
       return;
     }
-    setFrameSeed((prev) => prev + 1);
+    const nextSeed = frameSeed + 1;
+    setFrameSeed(nextSeed);
+    let nextCounts = quadrantCounts;
     if (mode === 'canopy') {
-      const simulatedCount = 55 + ((frameSeed * 7) % 22);
-      setQuadrantCounts((prev) => ({
-        ...prev,
+      const simulatedCount = 55 + ((nextSeed * 7) % 22);
+      nextCounts = {
+        ...quadrantCounts,
         [activeQuadrant]: simulatedCount,
-      }));
+      };
+      setQuadrantCounts(nextCounts);
     } else if (mode === 'ground') {
       setGroundPickedSession((prev) => prev + detections.length);
     }
+    void saveScanRecord(nextCounts, detections.length);
   };
 
   return (
@@ -103,7 +154,7 @@ export default function CameraAiScreen() {
       >
         {/* Top Mode Switcher: Option 1 (Canopy Count) vs Option 2 (Ground Finder) vs Growth */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.walnutGreen[900] }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#E9F4E2' }}>
             Camera AI Scanner
           </Text>
           <HelpButton
@@ -276,7 +327,7 @@ export default function CameraAiScreen() {
               <TouchableOpacity
                 onPress={() =>
                   setSelectedTreeIndex(
-                    (prev) => (prev + 1) % INITIAL_TREES.length
+                    (prev) => (prev + 1) % treePool.length
                   )
                 }
               >
@@ -360,6 +411,128 @@ export default function CameraAiScreen() {
             </Text>
           </View>
         )}
+
+        {/* Record & Save Scan to Target Orchard Field Block Statistics */}
+        {activeField && (
+          <View style={[styles.controlCard, { marginTop: 12 }]}>
+            <Text style={styles.controlTitle}>
+              Save Detection to Orchard Block Statistics
+            </Text>
+            <Text style={[styles.groundDesc, { marginBottom: 8 }]}>
+              Select which field block & section receives this scan&apos;s count and yield average. Tapping the camera shutter also records automatically.
+            </Text>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.fieldChipRow}
+            >
+              {fields.map((field) => {
+                const selected = field.id === activeField.id;
+                return (
+                  <TouchableOpacity
+                    key={field.id}
+                    style={[
+                      styles.fieldSelectPill,
+                      selected && styles.fieldSelectPillActive,
+                    ]}
+                    onPress={() => {
+                      setSelectedFieldId(field.id);
+                      if (field.quadrants[0]) {
+                        setSelectedSectionId(field.quadrants[0].quadrantId);
+                      }
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.fieldSelectText,
+                        selected && styles.fieldSelectTextActive,
+                      ]}
+                    >
+                      {field.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.sectionChipRow}>
+              {activeField.quadrants.map((q) => {
+                const selected = q.quadrantId === activeSectionId;
+                return (
+                  <TouchableOpacity
+                    key={q.quadrantId}
+                    style={[
+                      styles.sectionSelectPill,
+                      selected && styles.sectionSelectPillActive,
+                    ]}
+                    onPress={() => setSelectedSectionId(q.quadrantId)}
+                  >
+                    <Text
+                      style={[
+                        styles.sectionSelectText,
+                        selected && styles.sectionSelectTextActive,
+                      ]}
+                    >
+                      {q.quadrantId}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={styles.recordBtn}
+              onPress={() =>
+                void saveScanRecord(quadrantCounts, detections.length)
+              }
+            >
+              <Ionicons name="save-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.recordBtnText}>
+                Record &amp; Save Scan to {activeField.name} ({activeSectionId})
+              </Text>
+            </TouchableOpacity>
+
+            {savedScanBanner && (
+              <View style={styles.savedBanner}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={16}
+                  color={Colors.walnutGreen[800]}
+                />
+                <Text style={styles.savedBannerText}>{savedScanBanner}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Recent Recorded Camera Scans History */}
+        <View style={[styles.controlCard, { marginTop: 12 }]}>
+          <Text style={styles.controlTitle}>
+            Recorded Scan History ({recordedScans.length})
+          </Text>
+          {recordedScans.slice(0, 5).map((scan) => (
+            <View key={scan.id} style={styles.scanHistoryRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.scanHistoryTitle}>
+                  {scan.fieldName} • {scan.quadrantId}
+                </Text>
+                <Text style={styles.scanHistorySub}>
+                  {scan.treeName} ({scan.mode}) • {scan.detectedInFrame} in frame •{' '}
+                  {scan.avgNutDiameterMm} mm
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.scanHistoryVal}>
+                  {scan.estimatedTreeNuts} nuts
+                </Text>
+                <Text style={styles.scanHistorySub}>
+                  ~{scan.estimatedTreeKg} kg/tree
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -611,6 +784,112 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.walnutGreen[900],
+  },
+  fieldChipRow: {
+    gap: 8,
+    paddingBottom: 10,
+  },
+  fieldSelectPill: {
+    backgroundColor: Colors.surface.card,
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  fieldSelectPillActive: {
+    backgroundColor: Colors.walnutGreen[700],
+    borderColor: Colors.walnutGreen[800],
+  },
+  fieldSelectText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  fieldSelectTextActive: {
+    color: '#FFFFFF',
+  },
+  sectionChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 12,
+  },
+  sectionSelectPill: {
+    backgroundColor: Colors.surface.card,
+    borderWidth: 1,
+    borderColor: Colors.walnutShell[200],
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  sectionSelectPillActive: {
+    backgroundColor: Colors.walnutGreen[200],
+    borderColor: Colors.walnutGreen[600],
+  },
+  sectionSelectText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutShell[700],
+  },
+  sectionSelectTextActive: {
+    color: Colors.walnutGreen[900],
+  },
+  recordBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.walnutGreen[700],
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  recordBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  savedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    backgroundColor: Colors.walnutGreen[100],
+    borderRadius: 10,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+  },
+  savedBannerText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.walnutGreen[900],
+  },
+  scanHistoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.walnutGreen[200],
+    gap: 8,
+  },
+  scanHistoryTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  scanHistorySub: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+    marginTop: 1,
+  },
+  scanHistoryVal: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[700],
   },
 });
 

@@ -126,6 +126,8 @@ export const publishCareDefaults = mutation({
     nitrogenCutoffMonthDay: v.string(),
     harvestHullSplitPct: v.number(),
     dailyGuidanceNote: v.string(),
+    mapProvider: v.optional(v.string()),
+    googleMapsApiKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
@@ -143,6 +145,8 @@ export const publishCareDefaults = mutation({
         nitrogenCutoffMonthDay: args.nitrogenCutoffMonthDay,
         harvestHullSplitPct: args.harvestHullSplitPct,
         dailyGuidanceNote: args.dailyGuidanceNote,
+        mapProvider: args.mapProvider,
+        googleMapsApiKey: args.googleMapsApiKey,
         updatedByAdminAtMs: now,
       });
     } else {
@@ -154,6 +158,8 @@ export const publishCareDefaults = mutation({
         nitrogenCutoffMonthDay: args.nitrogenCutoffMonthDay,
         harvestHullSplitPct: args.harvestHullSplitPct,
         dailyGuidanceNote: args.dailyGuidanceNote,
+        mapProvider: args.mapProvider,
+        googleMapsApiKey: args.googleMapsApiKey,
         updatedByAdminAtMs: now,
       });
     }

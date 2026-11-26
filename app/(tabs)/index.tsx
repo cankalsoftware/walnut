@@ -7,20 +7,34 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Modal,
+  Image,
 } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../src/theme/colors';
 import {
-  CARE_CYCLES_COUNTDOWNS,
+  CareTask,
+  computeTaskCountdownInfo,
+  getOrchardTodayIso,
   GUIDANCE_POPUPS,
-  INITIAL_CARE_TASKS,
+  getWeatherAdaptiveTaskAdvice,
   PHENOLOGY_STAGES,
-  TUYA_SENSOR_NODES,
 } from '../../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../../src/providers/ConvexClerkProvider';
 import { HelpButton } from '../../src/components/HelpModal';
 import { OrchardFieldsSection } from '../../src/components/OrchardFieldsSection';
+import {
+  OrchardSensorCard,
+  SensorColorLegend,
+} from '../../src/components/OrchardSensorCard';
+import { CareVisualGuideModal } from '../../src/components/CareVisualGuideModal';
+import { OverdueCareAlertModal } from '../../src/components/OverdueCareAlertModal';
+import {
+  buildMobileNotificationAlerts,
+  OrchardNotificationCenterModal,
+} from '../../src/components/OrchardNotificationCenterModal';
+
+const OPEN_WALNUT_HERO = require('../../assets/images/walnut-open-hero.jpg');
 
 export default function OrchardDashboardScreen() {
   const router = useRouter();
@@ -31,12 +45,26 @@ export default function OrchardDashboardScreen() {
     userProfile,
     publishedCareBanner,
     careFeed,
+    careTasks,
+    toggleCareTask,
+    overdueAlertDismissed,
+    dismissOverdueAlert,
+    archivedNotificationIds,
+    archiveMobileNotification,
+    archiveAllMobileNotifications,
+    restoreArchivedMobileNotification,
+    marketplaceThreads,
+    roleGroupMessages,
+    sensors,
+    liveWeather,
+    isFetchingWeather,
+    refreshOrchardLiveWeather,
   } = useWalnutCloud();
-  const [tasks, setTasks] = useState(INITIAL_CARE_TASKS.slice(0, 2));
   const [activePopup, setActivePopup] = useState<'daily' | 'weekly' | null>(null);
   const [alertsModalVisible, setAlertsModalVisible] = useState(false);
   const [guidanceDismissed, setGuidanceDismissed] = useState(false);
   const [sensorsExpanded, setSensorsExpanded] = useState(false);
+  const [guideModalTask, setGuideModalTask] = useState<CareTask | null>(null);
 
   if (
     isSignedIn &&
@@ -54,11 +82,36 @@ export default function OrchardDashboardScreen() {
     .reduce((acc, t) => acc + t.estimatedWeightKg, 0)
     .toFixed(1);
 
-  const toggleTask = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
-    );
-  };
+  const visibleFrontSensors = sensors.filter((s) => s.enabledOnFrontDisplay);
+
+  const todayIso = getOrchardTodayIso();
+
+  // Always show the next 2 upcoming/nearest (incomplete) care options; checked tasks disappear and advance the queue
+  const upcomingFrontTasks = careTasks
+    .filter((t) => !t.completed)
+    .sort((a, b) => a.sortOrderDate.localeCompare(b.sortOrderDate))
+    .slice(0, 2);
+
+  const overdueTasks = careTasks
+    .filter((t) => computeTaskCountdownInfo(t, todayIso).isOverdue)
+    .sort((a, b) => a.sortOrderDate.localeCompare(b.sortOrderDate));
+
+  const allMobileAlerts = buildMobileNotificationAlerts({
+    careTasks,
+    sensors,
+    liveWeather,
+    publishedCareBanner,
+    careFeed,
+    marketplaceThreads,
+    roleGroupMessages,
+    todayIso,
+  });
+  const activeMobileAlerts = allMobileAlerts.filter(
+    (a) => !archivedNotificationIds.includes(a.id)
+  );
+  const hasUrgentOverdueAlert = activeMobileAlerts.some(
+    (a) => a.category === 'overdue'
+  );
 
   const getSoilGuidance = (soil: typeof careSetup.soilType) => {
     if (soil === 'sandy') {
@@ -139,18 +192,30 @@ export default function OrchardDashboardScreen() {
             />
             <TouchableOpacity
               accessibilityLabel="Latest Orchard Alerts"
-              style={styles.bellBtn}
+              style={[
+                styles.bellBtn,
+                hasUrgentOverdueAlert && styles.bellBtnOverdue,
+              ]}
               onPress={() => setAlertsModalVisible(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Ionicons
-                name={careFeed.length > 0 ? 'notifications' : 'notifications-outline'}
-                size={19}
-                color={Colors.walnutGreen[800]}
+                name={
+                  activeMobileAlerts.length > 0
+                    ? 'notifications'
+                    : 'notifications-outline'
+                }
+                size={21}
+                color={
+                  hasUrgentOverdueAlert ? '#DC2626' : Colors.walnutGreen[800]
+                }
               />
-              {careFeed.length > 0 && (
+              {activeMobileAlerts.length > 0 && (
                 <View style={styles.bellBadge}>
                   <Text style={styles.bellBadgeText}>
-                    {careFeed.length > 9 ? '9+' : careFeed.length}
+                    {activeMobileAlerts.length > 9
+                      ? '9+'
+                      : activeMobileAlerts.length}
                   </Text>
                 </View>
               )}
@@ -166,6 +231,38 @@ export default function OrchardDashboardScreen() {
               />
               <Text style={styles.syncChipText}>
                 {isSignedIn ? 'Account' : 'Sign In'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Real Open-Walnut Photo Banner Directly Under WalnutIQ Heading */}
+        <View style={styles.walnutHeroCard}>
+          <Image
+            source={OPEN_WALNUT_HERO}
+            style={styles.walnutHeroImage}
+            resizeMode="cover"
+            accessibilityLabel="Ripe open Chandler walnuts on a walnut tree branch"
+          />
+          <View style={styles.walnutHeroCaptionStrip}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.walnutHeroStats}>
+                {trees.length} Trees • {totalEstimatedNuts} Est. Nuts (~{totalEstimatedKg} kg)
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.walnutHeroCta}
+              onPress={() =>
+                router.push(isSignedIn ? '/(tabs)/scanner' : '/auth')
+              }
+            >
+              <Ionicons
+                name={isSignedIn ? 'camera' : 'log-in-outline'}
+                size={13}
+                color="#FFFFFF"
+              />
+              <Text style={styles.walnutHeroCtaText}>
+                {isSignedIn ? 'Scan AI' : 'Sign In'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -206,40 +303,107 @@ export default function OrchardDashboardScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-        {tasks.map((task) => (
+        {upcomingFrontTasks.length === 0 ? (
           <TouchableOpacity
-            key={task.id}
             style={styles.taskCard}
-            onPress={() => toggleTask(task.id)}
+            onPress={() =>
+              router.push(isSignedIn ? '/(tabs)/calendar' : '/auth')
+            }
           >
             <Ionicons
-              name={task.completed ? 'checkbox' : 'square-outline'}
+              name="checkmark-done-circle"
               size={24}
-              color={
-                task.completed
-                  ? Colors.walnutGreen[600]
-                  : Colors.walnutShell[500]
-              }
+              color={Colors.walnutGreen[600]}
             />
             <View style={styles.taskBody}>
-              <View style={styles.taskMetaRow}>
-                <Text style={styles.taskCategoryBadge}>
-                  {task.category.toUpperCase()} • {task.countdownLabel}
-                </Text>
-                <Text style={styles.taskDue}>{task.dueDateLabel}</Text>
-              </View>
-              <Text
-                style={[
-                  styles.taskTitle,
-                  task.completed && styles.taskTitleDone,
-                ]}
-              >
-                {task.title}
+              <Text style={styles.taskTitle}>
+                All Active Season Care Tasks Completed
               </Text>
-              <Text style={styles.taskTip}>{task.dosageOrTip}</Text>
+              <Text style={styles.taskTip}>
+                Tap Full Care Plan → to review completed history or reopen any season task.
+              </Text>
             </View>
           </TouchableOpacity>
-        ))}
+        ) : (
+          upcomingFrontTasks.map((task) => {
+            const countdown = computeTaskCountdownInfo(task, todayIso);
+            const isOverdue = countdown.isOverdue;
+            const weatherAdvice = getWeatherAdaptiveTaskAdvice(
+              task,
+              liveWeather,
+              careSetup.soilType
+            );
+            return (
+              <View
+                key={task.id}
+                style={[styles.taskCard, isOverdue && styles.taskCardOverdue]}
+              >
+                <TouchableOpacity
+                  accessibilityLabel={`Mark ${task.title} completed`}
+                  style={styles.taskCheckTouch}
+                  onPress={() => toggleCareTask(task.id)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons
+                    name="square-outline"
+                    size={26}
+                    color={isOverdue ? '#DC2626' : Colors.walnutShell[500]}
+                  />
+                </TouchableOpacity>
+                <View style={styles.taskBody}>
+                  <View style={styles.taskMetaRow}>
+                    <Text
+                      style={[
+                        styles.taskCategoryBadge,
+                        isOverdue && styles.taskOverdueBadge,
+                      ]}
+                    >
+                      {isOverdue
+                        ? `⚠️ ${countdown.countdownLabel.toUpperCase()}`
+                        : `${task.category.toUpperCase()} • ${countdown.shortCountdown}`}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.taskDue}>{task.dueDateLabel}</Text>
+                      <TouchableOpacity
+                        accessibilityLabel={`Open visual guide for ${task.title}`}
+                        style={styles.taskHelpBtn}
+                        onPress={() => setGuideModalTask(task)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Ionicons
+                          name="help-circle"
+                          size={20}
+                          color={Colors.walnutGreen[800]}
+                        />
+                        <Text style={styles.taskHelpBtnText}>Guide</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <TouchableOpacity onPress={() => toggleCareTask(task.id)}>
+                    <Text
+                      style={[
+                        styles.taskTitle,
+                        isOverdue && { color: '#7F1D1D' },
+                      ]}
+                    >
+                      {task.title}
+                    </Text>
+                    <Text style={styles.taskTip}>{task.dosageOrTip}</Text>
+                  </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.frontWeatherLine,
+                      weatherAdvice.status === 'hold' && { color: '#B91C1C' },
+                      weatherAdvice.status === 'go' && { color: '#166534' },
+                    ]}
+                  >
+                    {weatherAdvice.badge}: {weatherAdvice.recommendation}
+                  </Text>
+                </View>
+              </View>
+            );
+          })
+        )}
 
         {/* 2. Dismissible Daily Orchard Guidance Banner */}
         {publishedCareBanner && !guidanceDismissed && (
@@ -318,8 +482,9 @@ export default function OrchardDashboardScreen() {
                     : 'Demo Orchard Sensors (Sample)'}
                 </Text>
                 <Text style={styles.sensorsCollapseSub}>
-                  {TUYA_SENSOR_NODES.length} sensors • Tap to{' '}
-                  {sensorsExpanded ? 'collapse' : 'view telemetry, shop & settings'}
+                  {visibleFrontSensors.length} active sensor(s)
+                  {liveWeather ? ` • ${liveWeather.conditionSummary}` : ''} • Tap to{' '}
+                  {sensorsExpanded ? 'collapse' : 'view telemetry, 14-day warnings & shop'}
                 </Text>
               </View>
             </View>
@@ -332,6 +497,30 @@ export default function OrchardDashboardScreen() {
 
           {sensorsExpanded && (
             <View style={{ marginTop: 10 }}>
+              <View style={styles.liveWeatherStrip}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.liveWeatherTitle}>
+                    {liveWeather
+                      ? `${liveWeather.locationLabel} • ${liveWeather.conditionSummary}`
+                      : 'Public Location Weather & 14-Day Forecast'}
+                  </Text>
+                  <Text style={styles.liveWeatherSub}>
+                    {liveWeather
+                      ? `${liveWeather.providerLabel} • ${liveWeather.fourteenDaySummary}`
+                      : 'No-login public API fetches live rain, frost & chill warnings.'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.liveWeatherBtn}
+                  onPress={() => void refreshOrchardLiveWeather()}
+                >
+                  <Ionicons name="refresh" size={13} color={Colors.walnutGreen[900]} />
+                  <Text style={styles.liveWeatherBtnText}>
+                    {isFetchingWeather ? '...' : 'Live'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               <View style={styles.sensorsActionBar}>
                 <TouchableOpacity
                   style={styles.sensorsActionPill}
@@ -343,7 +532,9 @@ export default function OrchardDashboardScreen() {
                 <TouchableOpacity
                   style={styles.sensorsActionPill}
                   onPress={() =>
-                    router.push(isSignedIn ? '/(tabs)/analytics' : '/auth')
+                    router.push(
+                      (isSignedIn ? '/sensor-settings' : '/auth') as any
+                    )
                   }
                 >
                   <Ionicons name="settings-outline" size={14} color={Colors.walnutGreen[800]} />
@@ -353,35 +544,19 @@ export default function OrchardDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.sensorGrid}>
-                {TUYA_SENSOR_NODES.map((sensor) => (
-                  <TouchableOpacity
+              <SensorColorLegend />
+
+              <View>
+                {visibleFrontSensors.map((sensor) => (
+                  <OrchardSensorCard
                     key={sensor.id}
-                    style={styles.sensorCard}
-                    onPress={() =>
-                      router.push(isSignedIn ? '/(tabs)/analytics' : '/auth')
+                    sensor={sensor}
+                    onPressCard={() =>
+                      router.push(
+                        (isSignedIn ? '/sensor-settings' : '/auth') as any
+                      )
                     }
-                  >
-                    <View style={styles.sensorCardTop}>
-                      <View style={styles.sensorIconCircle}>
-                        <Ionicons
-                          name={sensor.iconName as any}
-                          size={16}
-                          color={Colors.walnutGreen[700]}
-                        />
-                      </View>
-                      <View style={styles.sensorStatusPill}>
-                        <Text style={styles.sensorStatusText}>
-                          {sensor.statusLabel}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.sensorValue}>{sensor.valueDisplay}</Text>
-                    <Text style={styles.sensorLabel}>{sensor.label}</Text>
-                    <Text style={styles.sensorSub} numberOfLines={1}>
-                      {sensor.subValueDisplay}
-                    </Text>
-                  </TouchableOpacity>
+                  />
                 ))}
               </View>
             </View>
@@ -496,63 +671,35 @@ export default function OrchardDashboardScreen() {
         </View>
       </Modal>
 
-      {/* Latest Orchard Alerts Modal (Bell Icon) */}
-      <Modal
+      {/* Unified Mobile Notification Bell Center Modal */}
+      <OrchardNotificationCenterModal
         visible={alertsModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAlertsModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: '78%' }]}>
-            <View style={styles.modalBadgeRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons
-                  name="notifications"
-                  size={18}
-                  color={Colors.walnutShell[700]}
-                />
-                <Text style={styles.modalTitle}>
-                  Latest Orchard Alerts ({careFeed.length})
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setAlertsModalVisible(false)}>
-                <Ionicons
-                  name="close-circle"
-                  size={24}
-                  color={Colors.walnutGreen[800]}
-                />
-              </TouchableOpacity>
-            </View>
+        alerts={allMobileAlerts}
+        archivedIds={archivedNotificationIds}
+        onClose={() => setAlertsModalVisible(false)}
+        onArchiveAlert={archiveMobileNotification}
+        onArchiveAllActive={archiveAllMobileNotifications}
+        onRestoreAlert={restoreArchivedMobileNotification}
+        onMarkTaskComplete={(taskId) => toggleCareTask(taskId)}
+        onOpenCareGuide={(task) => setGuideModalTask(task)}
+        onNavigateRoute={(route) => router.push(route as any)}
+      />
 
-            <ScrollView style={{ marginVertical: 10 }}>
-              {careFeed.length === 0 ? (
-                <Text style={styles.emptyAlertsText}>
-                  No orchard alerts right now. Weather, blight, and fertilizing
-                  broadcasts pushed by WalnutIQ appear here.
-                </Text>
-              ) : (
-                careFeed.map((item) => (
-                  <View key={item._id} style={styles.alertFeedItem}>
-                    <Text style={styles.alertCategoryTag}>
-                      {item.category.toUpperCase()}
-                    </Text>
-                    <Text style={styles.alertFeedTitle}>{item.title}</Text>
-                    <Text style={styles.alertFeedBody}>{item.body}</Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
+      <CareVisualGuideModal
+        visible={guideModalTask !== null}
+        task={guideModalTask}
+        onClose={() => setGuideModalTask(null)}
+      />
 
-            <TouchableOpacity
-              style={[styles.modalCloseBtn, { flex: 0, width: '100%' }]}
-              onPress={() => setAlertsModalVisible(false)}
-            >
-              <Text style={styles.modalCloseBtnText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {isSignedIn && (
+        <OverdueCareAlertModal
+          overdueTasks={overdueTasks}
+          dismissed={overdueAlertDismissed}
+          onDismiss={dismissOverdueAlert}
+          onMarkComplete={(taskId) => toggleCareTask(taskId)}
+          onOpenGuide={(task) => setGuideModalTask(task)}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -624,11 +771,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   syncChip: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Colors.walnutGreen[200],
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 12,
     gap: 5,
   },
@@ -658,27 +807,31 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
   },
   popupTriggerBtn: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Colors.walnutGreen[600],
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 10,
-    gap: 4,
+    gap: 5,
   },
   popupTriggerText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '800',
     color: '#FFFFFF',
   },
   popupTriggerBtnSecondary: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Colors.walnutGreen[200],
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 10,
-    gap: 4,
+    gap: 5,
   },
   popupTriggerTextSecondary: {
     fontSize: 11,
@@ -1144,11 +1297,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalSwitchBtn: {
+    minHeight: 44,
     flex: 1,
     backgroundColor: Colors.walnutGreen[200],
     paddingVertical: 11,
+    paddingHorizontal: 12,
     borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   modalSwitchBtnText: {
     fontSize: 12,
@@ -1156,16 +1312,31 @@ const styles = StyleSheet.create({
     color: Colors.walnutGreen[900],
   },
   modalCloseBtn: {
+    minHeight: 44,
     flex: 1,
     backgroundColor: Colors.walnutGreen[600],
     paddingVertical: 11,
+    paddingHorizontal: 12,
     borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertModalCloseBtn: {
+    width: '100%',
+    minHeight: 44,
+    backgroundColor: Colors.walnutGreen[600],
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
   },
   modalCloseBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
+    textAlign: 'center',
   },
   guidanceBanner: {
     backgroundColor: Colors.walnutGreen[100],
@@ -1222,22 +1393,27 @@ const styles = StyleSheet.create({
   },
   bellBtn: {
     position: 'relative',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 22,
     backgroundColor: Colors.walnutGreen[100],
     borderWidth: 1,
     borderColor: Colors.walnutGreen[300],
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bellBtnOverdue: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#DC2626',
+    borderWidth: 1.5,
+  },
   bellBadge: {
     position: 'absolute',
     top: -4,
     right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: '#DC2626',
     paddingHorizontal: 4,
     alignItems: 'center',
@@ -1249,8 +1425,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   guidanceCloseBtn: {
-    padding: 2,
-    borderRadius: 8,
+    minWidth: 42,
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 6,
+    borderRadius: 10,
   },
   sensorsCollapseCard: {
     backgroundColor: Colors.surface.card,
@@ -1282,6 +1462,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.walnutGreen[100],
   },
   sensorsActionPill: {
+    minHeight: 42,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1291,7 +1472,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
     borderRadius: 10,
-    paddingVertical: 7,
+    paddingVertical: 9,
   },
   emptyAlertsText: {
     fontSize: 13,
@@ -1304,5 +1485,134 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.walnutGreen[700],
     marginBottom: 2,
+  },
+  liveWeatherStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.walnutGreen[50],
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[200],
+    borderRadius: 10,
+    padding: 9,
+    marginBottom: 8,
+  },
+  liveWeatherTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  liveWeatherSub: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+    marginTop: 2,
+    lineHeight: 14,
+  },
+  liveWeatherBtn: {
+    minHeight: 42,
+    minWidth: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: Colors.walnutGreen[200],
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  liveWeatherBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  taskCheckTouch: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskHelpBtn: {
+    minWidth: 44,
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: Colors.walnutGreen[100],
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+  },
+  taskHelpBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  frontWeatherLine: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#92400E',
+    marginTop: 5,
+    lineHeight: 14,
+  },
+  taskCardOverdue: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#DC2626',
+    borderWidth: 2,
+  },
+  taskOverdueBadge: {
+    backgroundColor: '#DC2626',
+    color: '#FFFFFF',
+    fontWeight: '900',
+  },
+  walnutHeroCard: {
+    width: '100%',
+    height: 155,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: Colors.walnutGreen[300],
+    backgroundColor: Colors.walnutGreen[100],
+    marginBottom: 12,
+  },
+  walnutHeroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  walnutHeroCaptionStrip: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(17, 24, 15, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(207, 227, 196, 0.3)',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  walnutHeroStats: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#F4F8F1',
+  },
+  walnutHeroCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.walnutGreen[600],
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  walnutHeroCtaText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

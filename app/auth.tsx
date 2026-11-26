@@ -20,6 +20,7 @@ import {
 } from '../src/providers/ConvexClerkProvider';
 import { AccountType } from '../src/data/marketplaceDemo';
 import { HelpButton } from '../src/components/HelpModal';
+import { WalnutLoginHero } from '../src/components/WalnutLoginHero';
 
 const EXPERIENCE_LEVELS: {
   id: GrowerExperienceLevel;
@@ -78,7 +79,7 @@ export default function GrowerAccountScreen() {
     syncPendingToConvex,
   } = useWalnutCloud();
 
-  const [authTab, setAuthTab] = useState<'register' | 'phone_login' | 'email_login'>('register');
+  const [authTab, setAuthTab] = useState<'register' | 'phone_login' | 'email_login'>('phone_login');
   const [roleChoice, setRoleChoice] = useState<AccountType>('producer');
   const [alsoOrchardMode, setAlsoOrchardMode] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -536,61 +537,57 @@ export default function GrowerAccountScreen() {
           </View>
         )}
 
-        <Text style={styles.title}>
-          {!isSignedIn
-            ? 'WalnutIQ Account & Marketplace'
-            : isPureWholesaler
-              ? 'Wholesaler Account & Trade Settings'
-              : isDualRole
-                ? 'Dual-Role Buyer & Orchard Account'
-                : 'Grower Account & Orchard Backup'}
-        </Text>
-        <Text style={styles.subtitle}>
-          {!isSignedIn
-            ? 'Register with your mobile number (email optional) or sign in with Google to buy or sell walnut lots.'
-            : isPureWholesaler
-              ? 'Manage your wholesale buyer role, mobile contact, GDPR export, and Marketplace access.'
-              : isDualRole
-                ? 'Connected for wholesale buying alongside personal orchard care and crop listings.'
-                : 'Back up your walnut tree counts, crop listings, sensor readings, and care schedule across devices.'}
-        </Text>
+        {!isSignedIn ? (
+          <WalnutLoginHero />
+        ) : (
+          <>
+            <Text style={styles.title}>
+              {isPureWholesaler
+                ? 'Wholesaler Account & Trade Settings'
+                : isDualRole
+                  ? 'Dual-Role Buyer & Orchard Account'
+                  : 'Grower Account & Orchard Backup'}
+            </Text>
+            <Text style={styles.subtitle}>
+              {isPureWholesaler
+                ? 'Manage your wholesale buyer role, mobile contact, GDPR export, and Marketplace access.'
+                : isDualRole
+                  ? 'Connected for wholesale buying alongside personal orchard care and crop listings.'
+                  : 'Back up your walnut tree counts, crop listings, sensor readings, and care schedule across devices.'}
+            </Text>
 
-        {/* Active Account Card */}
-        <View style={styles.profileCard}>
-          <View style={styles.profileTop}>
-            <View style={styles.avatarCircle}>
-              <Ionicons
-                name={
-                  userProfile.authProvider === 'google'
-                    ? 'logo-google'
-                    : userProfile.authProvider === 'phone'
-                      ? 'call'
-                      : 'mail'
-                }
-                size={22}
-                color="#FFFFFF"
-              />
+            {/* Active Account Card */}
+            <View style={styles.profileCard}>
+              <View style={styles.profileTop}>
+                <View style={styles.avatarCircle}>
+                  <Ionicons
+                    name={
+                      userProfile.authProvider === 'google'
+                        ? 'logo-google'
+                        : userProfile.authProvider === 'phone'
+                          ? 'call'
+                          : 'mail'
+                    }
+                    size={22}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.profileName}>
+                    {userProfile.displayName}
+                  </Text>
+                  <Text style={styles.profileEmail}>
+                    {[userProfile.phone, userProfile.email].filter(Boolean).join(' • ') ||
+                      'Complete mobile number below'}
+                  </Text>
+                  <Text style={styles.profileMeta}>
+                    {`${userProfile.accountType === 'wholesaler' ? (isDualRole ? 'Wholesaler + Grower' : 'Wholesaler Buyer') : 'Producer / Grower'} • 👍 ${userProfile.trustedSellerCount + userProfile.trustedBuyerCount} Trust Badges`}
+                  </Text>
+                </View>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.profileName}>
-                {isSignedIn
-                  ? userProfile.displayName
-                  : 'Local Device (Not Signed In)'}
-              </Text>
-              <Text style={styles.profileEmail}>
-                {isSignedIn
-                  ? [userProfile.phone, userProfile.email].filter(Boolean).join(' • ') ||
-                    'Complete mobile number below'
-                  : 'Sign in or create a Producer / Wholesaler account below'}
-              </Text>
-              <Text style={styles.profileMeta}>
-                {isSignedIn
-                  ? `${userProfile.accountType === 'wholesaler' ? (isDualRole ? 'Wholesaler + Grower' : 'Wholesaler Buyer') : 'Producer / Grower'} • 👍 ${userProfile.trustedSellerCount + userProfile.trustedBuyerCount} Trust Badges`
-                  : `${userProfile.region}`}
-              </Text>
-            </View>
-          </View>
-        </View>
+          </>
+        )}
 
         {lastRecoveryCode && (
           <View style={styles.recoveryCard}>
@@ -645,9 +642,9 @@ export default function GrowerAccountScreen() {
               <View style={styles.modeSwitchRow}>
                 {(
                   [
-                    { id: 'register', label: 'Create Account' },
                     { id: 'phone_login', label: 'Mobile Sign In' },
                     { id: 'email_login', label: 'Email Sign In' },
+                    { id: 'register', label: 'Create Account' },
                   ] as const
                 ).map((t) => (
                   <TouchableOpacity
@@ -917,6 +914,20 @@ export default function GrowerAccountScreen() {
                 </View>
               )}
             </View>
+
+            <TouchableOpacity
+              style={styles.offlineToggleBtn}
+              onPress={handleHeaderBackPress}
+            >
+              <Ionicons
+                name="cloud-offline-outline"
+                size={16}
+                color={Colors.walnutShell[700]}
+              />
+              <Text style={styles.offlineToggleText}>
+                Continue in Offline Demo Mode
+              </Text>
+            </TouchableOpacity>
           </>
         )}
 

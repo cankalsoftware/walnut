@@ -129,6 +129,8 @@ export default defineSchema({
     nitrogenCutoffMonthDay: v.string(),
     harvestHullSplitPct: v.number(),
     dailyGuidanceNote: v.optional(v.string()),
+    mapProvider: v.optional(v.string()),
+    googleMapsApiKey: v.optional(v.string()),
     updatedByAdminAtMs: v.number(),
   }).index('by_key', ['key']),
 
