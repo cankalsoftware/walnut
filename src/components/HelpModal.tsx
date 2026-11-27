@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   ScrollView,
@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 
 export interface MobileHelpContent {
   title: string;
@@ -25,6 +26,8 @@ export function HelpButton({
   size?: number;
 }) {
   const [visible, setVisible] = useState(false);
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <>
@@ -98,109 +101,110 @@ export function HelpButton({
   );
 }
 
-const styles = StyleSheet.create({
-  iconBtn: {
-    minWidth: 42,
-    minHeight: 42,
-    padding: 8,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.walnutGreen[100],
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(26, 38, 22, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '80%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-    padding: 18,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-    flexShrink: 1,
-  },
-  closeBtn: {
-    minHeight: 42,
-    minWidth: 68,
-    backgroundColor: Colors.walnutGreen[100],
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.walnutGreen[800],
-  },
-  body: {
-    flexGrow: 0,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.walnutGreen[800],
-    textTransform: 'uppercase',
-    marginTop: 6,
-    marginBottom: 4,
-  },
-  paragraph: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: Colors.text.secondary,
-    marginBottom: 10,
-  },
-  step: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: Colors.walnutGreen[900],
-    marginBottom: 4,
-  },
-  expectBox: {
-    marginTop: 10,
-    backgroundColor: Colors.walnutGreen[50],
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-    borderRadius: 10,
-    padding: 12,
-  },
-  expectLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.walnutGreen[800],
-    marginBottom: 4,
-  },
-  expectText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: Colors.text.secondary,
-  },
-});
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
+    iconBtn: {
+      minWidth: 42,
+      minHeight: 42,
+      padding: 8,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: Colors.walnutGreen[100],
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[200],
+    },
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(12, 18, 12, 0.62)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    card: {
+      width: '100%',
+      maxWidth: 420,
+      maxHeight: '80%',
+      backgroundColor: Colors.surface.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[200],
+      padding: 18,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+      gap: 8,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flex: 1,
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+      flexShrink: 1,
+    },
+    closeBtn: {
+      minHeight: 42,
+      minWidth: 68,
+      backgroundColor: Colors.walnutGreen[100],
+      paddingHorizontal: 16,
+      paddingVertical: 9,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: Colors.walnutGreen[800],
+    },
+    body: {
+      flexGrow: 0,
+    },
+    label: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[800],
+      textTransform: 'uppercase',
+      marginTop: 6,
+      marginBottom: 4,
+    },
+    paragraph: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: Colors.text.secondary,
+      marginBottom: 10,
+    },
+    step: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: Colors.walnutGreen[900],
+      marginBottom: 4,
+    },
+    expectBox: {
+      marginTop: 10,
+      backgroundColor: Colors.walnutGreen[50],
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[200],
+      borderRadius: 10,
+      padding: 12,
+    },
+    expectLabel: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[800],
+      marginBottom: 4,
+    },
+    expectText: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: Colors.text.secondary,
+    },
+  });

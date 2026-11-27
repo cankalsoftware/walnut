@@ -17,7 +17,8 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '../../src/theme/colors';
+import { AppColorPalette } from '../../src/theme/colors';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 import { HelpButton } from '../../src/components/HelpModal';
 import {
   BuyRequestInput,
@@ -117,6 +118,8 @@ function formatCurrency(amount: number | null | undefined, currency: CurrencyCod
 
 export default function MarketplaceScreen() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     userProfile,
@@ -933,15 +936,27 @@ export default function MarketplaceScreen() {
             )}
             {unlocked.whatsapp && (
               <TouchableOpacity
-                style={[styles.directCallPill, { backgroundColor: '#DCFCE7' }]}
+                style={[
+                  styles.directCallPill,
+                  { backgroundColor: isDark ? '#152C1E' : '#DCFCE7' },
+                ]}
                 onPress={() =>
                   Linking.openURL(
                     `https://wa.me/${unlocked.whatsapp!.replace(/[^\d]/g, '')}`
                   )
                 }
               >
-                <Ionicons name="logo-whatsapp" size={14} color="#15803D" />
-                <Text style={[styles.directCallText, { color: '#15803D' }]}>
+                <Ionicons
+                  name="logo-whatsapp"
+                  size={14}
+                  color={isDark ? '#4ADE80' : '#15803D'}
+                />
+                <Text
+                  style={[
+                    styles.directCallText,
+                    { color: isDark ? '#4ADE80' : '#15803D' },
+                  ]}
+                >
                   WhatsApp
                 </Text>
               </TouchableOpacity>
@@ -1009,12 +1024,29 @@ export default function MarketplaceScreen() {
           <Ionicons
             name={actionNotice.type === 'error' ? 'alert-circle' : 'checkmark-circle'}
             size={16}
-            color={actionNotice.type === 'error' ? '#991B1B' : '#166534'}
+            color={
+              actionNotice.type === 'error'
+                ? isDark
+                  ? '#FCA5A5'
+                  : '#991B1B'
+                : isDark
+                  ? '#86EFAC'
+                  : '#166534'
+            }
           />
           <Text
             style={[
               styles.noticeBannerText,
-              { color: actionNotice.type === 'error' ? '#991B1B' : '#166534' },
+              {
+                color:
+                  actionNotice.type === 'error'
+                    ? isDark
+                      ? '#FCA5A5'
+                      : '#991B1B'
+                    : isDark
+                      ? '#86EFAC'
+                      : '#166534',
+              },
             ]}
           >
             {actionNotice.message}
@@ -2391,7 +2423,11 @@ export default function MarketplaceScreen() {
           <ScrollView contentContainerStyle={styles.modalBody}>
             {buyerProfileInfoBanner && (
               <View style={styles.formInfoBanner}>
-                <Ionicons name="information-circle" size={18} color="#92400E" />
+                <Ionicons
+                  name="information-circle"
+                  size={18}
+                  color={isDark ? '#FBBF24' : '#92400E'}
+                />
                 <Text style={styles.formInfoBannerText}>{buyerProfileInfoBanner}</Text>
               </View>
             )}
@@ -2647,7 +2683,11 @@ export default function MarketplaceScreen() {
           <ScrollView contentContainerStyle={styles.modalBody}>
             {!userProfile.isWholesalerProfileComplete && (
               <View style={styles.formInfoBanner}>
-                <Ionicons name="warning" size={18} color="#92400E" />
+                <Ionicons
+                  name="warning"
+                  size={18}
+                  color={isDark ? '#FBBF24' : '#92400E'}
+                />
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={styles.formInfoBannerText}>
                     Finish your Wholesaler Buyer Profile & "How We Work" before
@@ -3046,7 +3086,8 @@ export default function MarketplaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.walnutGreen[50] },
   header: {
     flexDirection: 'row',
@@ -3214,12 +3255,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: isDark ? '#152C1E' : '#DCFCE7',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  trackedPillText: { fontSize: 10, fontWeight: '800', color: '#166534' },
+  trackedPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: isDark ? '#86EFAC' : '#166534',
+  },
   priceBadge: { fontSize: 14, fontWeight: '800', color: Colors.walnutShell[700] },
   cardTitle: { fontSize: 15, fontWeight: '800', color: Colors.walnutGreen[900] },
   cardSubtitle: { fontSize: 12, fontWeight: '600', color: Colors.text.secondary },
@@ -3235,12 +3280,16 @@ const styles = StyleSheet.create({
   },
   trustPillText: { fontSize: 11, fontWeight: '700', color: Colors.walnutShell[700] },
   matchPill: {
-    backgroundColor: '#E0F2FE',
+    backgroundColor: isDark ? '#162A3A' : '#E0F2FE',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  matchPillText: { fontSize: 11, fontWeight: '700', color: '#0369A1' },
+  matchPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: isDark ? '#7DD3FC' : '#0369A1',
+  },
   stagePill: {
     backgroundColor: Colors.walnutGreen[50],
     paddingHorizontal: 8,
@@ -3404,13 +3453,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: isDark ? '#152C1E' : '#DCFCE7',
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 8,
     marginTop: 4,
   },
-  gpsLinkText: { fontSize: 11, fontWeight: '800', color: '#166534' },
+  gpsLinkText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: isDark ? '#86EFAC' : '#166534',
+  },
   quickActionsBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -3540,7 +3593,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.surface.border,
   },
-  photoSlotRowDone: { borderColor: Colors.status.success, backgroundColor: '#F0FDF4' },
+  photoSlotRowDone: {
+    borderColor: Colors.status.success,
+    backgroundColor: isDark ? '#152C1E' : '#F0FDF4',
+  },
   photoSlotLabel: { flex: 1, fontSize: 12, fontWeight: '700', color: Colors.walnutGreen[900] },
   photoSlotStatus: { fontSize: 11, fontWeight: '700', color: Colors.walnutGreen[700] },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
@@ -3608,31 +3664,31 @@ const styles = StyleSheet.create({
   feedbackStatus: { fontSize: 10, fontWeight: '700', color: Colors.text.muted },
   policyRemovedNotice: { fontSize: 12, fontWeight: '800', color: Colors.status.danger },
   actionNoticeSuccess: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: isDark ? '#152C1E' : '#DCFCE7',
     borderWidth: 1,
-    borderColor: '#4ADE80',
+    borderColor: isDark ? '#2E7D4A' : '#4ADE80',
   },
   actionNoticeError: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: isDark ? '#3B1518' : '#FEE2E2',
     borderWidth: 1,
-    borderColor: '#F87171',
+    borderColor: isDark ? '#B91C1C' : '#F87171',
   },
   inputError: {
-    borderColor: '#DC2626',
+    borderColor: isDark ? '#F87171' : '#DC2626',
     borderWidth: 1.5,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
   },
   fieldErrorText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: isDark ? '#FCA5A5' : '#B91C1C',
     marginTop: -2,
     marginBottom: 4,
   },
   formErrorBanner: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: isDark ? '#3B1518' : '#FEE2E2',
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: isDark ? '#DC2626' : '#EF4444',
     borderRadius: 12,
     padding: 12,
     marginTop: 10,
@@ -3641,21 +3697,21 @@ const styles = StyleSheet.create({
   formErrorBannerTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#991B1B',
+    color: isDark ? '#FECACA' : '#991B1B',
   },
   formErrorBannerText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#7F1D1D',
+    color: isDark ? '#FCA5A5' : '#7F1D1D',
     lineHeight: 17,
   },
   formInfoBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDark ? '#2D2412' : '#FEF3C7',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: isDark ? '#D97706' : '#F59E0B',
     borderRadius: 12,
     padding: 12,
     marginBottom: 6,
@@ -3664,7 +3720,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: '#92400E',
+    color: isDark ? '#FDE68A' : '#92400E',
     lineHeight: 17,
   },
   photoChecklistBox: {
@@ -3673,18 +3729,18 @@ const styles = StyleSheet.create({
   },
   photoChecklistError: {
     borderWidth: 1.5,
-    borderColor: '#DC2626',
-    backgroundColor: '#FEF2F2',
+    borderColor: isDark ? '#F87171' : '#DC2626',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
     padding: 8,
   },
   charCountOk: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#15803D',
+    color: isDark ? '#4ADE80' : '#15803D',
   },
   charCountWarn: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B45309',
+    color: isDark ? '#FBBF24' : '#B45309',
   },
 });

@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import { BoundaryPin } from '../utils/orchardGeometry';
 import { useWalnutCloud } from '../providers/ConvexClerkProvider';
 import {
@@ -42,6 +43,8 @@ export function FieldNeighborhoodSnapshot({
   compact = false,
 }: FieldNeighborhoodSnapshotProps) {
   const { mapProvider, adminGoogleMapsApiKey } = useWalnutCloud();
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [viewportWidth, setViewportWidth] = useState(320);
   const [googleStaticFailed, setGoogleStaticFailed] = useState(false);
 
@@ -298,12 +301,13 @@ export function FieldNeighborhoodSnapshot({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   card: {
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[300],
-    backgroundColor: '#EEF5E8',
+    backgroundColor: Colors.surface.cardTinted,
     overflow: 'hidden',
     marginBottom: 10,
   },
@@ -314,7 +318,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    backgroundColor: Colors.walnutGreen[800],
+    backgroundColor: '#294A1F',
     flexWrap: 'wrap',
   },
   namePill: {

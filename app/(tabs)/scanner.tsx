@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../src/theme/colors';
+import { AppColorPalette } from '../../src/theme/colors';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 import {
   CanopyQuadrant,
   ScannerMode,
@@ -26,6 +27,8 @@ const QUADRANTS: CanopyQuadrant[] = ['North', 'East', 'South', 'West'];
 
 export default function CameraAiScreen() {
   const router = useRouter();
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
   const {
     isSignedIn,
     userProfile,
@@ -538,7 +541,8 @@ export default function CameraAiScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#11180F',
@@ -567,7 +571,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   modeTabActive: {
-    backgroundColor: Colors.walnutGreen[200],
+    backgroundColor: '#CFE3C4',
   },
   modeTabText: {
     fontSize: 12,
@@ -575,7 +579,7 @@ const styles = StyleSheet.create({
     color: '#D5E5CC',
   },
   modeTabTextActive: {
-    color: Colors.walnutGreen[900],
+    color: '#1A2616',
     fontWeight: '800',
   },
   weightStrip: {
@@ -591,7 +595,7 @@ const styles = StyleSheet.create({
   weightStripText: {
     flex: 1,
     fontSize: 11,
-    color: Colors.walnutGreen[200],
+    color: '#CFE3C4',
     fontFamily: 'monospace',
   },
   simBadge: {
@@ -662,7 +666,7 @@ const styles = StyleSheet.create({
   hudRightValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.walnutGreen[200],
+    color: '#CFE3C4',
   },
   hudCountSub: {
     fontSize: 11,
@@ -673,7 +677,7 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     borderWidth: 3,
-    borderColor: Colors.walnutGreen[200],
+    borderColor: '#CFE3C4',
     alignItems: 'center',
     justifyContent: 'center',
   },

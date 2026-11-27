@@ -1,9 +1,68 @@
 /**
- * Walnut Analysis — Light Walnut Green Design System Tokens
- * Tuned for high outdoor legibility under orchard sunlight and dappled shade.
+ * Walnut Analysis — Light & Dark Walnut Green Design System Tokens
+ * Tuned for high outdoor legibility under orchard sunlight and comfortable night/low-glare use.
  */
 
-export const Colors = {
+export type ThemePreference = 'system' | 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark';
+
+export interface AppColorPalette {
+  walnutGreen: {
+    50: string;
+    100: string;
+    200: string;
+    300: string;
+    400: string;
+    500: string;
+    600: string;
+    700: string;
+    800: string;
+    900: string;
+  };
+  walnutShell: {
+    50: string;
+    100: string;
+    200: string;
+    500: string;
+    700: string;
+  };
+  visionHud: {
+    glassBg: string;
+    glassBorder: string;
+    canopyHealthy: string;
+    canopyHullSplit: string;
+    canopyBlight: string;
+    groundClean: string;
+    groundInHull: string;
+  };
+  careCategory: {
+    pruning: string;
+    watering: string;
+    feeding: string;
+    harvest: string;
+    winter: string;
+  };
+  surface: {
+    canvas: string;
+    card: string;
+    cardTinted: string;
+    border: string;
+  };
+  text: {
+    primary: string;
+    secondary: string;
+    muted: string;
+    onPrimary: string;
+  };
+  status: {
+    success: string;
+    warning: string;
+    danger: string;
+    info: string;
+  };
+}
+
+export const LightColors: AppColorPalette = {
   // Signature Light Walnut Green Scale
   walnutGreen: {
     50: '#F4F8F1',   // Orchard Mist (Main Canvas)
@@ -68,5 +127,74 @@ export const Colors = {
     danger: '#C62828',
     info: '#1565C0',
   },
-} as const;
+};
 
+export const DarkColors: AppColorPalette = {
+  // Deep Orchard Canopy Dark Scale
+  walnutGreen: {
+    50: '#0E1510',   // Main Dark Canvas
+    100: '#172219',  // Elevated Tinted Surface / Card Header
+    200: '#223325',  // Active Pills / Subtle Bubbles / Dividers
+    300: '#334D38',  // Borders
+    400: '#496E50',  // Accent Borders
+    500: '#5C984C',  // Primary Brand Action
+    600: '#4E8740',  // Primary Action Button
+    700: '#589749',  // High-Contrast Badges / Buttons / Active Tab
+    800: '#A6D698',  // Icons & Subheadings on Dark Cards
+    900: '#EDF5EA',  // Primary High-Contrast Text on Dark Surfaces
+  },
+
+  // Warm Walnut Wood & Shell Accents (Dark Mode)
+  walnutShell: {
+    50: '#1B1815',
+    100: '#27211B',
+    200: '#44372A',
+    500: '#A66D3E',
+    700: '#D9A77A',
+  },
+
+  // High-Visibility AR & YOLO Bounding Box Tokens (for Camera HUD)
+  visionHud: {
+    glassBg: 'rgba(17, 24, 15, 0.80)',
+    glassBorder: 'rgba(207, 227, 196, 0.28)',
+    canopyHealthy: '#00E676',
+    canopyHullSplit: '#FFAB00',
+    canopyBlight: '#FF5252',
+    groundClean: '#CCFF00',
+    groundInHull: '#FFD600',
+  },
+
+  // Care Category Semantic Colors (Brightened for dark surfaces)
+  careCategory: {
+    pruning: '#C68B59',
+    watering: '#38BDF8',
+    feeding: '#86EFAC',
+    harvest: '#FB923C',
+    winter: '#94A3B8',
+  },
+
+  // Neutral & Status Tokens
+  surface: {
+    canvas: '#0E1510',
+    card: '#162018',
+    cardTinted: '#1C291F',
+    border: '#2B3D2F',
+  },
+
+  text: {
+    primary: '#EDF5EA',
+    secondary: '#B5C7B0',
+    muted: '#859C80',
+    onPrimary: '#FFFFFF',
+  },
+
+  status: {
+    success: '#4ADE80',
+    warning: '#FBBF24',
+    danger: '#F87171',
+    info: '#60A5FA',
+  },
+};
+
+// Backward-compatible default export alias
+export const Colors = LightColors;

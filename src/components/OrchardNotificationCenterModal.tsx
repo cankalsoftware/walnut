@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import {
   CareTask,
   COMMUNITY_CHANNELS,
@@ -243,6 +244,8 @@ export function OrchardNotificationCenterModal({
   ) => void;
 }) {
   const [activeTab, setActiveTab] = useState<ModalTabFilter>('all');
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
 
   const archivedSet = useMemo(() => new Set(archivedIds), [archivedIds]);
 
@@ -407,7 +410,10 @@ export function OrchardNotificationCenterModal({
                         <Text
                           style={[
                             styles.alertTitle,
-                            isDanger && !isArchived && { color: '#7F1D1D' },
+                            isDanger &&
+                              !isArchived && {
+                                color: isDark ? '#FCA5A5' : '#7F1D1D',
+                              },
                           ]}
                         >
                           {item.title}
@@ -439,7 +445,13 @@ export function OrchardNotificationCenterModal({
                           <Ionicons
                             name="close"
                             size={19}
-                            color={isDanger ? '#991B1B' : Colors.walnutGreen[900]}
+                            color={
+                              isDanger
+                                ? isDark
+                                  ? '#FCA5A5'
+                                  : '#991B1B'
+                                : Colors.walnutGreen[900]
+                            }
                           />
                         </TouchableOpacity>
                       )}
@@ -448,7 +460,10 @@ export function OrchardNotificationCenterModal({
                     <Text
                       style={[
                         styles.alertBody,
-                        isDanger && !isArchived && { color: '#991B1B' },
+                        isDanger &&
+                          !isArchived && {
+                            color: isDark ? '#FECACA' : '#991B1B',
+                          },
                       ]}
                     >
                       {item.body}
@@ -555,7 +570,8 @@ export function OrchardNotificationCenterModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(17, 26, 15, 0.62)',
@@ -631,8 +647,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.walnutGreen[800],
   },
   tabPillUrgent: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FCA5A5',
+    backgroundColor: isDark ? '#3A1515' : '#FEF2F2',
+    borderColor: isDark ? '#991B1B' : '#FCA5A5',
   },
   tabPillText: {
     fontSize: 12,
@@ -674,17 +690,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   alertCardDanger: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#2D1416' : '#FEF2F2',
     borderColor: '#DC2626',
     borderWidth: 1.5,
   },
   alertCardWarn: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: isDark ? '#2B200F' : '#FFFBEB',
     borderColor: '#F59E0B',
   },
   alertCardArchived: {
-    backgroundColor: '#F2F4EF',
-    borderColor: '#D6DBD0',
+    backgroundColor: Colors.surface.cardTinted,
+    borderColor: Colors.surface.border,
     opacity: 0.85,
   },
   alertCardTop: {

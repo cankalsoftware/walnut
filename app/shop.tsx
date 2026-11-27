@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
-import { Colors } from '../src/theme/colors';
+import { AppColorPalette } from '../src/theme/colors';
+import { useAppTheme } from '../src/providers/ThemeProvider';
 import { INITIAL_SHOP_PRODUCTS, ShopProduct } from '../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
 
@@ -63,6 +64,8 @@ function ConvexShopProductLoader({
 
 export default function OrchardHardwareShopScreen() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const { isCloudConfigured, isSignedIn, userProfile } = useWalnutCloud();
   const [products, setProducts] = useState<ShopProduct[]>(INITIAL_SHOP_PRODUCTS);
   const [filter, setFilter] = useState<'all' | 'sensor' | 'switch' | 'kit'>(
@@ -298,7 +301,11 @@ export default function OrchardHardwareShopScreen() {
             </TouchableOpacity>
 
             <View style={styles.stripeTestPill}>
-              <Ionicons name="shield-checkmark" size={14} color="#4338CA" />
+              <Ionicons
+                name="shield-checkmark"
+                size={14}
+                color={isDark ? '#A5B4FC' : '#4338CA'}
+              />
               <Text style={styles.stripeTestPillText}>STRIPE TEST MODE</Text>
             </View>
           </View>
@@ -533,7 +540,11 @@ export default function OrchardHardwareShopScreen() {
         >
           <View style={styles.receiptCard}>
             <View style={styles.receiptIconCircle}>
-              <Ionicons name="checkmark-circle" size={44} color="#15803D" />
+              <Ionicons
+                name="checkmark-circle"
+                size={44}
+                color={isDark ? '#4ADE80' : '#15803D'}
+              />
             </View>
             <Text style={styles.receiptTitle}>
               Stripe Test Payment Authorized
@@ -786,7 +797,8 @@ export default function OrchardHardwareShopScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.walnutGreen[50],
@@ -893,7 +905,7 @@ const styles = StyleSheet.create({
   clearLinkText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: isDark ? '#F87171' : '#B91C1C',
   },
   basketLineRow: {
     flexDirection: 'row',
@@ -1037,9 +1049,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: isDark ? '#252B48' : '#EEF2FF',
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: isDark ? '#4F46E5' : '#C7D2FE',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
@@ -1047,7 +1059,7 @@ const styles = StyleSheet.create({
   stripeTestPillText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#4338CA',
+    color: isDark ? '#A5B4FC' : '#4338CA',
   },
   stripeHeaderCard: {
     backgroundColor: '#1E1B4B',
@@ -1113,7 +1125,7 @@ const styles = StyleSheet.create({
   stripeTotalVal: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#1E1B4B',
+    color: isDark ? '#A5B4FC' : '#1E1B4B',
   },
   stripeCardTitleRow: {
     flexDirection: 'row',
@@ -1122,17 +1134,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   fillTestCardBtn: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: isDark ? '#252B48' : '#EEF2FF',
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: isDark ? '#4F46E5' : '#C7D2FE',
   },
   fillTestCardBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#4338CA',
+    color: isDark ? '#A5B4FC' : '#4338CA',
   },
   stripeInputLabel: {
     fontSize: 11,
@@ -1142,7 +1154,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   stripeInput: {
-    backgroundColor: '#FAFDF8',
+    backgroundColor: Colors.walnutGreen[50],
     borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
@@ -1152,21 +1164,21 @@ const styles = StyleSheet.create({
     color: Colors.walnutGreen[900],
   },
   stripeInputError: {
-    borderColor: '#DC2626',
+    borderColor: isDark ? '#F87171' : '#DC2626',
     borderWidth: 1.5,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
   },
   stripeErrorText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: isDark ? '#FCA5A5' : '#B91C1C',
     marginTop: 4,
   },
   stripeSummaryErrBox: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: isDark ? '#B91C1C' : '#FCA5A5',
     padding: 10,
     marginBottom: 10,
   },
@@ -1206,7 +1218,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: isDark ? '#152C1E' : '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1219,7 +1231,7 @@ const styles = StyleSheet.create({
   receiptAmount: {
     fontSize: 26,
     fontWeight: '900',
-    color: '#4F46E5',
+    color: isDark ? '#A5B4FC' : '#4F46E5',
   },
   receiptMeta: {
     fontSize: 11,

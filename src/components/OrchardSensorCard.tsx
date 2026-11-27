@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import {
   buildSensorEducationHelp,
   evaluateAlertLevelColors,
@@ -10,7 +11,44 @@ import {
 } from '../data/walnutLifecycle';
 import { HelpButton } from './HelpModal';
 
+function adaptAlertColorsForTheme(
+  v: ReturnType<typeof evaluateAlertLevelColors>,
+  isDark: boolean
+) {
+  if (!isDark) return v;
+  if (v.level === 'danger') {
+    return {
+      ...v,
+      bgColor: '#2D1416',
+      pillBg: '#3D1A1D',
+      borderColor: '#991B1B',
+      textColor: '#FCA5A5',
+      accentColor: '#F87171',
+    };
+  }
+  if (v.level === 'watch') {
+    return {
+      ...v,
+      bgColor: '#2B200F',
+      pillBg: '#3B2B13',
+      borderColor: '#92400E',
+      textColor: '#FCD34D',
+      accentColor: '#FBBF24',
+    };
+  }
+  return {
+    ...v,
+    bgColor: '#13261A',
+    pillBg: '#193322',
+    borderColor: '#166534',
+    textColor: '#86EFAC',
+    accentColor: '#4ADE80',
+  };
+}
+
 export function SensorColorLegend() {
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.legendBar}>
       <View style={styles.legendItem}>
@@ -42,9 +80,12 @@ export function OrchardSensorCard({
   onSetTestStatus?: (id: string, status: TuyaSensorNode['statusLabel']) => void;
   onPressCard?: () => void;
 }) {
-  const visual = evaluateSensorHealthColor(sensor);
-  const forecastVisual = evaluateAlertLevelColors(
-    sensor.fourteenDayForecast.level
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
+  const visual = adaptAlertColorsForTheme(evaluateSensorHealthColor(sensor), isDark);
+  const forecastVisual = adaptAlertColorsForTheme(
+    evaluateAlertLevelColors(sensor.fourteenDayForecast.level),
+    isDark
   );
   const helpContent = buildSensorEducationHelp(sensor);
 
@@ -256,7 +297,8 @@ export function OrchardSensorCard({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   legendBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -347,7 +389,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
-    backgroundColor: '#FAFDF8',
+    backgroundColor: Colors.surface.cardTinted,
     padding: 9,
   },
   halfCaption: {

@@ -13,36 +13,39 @@ import {
 } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../src/theme/colors';
+import { AppColorPalette } from '../src/theme/colors';
 import {
   useWalnutCloud,
   GrowerExperienceLevel,
 } from '../src/providers/ConvexClerkProvider';
+import { useAppTheme } from '../src/providers/ThemeProvider';
 import { AccountType } from '../src/data/marketplaceDemo';
 import { HelpButton } from '../src/components/HelpModal';
 import { WalnutLoginHero } from '../src/components/WalnutLoginHero';
+import { ThemeModeSelectorCard } from '../src/components/ThemeModeSelectorCard';
+import { LegalLinksRow } from '../src/components/LegalLinksRow';
 
 const EXPERIENCE_LEVELS: {
   id: GrowerExperienceLevel;
   label: string;
   desc: string;
 }[] = [
-  {
-    id: 'beginner',
-    label: 'Beginner',
-    desc: 'Step-by-step pruning, watering & seasonal reminders.',
-  },
-  {
-    id: 'experienced',
-    label: 'Experienced',
-    desc: 'Balanced seasonal care, blight alerts & harvest windows.',
-  },
-  {
-    id: 'expert',
-    label: 'Expert',
-    desc: 'SWP irrigation bars, chill hours, ethephon & R&D updates.',
-  },
-];
+    {
+      id: 'beginner',
+      label: 'Beginner',
+      desc: 'Step-by-step pruning, watering & seasonal reminders.',
+    },
+    {
+      id: 'experienced',
+      label: 'Experienced',
+      desc: 'Balanced seasonal care, blight alerts & harvest windows.',
+    },
+    {
+      id: 'expert',
+      label: 'Expert',
+      desc: 'SWP irrigation bars, chill hours, ethephon & R&D updates.',
+    },
+  ];
 
 const NOTIFICATION_TOPIC_OPTIONS = [
   { id: 'weather', label: 'Weather Alerts' },
@@ -56,6 +59,8 @@ const NOTIFICATION_TOPIC_OPTIONS = [
 export default function GrowerAccountScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  const { colors: Colors, isDark, setThemePreference } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     userProfile,
@@ -155,11 +160,11 @@ export default function GrowerAccountScreen() {
       if (authTab !== 'register') return false;
       return Boolean(
         nameInput.trim() ||
-          phoneInput.trim() ||
-          emailInput.trim() ||
-          passwordInput.trim() ||
-          roleChoice !== 'producer' ||
-          alsoOrchardMode
+        phoneInput.trim() ||
+        emailInput.trim() ||
+        passwordInput.trim() ||
+        roleChoice !== 'producer' ||
+        alsoOrchardMode
       );
     }
     const effectiveDraftOrchard =
@@ -307,6 +312,8 @@ export default function GrowerAccountScreen() {
         type: 'error',
         message: 'Could not create account. Check the notice banner above for details.',
       });
+    } else {
+      setThemePreference('system');
     }
   };
 
@@ -430,31 +437,31 @@ export default function GrowerAccountScreen() {
   const handleExportData = async () => {
     const payload = isPureWholesaler
       ? JSON.stringify(
-          {
-            exportedAt: new Date().toISOString(),
-            userProfile,
-            myWholesalerProfile,
-            buyRequests: buyRequests.filter(
-              (r) => r.userId === userProfile.clerkId
-            ),
-            marketplaceThreads,
-          },
-          null,
-          2
-        )
+        {
+          exportedAt: new Date().toISOString(),
+          userProfile,
+          myWholesalerProfile,
+          buyRequests: buyRequests.filter(
+            (r) => r.userId === userProfile.clerkId
+          ),
+          marketplaceThreads,
+        },
+        null,
+        2
+      )
       : JSON.stringify(
-          {
-            exportedAt: new Date().toISOString(),
-            userProfile,
-            careSetup,
-            trees,
-            localCache,
-            myWholesalerProfile,
-            marketplaceThreads,
-          },
-          null,
-          2
-        );
+        {
+          exportedAt: new Date().toISOString(),
+          userProfile,
+          careSetup,
+          trees,
+          localCache,
+          myWholesalerProfile,
+          marketplaceThreads,
+        },
+        null,
+        2
+      );
     await Share.share({
       title: isPureWholesaler
         ? 'WalnutIQ Wholesaler Data Export (JSON)'
@@ -473,6 +480,7 @@ export default function GrowerAccountScreen() {
           text: 'Delete Permanently',
           style: 'destructive',
           onPress: () => {
+            setThemePreference('system');
             void deleteAccountAndData();
           },
         },
@@ -931,6 +939,9 @@ export default function GrowerAccountScreen() {
           </>
         )}
 
+        {/* App Theme / Dark-Light-System Appearance Selector */}
+        <ThemeModeSelectorCard />
+
         {/* Signed-In Account Role, Mobile & Dynamic Menu Setup */}
         {isSignedIn && (
           <View style={styles.sectionCard}>
@@ -1097,175 +1108,175 @@ export default function GrowerAccountScreen() {
 
         {/* Grower Care Level & Notification Preferences (Producer or Opt-in Orchard Mode) */}
         {draftShowOrchardTools && (
-        <View style={styles.sectionCard}>
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <Text style={styles.sectionTitle}>
-              Care Level & Notification Alerts
-            </Text>
-            <HelpButton
-              help={{
-                title: 'Care Level & Notification Alerts',
-                whatItDoes:
-                  'Lets you pick your walnut growing experience level (Beginner, Experienced, or Expert) and choose which seasonal care, weather, seminar, and expo updates you want to receive.',
-                howToDoIt: [
-                  'Tap Beginner, Experienced, or Expert to tailor guidance complexity.',
-                  'Toggle Push Alerts On/Off and tap topic chips (Weather, Fertilizing Season, Blight, Seminars & Expos, Maintenance, News).',
-                  'Tap "Save Account Settings" below to commit all role & care changes.',
-                ],
-                whatToExpect:
-                  'Saving commits your preferences to Convex and updates your navigation menus immediately.',
-              }}
-            />
-          </View>
-          <Text style={styles.sectionDesc}>
-            Choose your orchard experience tier and which WalnutIQ alerts you
-            want pushed to your phone.
-          </Text>
-
-          <Text style={styles.prefSubheading}>Experience Level</Text>
-          <View style={styles.levelRow}>
-            {EXPERIENCE_LEVELS.map((lvl) => {
-              const active = draftExperienceLevel === lvl.id;
-              return (
-                <TouchableOpacity
-                  key={lvl.id}
-                  style={[styles.levelBtn, active && styles.levelBtnActive]}
-                  onPress={() => {
-                    setDraftExperienceLevel(lvl.id);
-                    setSaveFeedback(null);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.levelBtnTitle,
-                      active && styles.levelBtnTitleActive,
-                    ]}
-                  >
-                    {lvl.label}
-                  </Text>
-                  <Text style={styles.levelBtnDesc}>{lvl.desc}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <View style={styles.pushToggleRow}>
-            <Text style={styles.prefSubheading}>
-              Notification Topics ({draftPushEnabled ? 'Enabled' : 'Paused'})
-            </Text>
-            <TouchableOpacity
-              style={[
-                styles.pushPill,
-                draftPushEnabled && styles.pushPillActive,
-              ]}
-              onPress={() => {
-                setDraftPushEnabled((prev) => !prev);
-                setSaveFeedback(null);
+          <View style={styles.sectionCard}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
               }}
             >
-              <Text
+              <Text style={styles.sectionTitle}>
+                Care Level & Notification Alerts
+              </Text>
+              <HelpButton
+                help={{
+                  title: 'Care Level & Notification Alerts',
+                  whatItDoes:
+                    'Lets you pick your walnut growing experience level (Beginner, Experienced, or Expert) and choose which seasonal care, weather, seminar, and expo updates you want to receive.',
+                  howToDoIt: [
+                    'Tap Beginner, Experienced, or Expert to tailor guidance complexity.',
+                    'Toggle Push Alerts On/Off and tap topic chips (Weather, Fertilizing Season, Blight, Seminars & Expos, Maintenance, News).',
+                    'Tap "Save Account Settings" below to commit all role & care changes.',
+                  ],
+                  whatToExpect:
+                    'Saving commits your preferences to Convex and updates your navigation menus immediately.',
+                }}
+              />
+            </View>
+            <Text style={styles.sectionDesc}>
+              Choose your orchard experience tier and which WalnutIQ alerts you
+              want pushed to your phone.
+            </Text>
+
+            <Text style={styles.prefSubheading}>Experience Level</Text>
+            <View style={styles.levelRow}>
+              {EXPERIENCE_LEVELS.map((lvl) => {
+                const active = draftExperienceLevel === lvl.id;
+                return (
+                  <TouchableOpacity
+                    key={lvl.id}
+                    style={[styles.levelBtn, active && styles.levelBtnActive]}
+                    onPress={() => {
+                      setDraftExperienceLevel(lvl.id);
+                      setSaveFeedback(null);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.levelBtnTitle,
+                        active && styles.levelBtnTitleActive,
+                      ]}
+                    >
+                      {lvl.label}
+                    </Text>
+                    <Text style={styles.levelBtnDesc}>{lvl.desc}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.pushToggleRow}>
+              <Text style={styles.prefSubheading}>
+                Notification Topics ({draftPushEnabled ? 'Enabled' : 'Paused'})
+              </Text>
+              <TouchableOpacity
                 style={[
-                  styles.pushPillText,
-                  draftPushEnabled && styles.pushPillTextActive,
+                  styles.pushPill,
+                  draftPushEnabled && styles.pushPillActive,
+                ]}
+                onPress={() => {
+                  setDraftPushEnabled((prev) => !prev);
+                  setSaveFeedback(null);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.pushPillText,
+                    draftPushEnabled && styles.pushPillTextActive,
+                  ]}
+                >
+                  {draftPushEnabled ? 'Alerts ON' : 'Paused'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.topicWrap}>
+              {NOTIFICATION_TOPIC_OPTIONS.map((topic) => {
+                const selected = draftNotificationTopics.includes(topic.id);
+                return (
+                  <TouchableOpacity
+                    key={topic.id}
+                    style={[styles.topicChip, selected && styles.topicChipActive]}
+                    onPress={() => {
+                      const next = selected
+                        ? draftNotificationTopics.filter((t) => t !== topic.id)
+                        : [...draftNotificationTopics, topic.id];
+                      setDraftNotificationTopics(next);
+                      setSaveFeedback(null);
+                    }}
+                  >
+                    <Ionicons
+                      name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={14}
+                      color={
+                        selected
+                          ? Colors.walnutGreen[800]
+                          : Colors.walnutShell[500]
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.topicChipText,
+                        selected && styles.topicChipTextActive,
+                      ]}
+                    >
+                      {topic.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {hasUnsavedChanges && (
+              <View style={[styles.unsavedBanner, { marginTop: 12, marginBottom: 4 }]}>
+                <Ionicons name="warning" size={16} color="#9A3412" />
+                <Text style={styles.unsavedBannerText}>
+                  Unsaved changes pending — tap Save Account Settings to apply.
+                </Text>
+              </View>
+            )}
+
+            <View style={[styles.saveBtnRow, { marginTop: 10 }]}>
+              {hasUnsavedChanges && (
+                <TouchableOpacity
+                  style={styles.resetDraftBtn}
+                  onPress={handleDiscardDrafts}
+                >
+                  <Text style={styles.resetDraftBtnText}>Reset</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={[
+                  styles.emailBtn,
+                  { flex: 1, marginTop: 0 },
+                  isSavingSettings && { opacity: 0.7 },
+                ]}
+                disabled={isSavingSettings}
+                onPress={() => void handleSaveAccountSettings(true)}
+              >
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+                <Text style={styles.emailBtnText}>
+                  {isSavingSettings
+                    ? 'Saving Settings...'
+                    : 'Save Account Settings'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {saveFeedback && (
+              <View
+                style={[
+                  styles.feedbackBox,
+                  saveFeedback.type === 'error'
+                    ? styles.feedbackError
+                    : styles.feedbackSuccess,
                 ]}
               >
-                {draftPushEnabled ? 'Alerts ON' : 'Paused'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.topicWrap}>
-            {NOTIFICATION_TOPIC_OPTIONS.map((topic) => {
-              const selected = draftNotificationTopics.includes(topic.id);
-              return (
-                <TouchableOpacity
-                  key={topic.id}
-                  style={[styles.topicChip, selected && styles.topicChipActive]}
-                  onPress={() => {
-                    const next = selected
-                      ? draftNotificationTopics.filter((t) => t !== topic.id)
-                      : [...draftNotificationTopics, topic.id];
-                    setDraftNotificationTopics(next);
-                    setSaveFeedback(null);
-                  }}
-                >
-                  <Ionicons
-                    name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={14}
-                    color={
-                      selected
-                        ? Colors.walnutGreen[800]
-                        : Colors.walnutShell[500]
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.topicChipText,
-                      selected && styles.topicChipTextActive,
-                    ]}
-                  >
-                    {topic.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {hasUnsavedChanges && (
-            <View style={[styles.unsavedBanner, { marginTop: 12, marginBottom: 4 }]}>
-              <Ionicons name="warning" size={16} color="#9A3412" />
-              <Text style={styles.unsavedBannerText}>
-                Unsaved changes pending — tap Save Account Settings to apply.
-              </Text>
-            </View>
-          )}
-
-          <View style={[styles.saveBtnRow, { marginTop: 10 }]}>
-            {hasUnsavedChanges && (
-              <TouchableOpacity
-                style={styles.resetDraftBtn}
-                onPress={handleDiscardDrafts}
-              >
-                <Text style={styles.resetDraftBtnText}>Reset</Text>
-              </TouchableOpacity>
+                <Text style={styles.feedbackText}>{saveFeedback.message}</Text>
+              </View>
             )}
-            <TouchableOpacity
-              style={[
-                styles.emailBtn,
-                { flex: 1, marginTop: 0 },
-                isSavingSettings && { opacity: 0.7 },
-              ]}
-              disabled={isSavingSettings}
-              onPress={() => void handleSaveAccountSettings(true)}
-            >
-              <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
-              <Text style={styles.emailBtnText}>
-                {isSavingSettings
-                  ? 'Saving Settings...'
-                  : 'Save Account Settings'}
-              </Text>
-            </TouchableOpacity>
           </View>
-
-          {saveFeedback && (
-            <View
-              style={[
-                styles.feedbackBox,
-                saveFeedback.type === 'error'
-                  ? styles.feedbackError
-                  : styles.feedbackSuccess,
-              ]}
-            >
-              <Text style={styles.feedbackText}>{saveFeedback.message}</Text>
-            </View>
-          )}
-        </View>
         )}
 
         {/* Account Data, Export & Backup Controls */}
@@ -1286,14 +1297,14 @@ export default function GrowerAccountScreen() {
                   : 'Manages manual Convex backup, GDPR JSON data export, Log Out, and permanent account deletion.',
                 howToDoIt: isPureWholesaler
                   ? [
-                      'Tap "Export My Buyer Data (GDPR JSON)" to download or share your marketplace records.',
-                      'Tap "Log Out" to sign out safely, or "Delete Account & Data" to erase all cloud + local records.',
-                    ]
+                    'Tap "Export My Buyer Data (GDPR JSON)" to download or share your marketplace records.',
+                    'Tap "Log Out" to sign out safely, or "Delete Account & Data" to erase all cloud + local records.',
+                  ]
                   : [
-                      'Tap "Back Up Pending Orchard Logs" to upload queued SQLite records immediately.',
-                      'Tap "Export My Orchard & Trade Data (GDPR JSON)" to download or share a copy of your records.',
-                      'Tap "Log Out" to lock orchard menus, or "Delete Account & Data" to erase all cloud + local records.',
-                    ],
+                    'Tap "Back Up Pending Orchard Logs" to upload queued SQLite records immediately.',
+                    'Tap "Export My Orchard & Trade Data (GDPR JSON)" to download or share a copy of your records.',
+                    'Tap "Log Out" to lock orchard menus, or "Delete Account & Data" to erase all cloud + local records.',
+                  ],
                 whatToExpect:
                   'Account deletion permanently removes your Convex records, marketplace listings/profiles, messages, local SQLite cache, and Clerk login.',
               }}
@@ -1353,50 +1364,23 @@ export default function GrowerAccountScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={{
-                  marginTop: 10,
-                  borderRadius: 10,
-                  paddingVertical: 11,
-                  paddingHorizontal: 14,
-                  backgroundColor: '#FDECEC',
-                  borderWidth: 1,
-                  borderColor: '#F5C2C7',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                }}
+                style={styles.deleteDangerBtn}
                 onPress={handleDeleteAccount}
               >
-                <Ionicons name="trash-outline" size={16} color="#9B1C1C" />
-                <Text
-                  style={{ color: '#9B1C1C', fontSize: 12, fontWeight: '800' }}
-                >
-                  Delete Account & Data
+                <Ionicons
+                  name="trash-outline"
+                  size={16}
+                  color={isDark ? '#FCA5A5' : '#9B1C1C'}
+                />
+                <Text style={styles.deleteDangerBtnText}>
+                  Delete Account &amp; Data
                 </Text>
               </TouchableOpacity>
             </>
           )}
         </View>
 
-        <TouchableOpacity
-          style={{
-            marginTop: 4,
-            alignItems: 'center',
-            paddingVertical: 10,
-          }}
-          onPress={() => router.push('/legal')}
-        >
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: '700',
-              color: Colors.walnutGreen[800],
-            }}
-          >
-            Privacy Policy • Cookie Policy • Terms & Data Safety →
-          </Text>
-        </TouchableOpacity>
+        <LegalLinksRow />
       </ScrollView>
 
       {/* Cross-Platform Unsaved Changes Confirmation Modal */}
@@ -1469,536 +1453,555 @@ export default function GrowerAccountScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.walnutGreen[50],
-  },
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface.card,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-    gap: 6,
-  },
-  backBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.walnutGreen[200],
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    gap: 5,
-  },
-  statusPillOffline: {
-    backgroundColor: Colors.walnutShell[100],
-  },
-  statusPillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  subtitle: {
-    fontSize: 12,
-    color: Colors.text.secondary,
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 18,
-  },
-  profileCard: {
-    backgroundColor: Colors.walnutGreen[200],
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[400],
-    marginBottom: 14,
-  },
-  profileTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatarCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: Colors.walnutGreen[700],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileName: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  profileEmail: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.walnutGreen[800],
-    marginTop: 2,
-  },
-  profileMeta: {
-    fontSize: 11,
-    color: Colors.text.secondary,
-    marginTop: 2,
-  },
-  noticeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.walnutGreen[100],
-    borderRadius: 12,
-    padding: 11,
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[400],
-    gap: 8,
-    marginBottom: 14,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.walnutGreen[900],
-    lineHeight: 17,
-  },
-  sectionCard: {
-    backgroundColor: Colors.surface.card,
-    borderRadius: 16,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: Colors.surface.border,
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-    marginBottom: 4,
-  },
-  sectionDesc: {
-    fontSize: 12,
-    color: Colors.text.secondary,
-    lineHeight: 17,
-    marginBottom: 12,
-  },
-  googleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.walnutGreen[700],
-    paddingVertical: 13,
-    borderRadius: 12,
-    gap: 8,
-  },
-  googleBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  inputLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.walnutGreen[800],
-    marginBottom: 4,
-  },
-  input: {
-    backgroundColor: Colors.walnutGreen[50],
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: Colors.walnutGreen[900],
-    marginBottom: 10,
-  },
-  emailBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.walnutShell[500],
-    paddingVertical: 13,
-    borderRadius: 12,
-    gap: 8,
-    marginTop: 2,
-  },
-  emailBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  syncActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.walnutGreen[600],
-    paddingVertical: 12,
-    borderRadius: 10,
-    gap: 6,
-  },
-  syncActionBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  offlineToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.walnutShell[50],
-    borderWidth: 1,
-    borderColor: Colors.walnutShell[200],
-    paddingVertical: 10,
-    borderRadius: 10,
-    gap: 6,
-    marginTop: 10,
-  },
-  offlineToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.walnutShell[700],
-  },
-  prefSubheading: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-    marginBottom: 8,
-  },
-  levelRow: {
-    gap: 8,
-    marginBottom: 14,
-  },
-  levelBtn: {
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.walnutShell[200],
-    backgroundColor: Colors.walnutShell[50],
-  },
-  levelBtnActive: {
-    borderColor: Colors.walnutGreen[700],
-    backgroundColor: Colors.walnutGreen[50],
-  },
-  levelBtnTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.walnutShell[700],
-    marginBottom: 2,
-  },
-  levelBtnTitleActive: {
-    color: Colors.walnutGreen[900],
-  },
-  levelBtnDesc: {
-    fontSize: 11,
-    color: Colors.walnutShell[500],
-  },
-  pushToggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  pushPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.walnutShell[200],
-    backgroundColor: Colors.walnutShell[100],
-  },
-  pushPillActive: {
-    borderColor: Colors.walnutGreen[700],
-    backgroundColor: Colors.walnutGreen[700],
-  },
-  pushPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.walnutShell[700],
-  },
-  pushPillTextActive: {
-    color: '#FFFFFF',
-  },
-  topicWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  topicChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.walnutShell[200],
-    backgroundColor: '#FFFFFF',
-  },
-  topicChipActive: {
-    borderColor: Colors.walnutGreen[600],
-    backgroundColor: Colors.walnutGreen[50],
-  },
-  topicChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.walnutShell[700],
-  },
-  topicChipTextActive: {
-    color: Colors.walnutGreen[900],
-    fontWeight: '800',
-  },
-  recoveryCard: {
-    backgroundColor: '#FFF7E6',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E5B869',
-    marginBottom: 14,
-    gap: 6,
-  },
-  recoveryTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#7A4B07',
-  },
-  recoveryCode: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#25421B',
-    letterSpacing: 1.5,
-  },
-  recoveryNote: {
-    fontSize: 11,
-    color: '#6E5023',
-    lineHeight: 16,
-  },
-  recoveryDoneBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#25421B',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  recoveryDoneText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  modeSwitchRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 10,
-  },
-  modePill: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: Colors.walnutShell[100],
-    alignItems: 'center',
-  },
-  modePillActive: {
-    backgroundColor: Colors.walnutGreen[700],
-  },
-  modePillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.walnutShell[700],
-  },
-  modePillTextActive: {
-    color: '#FFFFFF',
-  },
-  roleRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  roleCard: {
-    flex: 1,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: Colors.walnutShell[200],
-    backgroundColor: '#FFFFFF',
-  },
-  roleCardActive: {
-    borderColor: Colors.walnutGreen[700],
-    backgroundColor: Colors.walnutGreen[50],
-  },
-  roleTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  roleDesc: {
-    fontSize: 10,
-    color: Colors.text.secondary,
-    marginTop: 3,
-    lineHeight: 14,
-  },
-  optInRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-  },
-  optInText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.walnutGreen[900],
-  },
-  unsavedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 12,
-  },
-  unsavedBannerText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#92400E',
-    lineHeight: 17,
-  },
-  saveBtnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
-  },
-  resetDraftBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.walnutShell[200],
-    backgroundColor: Colors.walnutShell[50],
-  },
-  resetDraftBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.walnutShell[700],
-  },
-  feedbackBox: {
-    marginTop: 10,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  feedbackError: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#F87171',
-  },
-  feedbackSuccess: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#4ADE80',
-  },
-  feedbackText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.walnutGreen[900],
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 24, 15, 0.55)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: Colors.surface.card,
-    borderRadius: 16,
-    padding: 18,
-    gap: 10,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  modalDesc: {
-    fontSize: 13,
-    color: Colors.text.secondary,
-    lineHeight: 19,
-  },
-  modalPrimaryBtn: {
-    backgroundColor: Colors.walnutGreen[700],
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  modalPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  modalDangerBtn: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    paddingVertical: 11,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  modalDangerText: {
-    color: '#991B1B',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  modalSecondaryBtn: {
-    backgroundColor: Colors.walnutGreen[50],
-    borderWidth: 1,
-    borderColor: Colors.surface.border,
-    paddingVertical: 11,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  modalSecondaryText: {
-    color: Colors.walnutGreen[900],
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  inputError: {
-    borderColor: '#DC2626',
-    borderWidth: 1.5,
-    backgroundColor: '#FEF2F2',
-  },
-  fieldErrorText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#B91C1C',
-    marginTop: -6,
-    marginBottom: 8,
-  },
-});
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: Colors.walnutGreen[50],
+    },
+    container: {
+      flex: 1,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 40,
+    },
+    topRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    backBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.surface.card,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[200],
+      gap: 6,
+    },
+    backBtnText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.walnutGreen[200],
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      gap: 5,
+    },
+    statusPillOffline: {
+      backgroundColor: Colors.walnutShell[100],
+    },
+    statusPillText: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    subtitle: {
+      fontSize: 12,
+      color: Colors.text.secondary,
+      marginTop: 4,
+      marginBottom: 16,
+      lineHeight: 18,
+    },
+    profileCard: {
+      backgroundColor: Colors.walnutGreen[200],
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[400],
+      marginBottom: 14,
+    },
+    profileTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    avatarCircle: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      backgroundColor: Colors.walnutGreen[700],
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    profileName: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    profileEmail: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: Colors.walnutGreen[800],
+      marginTop: 2,
+    },
+    profileMeta: {
+      fontSize: 11,
+      color: Colors.text.secondary,
+      marginTop: 2,
+    },
+    noticeBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.walnutGreen[100],
+      borderRadius: 12,
+      padding: 11,
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[400],
+      gap: 8,
+      marginBottom: 14,
+    },
+    noticeText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.walnutGreen[900],
+      lineHeight: 17,
+    },
+    sectionCard: {
+      backgroundColor: Colors.surface.card,
+      borderRadius: 16,
+      padding: 15,
+      borderWidth: 1,
+      borderColor: Colors.surface.border,
+      marginBottom: 14,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+      marginBottom: 4,
+    },
+    sectionDesc: {
+      fontSize: 12,
+      color: Colors.text.secondary,
+      lineHeight: 17,
+      marginBottom: 12,
+    },
+    googleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: Colors.walnutGreen[700],
+      paddingVertical: 13,
+      borderRadius: 12,
+      gap: 8,
+    },
+    googleBtnText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    inputLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: Colors.walnutGreen[800],
+      marginBottom: 4,
+    },
+    input: {
+      backgroundColor: Colors.walnutGreen[50],
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[200],
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 13,
+      color: Colors.walnutGreen[900],
+      marginBottom: 10,
+    },
+    emailBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: Colors.walnutShell[500],
+      paddingVertical: 13,
+      borderRadius: 12,
+      gap: 8,
+      marginTop: 2,
+    },
+    emailBtnText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    syncActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: Colors.walnutGreen[600],
+      paddingVertical: 12,
+      borderRadius: 10,
+      gap: 6,
+    },
+    syncActionBtnText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    offlineToggleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: Colors.walnutShell[50],
+      borderWidth: 1,
+      borderColor: Colors.walnutShell[200],
+      paddingVertical: 10,
+      borderRadius: 10,
+      gap: 6,
+      marginTop: 10,
+    },
+    offlineToggleText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.walnutShell[700],
+    },
+    prefSubheading: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+      marginBottom: 8,
+    },
+    levelRow: {
+      gap: 8,
+      marginBottom: 14,
+    },
+    levelBtn: {
+      padding: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: Colors.walnutShell[200],
+      backgroundColor: Colors.walnutShell[50],
+    },
+    levelBtnActive: {
+      borderColor: Colors.walnutGreen[700],
+      backgroundColor: Colors.walnutGreen[50],
+    },
+    levelBtnTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: Colors.walnutShell[700],
+      marginBottom: 2,
+    },
+    levelBtnTitleActive: {
+      color: Colors.walnutGreen[900],
+    },
+    levelBtnDesc: {
+      fontSize: 11,
+      color: Colors.walnutShell[500],
+    },
+    pushToggleRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    pushPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: Colors.walnutShell[200],
+      backgroundColor: Colors.walnutShell[100],
+    },
+    pushPillActive: {
+      borderColor: Colors.walnutGreen[700],
+      backgroundColor: Colors.walnutGreen[700],
+    },
+    pushPillText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: Colors.walnutShell[700],
+    },
+    pushPillTextActive: {
+      color: '#FFFFFF',
+    },
+    topicWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    topicChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: Colors.walnutShell[200],
+      backgroundColor: Colors.surface.card,
+    },
+    topicChipActive: {
+      borderColor: Colors.walnutGreen[600],
+      backgroundColor: Colors.walnutGreen[50],
+    },
+    topicChipText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: Colors.walnutShell[700],
+    },
+    topicChipTextActive: {
+      color: Colors.walnutGreen[900],
+      fontWeight: '800',
+    },
+    recoveryCard: {
+      backgroundColor: isDark ? '#2A2112' : '#FFF7E6',
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: isDark ? '#8C6223' : '#E5B869',
+      marginBottom: 14,
+      gap: 6,
+    },
+    recoveryTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: isDark ? '#FCD34D' : '#7A4B07',
+    },
+    recoveryCode: {
+      fontSize: 18,
+      fontWeight: '900',
+      color: isDark ? '#FEF3C7' : '#25421B',
+      letterSpacing: 1.5,
+    },
+    recoveryNote: {
+      fontSize: 11,
+      color: isDark ? '#E5C38A' : '#6E5023',
+      lineHeight: 16,
+    },
+    recoveryDoneBtn: {
+      alignSelf: 'flex-start',
+      backgroundColor: Colors.walnutGreen[700],
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    recoveryDoneText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    modeSwitchRow: {
+      flexDirection: 'row',
+      gap: 6,
+      marginBottom: 10,
+    },
+    modePill: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 10,
+      backgroundColor: Colors.walnutShell[100],
+      alignItems: 'center',
+    },
+    modePillActive: {
+      backgroundColor: Colors.walnutGreen[700],
+    },
+    modePillText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: Colors.walnutShell[700],
+    },
+    modePillTextActive: {
+      color: '#FFFFFF',
+    },
+    roleRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    roleCard: {
+      flex: 1,
+      padding: 10,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: Colors.walnutShell[200],
+      backgroundColor: Colors.surface.card,
+    },
+    roleCardActive: {
+      borderColor: Colors.walnutGreen[700],
+      backgroundColor: Colors.walnutGreen[50],
+    },
+    roleTitle: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    roleDesc: {
+      fontSize: 10,
+      color: Colors.text.secondary,
+      marginTop: 3,
+      lineHeight: 14,
+    },
+    optInRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+    },
+    optInText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.walnutGreen[900],
+    },
+    unsavedBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: isDark ? '#33240B' : '#FEF3C7',
+      borderWidth: 1,
+      borderColor: '#F59E0B',
+      borderRadius: 12,
+      padding: 10,
+      marginBottom: 12,
+    },
+    unsavedBannerText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '700',
+      color: isDark ? '#FCD34D' : '#92400E',
+      lineHeight: 17,
+    },
+    saveBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 6,
+    },
+    resetDraftBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: Colors.walnutShell[200],
+      backgroundColor: Colors.walnutShell[50],
+    },
+    resetDraftBtnText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: Colors.walnutShell[700],
+    },
+    feedbackBox: {
+      marginTop: 10,
+      padding: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    feedbackError: {
+      backgroundColor: isDark ? '#3A1515' : '#FEE2E2',
+      borderColor: '#F87171',
+    },
+    feedbackSuccess: {
+      backgroundColor: isDark ? '#12311E' : '#DCFCE7',
+      borderColor: '#4ADE80',
+    },
+    feedbackText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.walnutGreen[900],
+    },
+    deleteDangerBtn: {
+      marginTop: 10,
+      borderRadius: 10,
+      paddingVertical: 11,
+      paddingHorizontal: 14,
+      backgroundColor: isDark ? '#3A1515' : '#FDECEC',
+      borderWidth: 1,
+      borderColor: isDark ? '#7F1D1D' : '#F5C2C7',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    deleteDangerBtnText: {
+      color: isDark ? '#FCA5A5' : '#9B1C1C',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(17, 24, 15, 0.55)',
+      justifyContent: 'center',
+      padding: 20,
+    },
+    modalCard: {
+      backgroundColor: Colors.surface.card,
+      borderRadius: 16,
+      padding: 18,
+      gap: 10,
+    },
+    modalTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    modalDesc: {
+      fontSize: 13,
+      color: Colors.text.secondary,
+      lineHeight: 19,
+    },
+    modalPrimaryBtn: {
+      backgroundColor: Colors.walnutGreen[700],
+      paddingVertical: 12,
+      borderRadius: 12,
+      alignItems: 'center',
+    },
+    modalPrimaryText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    modalDangerBtn: {
+      backgroundColor: isDark ? '#3A1515' : '#FEE2E2',
+      borderWidth: 1,
+      borderColor: isDark ? '#7F1D1D' : '#FCA5A5',
+      paddingVertical: 11,
+      borderRadius: 12,
+      alignItems: 'center',
+    },
+    modalDangerText: {
+      color: isDark ? '#FCA5A5' : '#991B1B',
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    modalSecondaryBtn: {
+      backgroundColor: Colors.walnutGreen[50],
+      borderWidth: 1,
+      borderColor: Colors.surface.border,
+      paddingVertical: 11,
+      borderRadius: 12,
+      alignItems: 'center',
+    },
+    modalSecondaryText: {
+      color: Colors.walnutGreen[900],
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    inputError: {
+      borderColor: '#DC2626',
+      borderWidth: 1.5,
+      backgroundColor: isDark ? '#321414' : '#FEF2F2',
+    },
+    fieldErrorText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: isDark ? '#FCA5A5' : '#B91C1C',
+      marginTop: -6,
+      marginBottom: 8,
+    },
+  });

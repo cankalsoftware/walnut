@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import {
   BoundaryPin,
   generateRectPinsFromCenter,
@@ -296,6 +297,8 @@ export function FieldGoogleMapPicker({
   onLocationNameSuggested,
 }: FieldGoogleMapPickerProps) {
   const { mapProvider, setMapProvider } = useWalnutCloud();
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
   const providerMeta = getMapProviderMeta(mapProvider);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const pinsCallbackRef = useRef(onChangePins);
@@ -572,7 +575,8 @@ export function FieldGoogleMapPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   container: {
     marginTop: 8,
     marginBottom: 8,
@@ -591,7 +595,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 8,
     fontSize: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface.card,
     color: Colors.walnutGreen[900],
   },
   searchBtn: {

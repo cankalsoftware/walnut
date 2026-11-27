@@ -42,6 +42,9 @@ export default defineSchema({
     ),
     notificationTopics: v.optional(v.array(v.string())),
     pushNotificationsEnabled: v.optional(v.boolean()),
+    themePreference: v.optional(
+      v.union(v.literal('system'), v.literal('light'), v.literal('dark'))
+    ),
     createdAtMs: v.number(),
   })
     .index('by_clerk_id', ['clerkId'])

@@ -11,7 +11,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import {
   BoundaryPin,
   generateRectPinsFromCenter,
@@ -70,6 +71,8 @@ export function FieldGoogleMapPicker({
   onLocationNameSuggested,
 }: FieldGoogleMapPickerProps) {
   const { mapProvider, setMapProvider } = useWalnutCloud();
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
   const providerMeta = getMapProviderMeta(mapProvider);
 
   const [searchText, setSearchText] = useState(locationLabel ?? '');
@@ -701,7 +704,8 @@ export function FieldGoogleMapPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   container: {
     marginTop: 8,
     marginBottom: 8,
@@ -720,7 +724,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 8,
     fontSize: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface.card,
     color: Colors.walnutGreen[900],
   },
   searchBtn: {
@@ -882,7 +886,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: Colors.surface.card,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[300],
     alignItems: 'center',
@@ -900,7 +904,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: '#F3F8EE',
+    backgroundColor: Colors.walnutGreen[100],
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
     borderRadius: 9,

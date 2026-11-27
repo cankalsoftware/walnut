@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import {
   CareTask,
   CareVisualGuideType,
@@ -42,7 +43,7 @@ const GUIDE_TOPICS: Array<{
   { type: 'harvest_hullsplit', label: 'Harvest & Dry', icon: 'basket-outline' },
 ];
 
-const WEATHER_STATUS_STYLE = {
+const WEATHER_STATUS_STYLE_LIGHT = {
   go: {
     bg: '#F0FDF4',
     border: '#86EFAC',
@@ -66,6 +67,30 @@ const WEATHER_STATUS_STYLE = {
   },
 };
 
+const WEATHER_STATUS_STYLE_DARK = {
+  go: {
+    bg: '#13261A',
+    border: '#166534',
+    text: '#86EFAC',
+    badgeBg: '#15803D',
+    icon: 'checkmark-circle' as const,
+  },
+  caution: {
+    bg: '#2B200F',
+    border: '#92400E',
+    text: '#FCD34D',
+    badgeBg: '#D97706',
+    icon: 'alert-circle' as const,
+  },
+  hold: {
+    bg: '#2D1416',
+    border: '#991B1B',
+    text: '#FCA5A5',
+    badgeBg: '#DC2626',
+    icon: 'hand-left' as const,
+  },
+};
+
 export function CareVisualGuideModal({
   visible,
   task,
@@ -78,6 +103,8 @@ export function CareVisualGuideModal({
   onClose: () => void;
 }) {
   const { liveWeather, careSetup } = useWalnutCloud();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const [selectedType, setSelectedType] =
     useState<CareVisualGuideType>(initialGuideType);
 
@@ -131,7 +158,9 @@ export function CareVisualGuideModal({
         careSetup.soilType
       );
 
-  const adviceColors = WEATHER_STATUS_STYLE[advice.status];
+  const adviceColors = (
+    isDark ? WEATHER_STATUS_STYLE_DARK : WEATHER_STATUS_STYLE_LIGHT
+  )[advice.status];
 
   return (
     <Modal
@@ -432,7 +461,7 @@ export function CareVisualGuideModal({
                     color="#DC2626"
                     style={{ marginTop: 2 }}
                   />
-                  <Text style={[styles.bulletText, { color: '#7F1D1D' }]}>
+                  <Text style={[styles.bulletText, { color: isDark ? '#FCA5A5' : '#7F1D1D' }]}>
                     {line}
                   </Text>
                 </View>
@@ -445,7 +474,8 @@ export function CareVisualGuideModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(18, 28, 16, 0.58)',
@@ -564,7 +594,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   diagramCard: {
-    backgroundColor: '#FAFDF8',
+    backgroundColor: Colors.surface.cardTinted,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
     borderRadius: 14,
@@ -621,7 +651,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   infoSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface.card,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
     borderRadius: 12,
@@ -642,9 +672,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   whenBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: isDark ? '#2B200F' : '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#FCD34D',
+    borderColor: isDark ? '#92400E' : '#FCD34D',
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
@@ -653,13 +683,13 @@ const styles = StyleSheet.create({
   whenBadge: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#92400E',
+    color: isDark ? '#FCD34D' : '#92400E',
     letterSpacing: 0.3,
   },
   whenText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#78350F',
+    color: isDark ? '#FEF3C7' : '#78350F',
     lineHeight: 18,
   },
   bodyText: {
@@ -678,7 +708,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   actStepCard: {
-    backgroundColor: '#FAFDF8',
+    backgroundColor: Colors.surface.cardTinted,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
     borderRadius: 12,
@@ -731,9 +761,9 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   mistakesBox: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#2D1416' : '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: isDark ? '#991B1B' : '#FCA5A5',
     borderRadius: 12,
     padding: 12,
     gap: 6,
@@ -741,6 +771,6 @@ const styles = StyleSheet.create({
   mistakesHeader: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#991B1B',
+    color: isDark ? '#FCA5A5' : '#991B1B',
   },
 });

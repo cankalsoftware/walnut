@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../src/theme/colors';
+import { AppColorPalette } from '../../src/theme/colors';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 import {
   CareTask,
   computeTaskCountdownInfo,
@@ -33,11 +34,14 @@ import {
   buildMobileNotificationAlerts,
   OrchardNotificationCenterModal,
 } from '../../src/components/OrchardNotificationCenterModal';
+import { LegalLinksRow } from '../../src/components/LegalLinksRow';
 
 const OPEN_WALNUT_HERO = require('../../assets/images/walnut-open-hero.jpg');
 
 export default function OrchardDashboardScreen() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     trees,
@@ -563,30 +567,8 @@ export default function OrchardDashboardScreen() {
           )}
         </View>
 
-        {/* Legal & Google Play Safety Footer */}
-        <TouchableOpacity
-          style={{
-            marginTop: 8,
-            marginBottom: 12,
-            paddingVertical: 12,
-            borderRadius: 12,
-            backgroundColor: Colors.surface.card,
-            borderWidth: 1,
-            borderColor: Colors.walnutGreen[200],
-            alignItems: 'center',
-          }}
-          onPress={() => router.push('/legal')}
-        >
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: '700',
-              color: Colors.walnutGreen[800],
-            }}
-          >
-            Privacy Policy • Cookie Policy • Terms & Data Safety →
-          </Text>
-        </TouchableOpacity>
+        {/* Legal & Google Play Safety Links (frameless clickable row) */}
+        <LegalLinksRow />
       </ScrollView>
 
       {/* Daily & Weekly Care Guidance Popup Modal */}
@@ -704,15 +686,18 @@ export default function OrchardDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   demoBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.walnutShell[700],
+    backgroundColor: isDark ? '#3B2412' : Colors.walnutShell[700],
     borderRadius: 14,
     padding: 12,
     marginBottom: 12,
+    borderWidth: isDark ? 1 : 0,
+    borderColor: Colors.walnutShell[200],
   },
   demoBannerTitle: {
     fontSize: 12,
@@ -1403,7 +1388,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bellBtnOverdue: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#3A1515' : '#FEF2F2',
     borderColor: '#DC2626',
     borderWidth: 1.5,
   },
@@ -1558,7 +1543,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   taskCardOverdue: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#321414' : '#FEF2F2',
     borderColor: '#DC2626',
     borderWidth: 2,
   },

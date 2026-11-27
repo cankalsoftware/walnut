@@ -1,13 +1,22 @@
-import React from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../src/theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppColorPalette } from '../../src/theme/colors';
 import { useWalnutCloud } from '../../src/providers/ConvexClerkProvider';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 
 export default function TabsLayout() {
   const router = useRouter();
   const { isSignedIn, userProfile } = useWalnutCloud();
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 18 : 10);
+  const styles = useMemo(
+    () => createStyles(colors, bottomInset),
+    [colors, bottomInset]
+  );
 
   const isWholesaler = isSignedIn && userProfile.accountType === 'wholesaler';
   const isPureWholesaler = isWholesaler && !userProfile.enableOrchardTools;
@@ -28,12 +37,26 @@ export default function TabsLayout() {
       initialRouteName={isPureWholesaler ? 'marketplace' : 'index'}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.walnutGreen[700],
-        tabBarInactiveTintColor: Colors.text.muted,
+        tabBarAllowFontScaling: false,
+        tabBarActiveTintColor: colors.walnutGreen[700],
+        tabBarInactiveTintColor: colors.text.muted,
         tabBarStyle: styles.tabBar,
-        tabBarLabelStyle: isDualRole
-          ? [styles.tabLabel, styles.tabLabelCompact]
-          : styles.tabLabel,
+        tabBarItemStyle: styles.tabItem,
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
+            allowFontScaling={false}
+            style={[
+              styles.tabLabel,
+              isDualRole && styles.tabLabelCompact,
+              { color },
+            ]}
+          >
+            {children}
+          </Text>
+        ),
       }}
     >
       <Tabs.Protected guard={showOrchardTabs}>
@@ -55,7 +78,7 @@ export default function TabsLayout() {
               <Ionicons
                 name={isSignedIn ? 'calendar' : 'lock-closed'}
                 size={isDualRole ? 20 : size}
-                color={isSignedIn ? color : Colors.text.muted}
+                color={isSignedIn ? color : colors.text.muted}
               />
             ),
           }}
@@ -94,7 +117,7 @@ export default function TabsLayout() {
             <Ionicons
               name={isSignedIn ? 'storefront' : 'lock-closed'}
               size={isDualRole ? 20 : size}
-              color={isSignedIn ? color : Colors.text.muted}
+              color={isSignedIn ? color : colors.text.muted}
             />
           ),
         }}
@@ -112,7 +135,7 @@ export default function TabsLayout() {
             <Ionicons
               name={isSignedIn ? 'chatbubbles' : 'lock-closed'}
               size={isDualRole ? 20 : size}
-              color={isSignedIn ? color : Colors.text.muted}
+              color={isSignedIn ? color : colors.text.muted}
             />
           ),
         }}
@@ -127,7 +150,7 @@ export default function TabsLayout() {
               ? 'Buyer Desk'
               : 'Setup & Data',
           tabBarItemStyle: isWholesaler
-            ? { flex: 1, display: 'flex' }
+            ? [styles.tabItem, { flex: 1, display: 'flex' }]
             : { display: 'none' },
           tabBarButton: isWholesaler ? undefined : () => null,
           tabBarIcon: ({ color, size }) => (
@@ -140,7 +163,7 @@ export default function TabsLayout() {
                     : 'options'
               }
               size={isDualRole ? 20 : size}
-              color={isSignedIn ? color : Colors.text.muted}
+              color={isSignedIn ? color : colors.text.muted}
             />
           ),
         }}
@@ -149,53 +172,71 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  tabBar: {
-    backgroundColor: Colors.surface.card,
-    borderTopColor: Colors.walnutGreen[200],
-    borderTopWidth: 1,
-    height: Platform.OS === 'ios' ? 86 : 68,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
-    paddingTop: 8,
-    elevation: 10,
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  tabLabelCompact: {
-    fontSize: 9.5,
-    fontWeight: '700',
-  },
-  centerScannerBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Colors.walnutGreen[500],
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: Platform.OS === 'ios' ? 4 : 6,
-    borderWidth: 3,
-    borderColor: Colors.walnutGreen[200],
-    shadowColor: Colors.walnutGreen[900],
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-  centerScannerBtnCompact: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    marginBottom: 2,
-  },
-  centerScannerBtnActive: {
-    backgroundColor: Colors.walnutGreen[700],
-    borderColor: Colors.walnutGreen[300],
-  },
-  centerScannerBtnLocked: {
-    backgroundColor: Colors.walnutShell[500],
-    borderColor: Colors.walnutShell[200],
-  },
-});
-
+const createStyles = (Colors: AppColorPalette, bottomInset: number) =>
+  StyleSheet.create({
+    tabBar: {
+      backgroundColor: Colors.surface.card,
+      borderTopColor: Colors.walnutGreen[200],
+      borderTopWidth: 1,
+      height: 84 + bottomInset,
+      paddingTop: 6,
+      paddingBottom: bottomInset + 6,
+      elevation: 10,
+    },
+    tabItem: {
+      paddingTop: 0,
+      paddingBottom: 0,
+      paddingHorizontal: 0,
+    },
+    tabLabel: {
+      fontSize: 11,
+      lineHeight: 18,
+      fontWeight: '600',
+      textAlign: 'center',
+      marginTop: 2,
+      paddingBottom: 4,
+      marginBottom: 4,
+      includeFontPadding: true,
+    },
+    tabLabelCompact: {
+      fontSize: 10,
+      lineHeight: 17,
+      fontWeight: '700',
+      marginTop: 2,
+      paddingBottom: 4,
+      marginBottom: 4,
+      includeFontPadding: true,
+    },
+    centerScannerBtn: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: Colors.walnutGreen[500],
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: 12,
+      marginBottom: 0,
+      borderWidth: 3,
+      borderColor: Colors.walnutGreen[200],
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 6,
+      elevation: 6,
+    },
+    centerScannerBtnCompact: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      marginTop: 10,
+      marginBottom: 0,
+    },
+    centerScannerBtnActive: {
+      backgroundColor: Colors.walnutGreen[700],
+      borderColor: Colors.walnutGreen[300],
+    },
+    centerScannerBtnLocked: {
+      backgroundColor: Colors.walnutShell[500],
+      borderColor: Colors.walnutShell[200],
+    },
+  });

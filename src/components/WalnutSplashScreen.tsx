@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 
 const OPEN_WALNUT_HERO = require('../../assets/images/walnut-open-hero.jpg');
 
@@ -18,6 +19,8 @@ const OPEN_WALNUT_HERO = require('../../assets/images/walnut-open-hero.jpg');
  * open Chandler walnut photograph directly underneath before fading out.
  */
 export function WalnutSplashScreen() {
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const [visible, setVisible] = useState(true);
   const opacity = useRef(new Animated.Value(1)).current;
 
@@ -76,104 +79,105 @@ export function WalnutSplashScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 9999,
-    backgroundColor: '#DCEAD5',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 56,
-    paddingHorizontal: 24,
-  },
-  brandBlock: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logoPill: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: Colors.surface.card,
-    borderWidth: 1.5,
-    borderColor: Colors.walnutGreen[300],
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-    shadowColor: Colors.walnutGreen[900],
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  brandTitle: {
-    fontSize: 34,
-    fontWeight: '900',
-    color: Colors.walnutGreen[900],
-    letterSpacing: -0.5,
-  },
-  brandSubtitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.walnutGreen[700],
-    marginTop: 2,
-    marginBottom: 20,
-    letterSpacing: 0.4,
-  },
-  imageFrame: {
-    width: '88%',
-    maxWidth: 340,
-    aspectRatio: 4 / 3,
-    borderRadius: 24,
-    borderWidth: 3,
-    borderColor: Colors.walnutGreen[300],
-    overflow: 'hidden',
-    backgroundColor: Colors.walnutGreen[100],
-    shadowColor: Colors.walnutGreen[900],
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 18,
-    elevation: 8,
-  },
-  heroImage: {
-    width: '100%',
-    height: '100%',
-  },
-  imageBadge: {
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    bottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(17, 24, 15, 0.78)',
-    borderWidth: 1,
-    borderColor: 'rgba(207, 227, 196, 0.35)',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  imageBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#F4F8F1',
-  },
-  loaderFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.walnutGreen[800],
-  },
-});
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
+    overlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 9999,
+      backgroundColor: isDark ? Colors.surface.canvas : '#DCEAD5',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 56,
+      paddingHorizontal: 24,
+    },
+    brandBlock: {
+      flex: 1,
+      width: '100%',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    logoPill: {
+      width: 52,
+      height: 52,
+      borderRadius: 16,
+      backgroundColor: Colors.surface.card,
+      borderWidth: 1.5,
+      borderColor: Colors.walnutGreen[300],
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    brandTitle: {
+      fontSize: 34,
+      fontWeight: '900',
+      color: Colors.walnutGreen[900],
+      letterSpacing: -0.5,
+    },
+    brandSubtitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: Colors.walnutGreen[700],
+      marginTop: 2,
+      marginBottom: 20,
+      letterSpacing: 0.4,
+    },
+    imageFrame: {
+      width: '88%',
+      maxWidth: 340,
+      aspectRatio: 4 / 3,
+      borderRadius: 24,
+      borderWidth: 3,
+      borderColor: Colors.walnutGreen[300],
+      overflow: 'hidden',
+      backgroundColor: Colors.walnutGreen[100],
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.2,
+      shadowRadius: 18,
+      elevation: 8,
+    },
+    heroImage: {
+      width: '100%',
+      height: '100%',
+    },
+    imageBadge: {
+      position: 'absolute',
+      left: 10,
+      right: 10,
+      bottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: 'rgba(17, 24, 15, 0.78)',
+      borderWidth: 1,
+      borderColor: 'rgba(207, 227, 196, 0.35)',
+      borderRadius: 999,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    imageBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#F4F8F1',
+    },
+    loaderFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    loadingText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.walnutGreen[800],
+    },
+  });

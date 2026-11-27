@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,11 +10,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
-import { Colors } from '../src/theme/colors';
+import { AppColorPalette } from '../src/theme/colors';
 import { GROWTH_CURVE_SERIES } from '../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
+import { useAppTheme } from '../src/providers/ThemeProvider';
 import { LockedTabNotice } from '../src/components/LockedTabNotice';
 import { HelpButton } from '../src/components/HelpModal';
+import { ThemeModeSelectorCard } from '../src/components/ThemeModeSelectorCard';
 import {
   OrchardSensorCard,
   SensorColorLegend,
@@ -22,6 +24,8 @@ import {
 
 export default function OrchardSensorSettingsScreen() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     userProfile,
@@ -98,6 +102,9 @@ export default function OrchardSensorSettingsScreen() {
             }}
           />
         </View>
+
+        {/* App Theme Mode (System / Light / Dark) */}
+        <ThemeModeSelectorCard />
 
         {/* Walnuts Orchard Sensors Menu */}
         <View style={styles.card}>
@@ -405,7 +412,8 @@ export default function OrchardSensorSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.walnutGreen[50],
@@ -515,12 +523,12 @@ const styles = StyleSheet.create({
   overrideInputError: {
     borderColor: '#DC2626',
     borderWidth: 1.5,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#321414' : '#FEF2F2',
   },
   fieldErrorText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: isDark ? '#FCA5A5' : '#B91C1C',
     marginTop: -6,
     marginBottom: 8,
   },

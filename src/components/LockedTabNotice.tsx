@@ -2,7 +2,7 @@ import React from 'react';
 import { SafeAreaView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 
 export function LockedTabNotice({
   title,
@@ -12,9 +12,10 @@ export function LockedTabNotice({
   description: string;
 }) {
   const router = useRouter();
+  const { colors } = useAppTheme();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: Colors.walnutGreen[50] }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.walnutGreen[50] }}>
       <View
         style={{
           flex: 1,
@@ -26,13 +27,13 @@ export function LockedTabNotice({
         <Ionicons
           name="lock-closed"
           size={40}
-          color={Colors.walnutGreen[700]}
+          color={colors.walnutGreen[700]}
         />
         <Text
           style={{
             fontSize: 18,
             fontWeight: '800',
-            color: Colors.walnutGreen[900],
+            color: colors.walnutGreen[900],
             marginTop: 12,
             textAlign: 'center',
           }}
@@ -42,7 +43,7 @@ export function LockedTabNotice({
         <Text
           style={{
             fontSize: 13,
-            color: Colors.text.secondary,
+            color: colors.text.secondary,
             marginTop: 6,
             marginBottom: 18,
             textAlign: 'center',
@@ -52,7 +53,7 @@ export function LockedTabNotice({
         </Text>
         <TouchableOpacity
           style={{
-            backgroundColor: Colors.walnutGreen[700],
+            backgroundColor: colors.walnutGreen[700],
             paddingHorizontal: 20,
             paddingVertical: 12,
             borderRadius: 12,

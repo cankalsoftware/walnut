@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   View,
@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '../../src/theme/colors';
+import { AppColorPalette } from '../../src/theme/colors';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 import {
   COMMUNITY_CHANNELS,
   ChatMessage,
@@ -24,6 +25,8 @@ import { HelpButton } from '../../src/components/HelpModal';
 
 export default function CommunityChatScreen() {
   const router = useRouter();
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
   const {
     isSignedIn,
     userProfile,
@@ -427,7 +430,8 @@ export default function CommunityChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.walnutGreen[50],

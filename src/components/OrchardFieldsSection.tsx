@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '../theme/colors';
+import { AppColorPalette } from '../theme/colors';
+import { useAppTheme } from '../providers/ThemeProvider';
 import { computeExpectedOrchardBlockYield } from '../data/walnutLifecycle';
 import {
   OrchardFieldBlock,
@@ -85,6 +86,8 @@ function formatSectionTitle(quadrantId: string): string {
 
 export function OrchardFieldsSection() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     fields,
@@ -1153,12 +1156,12 @@ export function OrchardFieldsSection() {
                       <Ionicons
                         name={placed ? 'checkmark-circle' : 'ellipse-outline'}
                         size={14}
-                        color={placed ? '#15803D' : Colors.text.muted}
+                        color={placed ? (isDark ? '#4ADE80' : '#15803D') : Colors.text.muted}
                       />
                       <Text
                         style={[
                           styles.pinStatusText,
-                          placed && { color: '#14532D' },
+                          placed && { color: isDark ? '#86EFAC' : '#14532D' },
                         ]}
                       >
                         {cornerNames[idx]}
@@ -1168,7 +1171,7 @@ export function OrchardFieldsSection() {
                 })}
                 {activePins.length > 4 && (
                   <View style={[styles.pinStatusChip, styles.pinStatusChipReady]}>
-                    <Text style={[styles.pinStatusText, { color: '#14532D' }]}>
+                    <Text style={[styles.pinStatusText, { color: isDark ? '#86EFAC' : '#14532D' }]}>
                       +{activePins.length - 4} Extra Corner
                       {activePins.length - 4 === 1 ? '' : 's'}
                     </Text>
@@ -1255,7 +1258,8 @@ export function OrchardFieldsSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   container: { marginTop: 6, marginBottom: 14 },
   sectionHeader: {
     flexDirection: 'row',
@@ -1481,7 +1485,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface.card,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -1512,7 +1516,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 13,
-    backgroundColor: '#FAFDF8',
+    backgroundColor: Colors.walnutGreen[50],
     color: Colors.walnutGreen[900],
   },
   twoCol: { flexDirection: 'row', gap: 10 },
@@ -1650,16 +1654,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F3F5F0',
+    backgroundColor: Colors.walnutGreen[50],
     borderWidth: 1,
-    borderColor: '#D6DBD0',
+    borderColor: Colors.surface.border,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
   pinStatusChipReady: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#86EFAC',
+    backgroundColor: isDark ? '#13261A' : '#DCFCE7',
+    borderColor: isDark ? '#166534' : '#86EFAC',
   },
   pinStatusText: {
     fontSize: 10.5,
@@ -1675,11 +1679,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.walnutGreen[200],
   },
   spacingBannerWarn: {
-    backgroundColor: '#FFF5EB',
-    borderColor: '#E8A87C',
+    backgroundColor: isDark ? '#2B200F' : '#FFF5EB',
+    borderColor: isDark ? '#92400E' : '#E8A87C',
   },
   spacingBannerInfo: {
-    backgroundColor: '#FBF8F1',
+    backgroundColor: Colors.walnutShell[50],
     borderColor: Colors.walnutShell[200],
   },
   spacingBannerTitle: {
@@ -1776,7 +1780,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   expectedYieldCard: {
-    backgroundColor: '#F6FAF3',
+    backgroundColor: Colors.surface.cardTinted,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[300],
     borderRadius: 12,
@@ -1803,7 +1807,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   expectedStageNonBearing: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDark ? '#451A03' : '#FEF3C7',
   },
   expectedStageText: {
     fontSize: 10,
@@ -1876,7 +1880,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 11,
     borderRadius: 12,
-    backgroundColor: '#FAFDF8',
+    backgroundColor: Colors.surface.cardTinted,
     borderWidth: 1,
     borderColor: Colors.walnutGreen[200],
     gap: 6,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,15 +7,37 @@ import {
   TouchableOpacity,
   SafeAreaView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../src/theme/colors';
+import { AppColorPalette } from '../src/theme/colors';
+import { useAppTheme } from '../src/providers/ThemeProvider';
 
 type LegalTab = 'privacy' | 'cookies' | 'terms' | 'gdpr';
 
+function isLegalTab(value: unknown): value is LegalTab {
+  return (
+    value === 'privacy' ||
+    value === 'cookies' ||
+    value === 'terms' ||
+    value === 'gdpr'
+  );
+}
+
 export default function LegalAndSafetyScreen() {
   const router = useRouter();
-  const [tab, setTab] = useState<LegalTab>('privacy');
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const requestedTab = Array.isArray(tabParam) ? tabParam[0] : tabParam;
+  const { colors: Colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors), [Colors]);
+  const [tab, setTab] = useState<LegalTab>(() =>
+    isLegalTab(requestedTab) ? requestedTab : 'privacy'
+  );
+
+  useEffect(() => {
+    if (isLegalTab(requestedTab)) {
+      setTab(requestedTab);
+    }
+  }, [requestedTab]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -183,7 +205,8 @@ export default function LegalAndSafetyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette) =>
+  StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.walnutGreen[50] },
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 40 },

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,13 +9,16 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
-import { Colors } from '../../src/theme/colors';
+import { AppColorPalette } from '../../src/theme/colors';
 import { useWalnutCloud } from '../../src/providers/ConvexClerkProvider';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 import { LockedTabNotice } from '../../src/components/LockedTabNotice';
 import { HelpButton } from '../../src/components/HelpModal';
 
 export default function BuyerDeskScreen() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     userProfile,
@@ -245,7 +248,8 @@ export default function BuyerDeskScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.walnutGreen[50],
@@ -322,10 +326,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   statusPillActive: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: isDark ? '#14532D' : '#DCFCE7',
   },
   statusPillPending: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDark ? '#451A03' : '#FEF3C7',
   },
   statusPillBadgeText: {
     fontSize: 10,

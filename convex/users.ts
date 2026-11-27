@@ -128,6 +128,7 @@ export const syncCurrentUser = mutation({
       ...(recoveryCodeHash ? { recoveryCodeHash } : {}),
       marketplaceOnboardingComplete: Boolean(normalizedPhone && args.accountType),
       accountStatus: 'active',
+      themePreference: 'system',
       createdAtMs: Date.now(),
     });
     return {

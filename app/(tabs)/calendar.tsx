@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
-import { Colors } from '../../src/theme/colors';
+import { AppColorPalette } from '../../src/theme/colors';
+import { useAppTheme } from '../../src/providers/ThemeProvider';
 import {
   buildDynamicOrchardHistoryForPlantedYear,
   CareCategory,
@@ -41,6 +42,8 @@ const FILTERS: { key: 'all' | CareCategory; label: string; icon: string }[] = [
 
 export default function CareCalendarScreen() {
   const router = useRouter();
+  const { colors: Colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
   const {
     isSignedIn,
     userProfile,
@@ -208,7 +211,11 @@ export default function CareCalendarScreen() {
               }
               size={22}
               color={
-                hasUrgentOverdueAlert ? '#DC2626' : Colors.walnutGreen[800]
+                hasUrgentOverdueAlert
+                  ? isDark
+                    ? '#F87171'
+                    : '#DC2626'
+                  : Colors.walnutGreen[800]
               }
             />
             {activeMobileAlerts.length > 0 && (
@@ -306,19 +313,23 @@ export default function CareCalendarScreen() {
                 <Text
                   style={[
                     styles.cycleMiniTitle,
-                    c.isOverdue && { color: '#991B1B' },
+                    c.isOverdue && { color: isDark ? '#FECACA' : '#991B1B' },
                   ]}
                 >
                   {c.title}
                 </Text>
                 {c.isOverdue && (
-                  <Ionicons name="warning" size={13} color="#DC2626" />
+                  <Ionicons
+                    name="warning"
+                    size={13}
+                    color={isDark ? '#F87171' : '#DC2626'}
+                  />
                 )}
               </View>
               <Text
                 style={[
                   styles.cycleMiniCountdown,
-                  c.isOverdue && { color: '#DC2626' },
+                  c.isOverdue && { color: isDark ? '#FCA5A5' : '#DC2626' },
                 ]}
               >
                 {c.countdownText}
@@ -344,7 +355,11 @@ export default function CareCalendarScreen() {
                   name="notifications"
                   size={20}
                   color={
-                    hasUrgentOverdueAlert ? '#DC2626' : Colors.walnutGreen[800]
+                    hasUrgentOverdueAlert
+                      ? isDark
+                        ? '#F87171'
+                        : '#DC2626'
+                      : Colors.walnutGreen[800]
                   }
                 />
               </TouchableOpacity>
@@ -361,7 +376,7 @@ export default function CareCalendarScreen() {
               value={masterPushEnabled}
               onValueChange={setMasterPushEnabled}
               trackColor={{
-                false: '#CBD5C0',
+                false: isDark ? Colors.surface.border : '#CBD5C0',
                 true: Colors.walnutGreen[500],
               }}
             />
@@ -391,7 +406,7 @@ export default function CareCalendarScreen() {
               value={dailyWeeklyPopupsEnabled}
               onValueChange={setDailyWeeklyPopupsEnabled}
               trackColor={{
-                false: '#CBD5C0',
+                false: isDark ? Colors.surface.border : '#CBD5C0',
                 true: Colors.walnutGreen[500],
               }}
             />
@@ -485,20 +500,28 @@ export default function CareCalendarScreen() {
                     <View
                       style={[
                         styles.repeatBadge,
-                        isOverdue && { backgroundColor: '#FEE2E2' },
+                        isOverdue && {
+                          backgroundColor: isDark ? '#5B1F23' : '#FEE2E2',
+                        },
                       ]}
                     >
                       <Ionicons
                         name="repeat"
                         size={11}
                         color={
-                          isOverdue ? '#B91C1C' : Colors.walnutGreen[800]
+                          isOverdue
+                            ? isDark
+                              ? '#FCA5A5'
+                              : '#B91C1C'
+                            : Colors.walnutGreen[800]
                         }
                       />
                       <Text
                         style={[
                           styles.repeatBadgeText,
-                          isOverdue && { color: '#B91C1C' },
+                          isOverdue && {
+                            color: isDark ? '#FCA5A5' : '#B91C1C',
+                          },
                         ]}
                       >
                         {task.lifecyclePhaseLabel}
@@ -528,7 +551,9 @@ export default function CareCalendarScreen() {
                   <TouchableOpacity
                     style={[
                       styles.notifyChip,
-                      isOverdue && { backgroundColor: '#FEE2E2' },
+                      isOverdue && {
+                        backgroundColor: isDark ? '#5B1F23' : '#FEE2E2',
+                      },
                     ]}
                     onPress={() => toggleCareTaskPushAlert(task.id)}
                     hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
@@ -544,7 +569,9 @@ export default function CareCalendarScreen() {
                         task.completed
                           ? Colors.text.muted
                           : isOverdue
-                            ? '#DC2626'
+                            ? isDark
+                              ? '#F87171'
+                              : '#DC2626'
                             : task.pushNotificationEnabled && masterPushEnabled
                               ? Colors.walnutGreen[700]
                               : Colors.text.muted
@@ -553,7 +580,7 @@ export default function CareCalendarScreen() {
                     <Text
                       style={[
                         styles.notifyChipText,
-                        isOverdue && { color: '#B91C1C' },
+                        isOverdue && { color: isDark ? '#FCA5A5' : '#B91C1C' },
                         task.completed && styles.textStrikeMuted,
                       ]}
                     >
@@ -574,14 +601,16 @@ export default function CareCalendarScreen() {
                     task.completed
                       ? Colors.text.muted
                       : isOverdue
-                        ? '#DC2626'
+                        ? isDark
+                          ? '#F87171'
+                          : '#DC2626'
                         : Colors.walnutShell[500]
                   }
                 />
                 <Text
                   style={[
                     styles.cardTitle,
-                    isOverdue && { color: '#7F1D1D' },
+                    isOverdue && { color: isDark ? '#FECACA' : '#7F1D1D' },
                     task.completed && styles.cardTitleDone,
                   ]}
                 >
@@ -592,7 +621,7 @@ export default function CareCalendarScreen() {
               <Text
                 style={[
                   styles.cardDescription,
-                  isOverdue && { color: '#991B1B' },
+                  isOverdue && { color: isDark ? '#FCA5A5' : '#991B1B' },
                   task.completed && styles.textStrikeMuted,
                 ]}
               >
@@ -603,7 +632,11 @@ export default function CareCalendarScreen() {
               {ageGuide && ageGuide.isDifferentInEarlyYears && (
                 <View style={styles.ageDiffBox}>
                   <View style={styles.ageDiffHeader}>
-                    <Ionicons name="leaf" size={14} color="#92400E" />
+                    <Ionicons
+                      name="leaf"
+                      size={14}
+                      color={isDark ? '#FBBF24' : '#92400E'}
+                    />
                     <Text style={styles.ageDiffBadge}>
                       {ageGuide.ageStageBadge}
                     </Text>
@@ -805,7 +838,8 @@ export default function CareCalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.walnutGreen[50],
@@ -836,8 +870,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerBellBtnOverdue: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#DC2626',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
+    borderColor: isDark ? '#F87171' : '#DC2626',
     borderWidth: 1.5,
   },
   headerBellBadge: {
@@ -943,8 +977,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.walnutGreen[200],
   },
   cycleMiniCardOverdue: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#DC2626',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
+    borderColor: isDark ? '#F87171' : '#DC2626',
     borderWidth: 1.5,
   },
   cycleMiniHeader: {
@@ -1065,9 +1099,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#EFF2EC',
+    backgroundColor: isDark ? Colors.surface.cardTinted : '#EFF2EC',
     borderWidth: 1,
-    borderColor: '#CBD5C0',
+    borderColor: isDark ? Colors.surface.border : '#CBD5C0',
     borderRadius: 14,
     padding: 12,
     marginBottom: 8,
@@ -1086,7 +1120,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   seasonStatusDone: {
-    backgroundColor: '#CBD5C0',
+    backgroundColor: isDark ? Colors.walnutGreen[300] : '#CBD5C0',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1110,13 +1144,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.surface.border,
   },
   cardOverdue: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#DC2626',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
+    borderColor: isDark ? '#F87171' : '#DC2626',
     borderWidth: 2,
   },
   cardCompleted: {
-    backgroundColor: '#F3F5F0',
-    borderColor: '#DCE2D5',
+    backgroundColor: isDark ? Colors.surface.cardTinted : '#F3F5F0',
+    borderColor: isDark ? Colors.surface.border : '#DCE2D5',
     opacity: 0.72,
   },
   cardTopRow: {
@@ -1142,7 +1176,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DC2626',
   },
   seasonTagCompleted: {
-    backgroundColor: '#E4E8DF',
+    backgroundColor: isDark ? Colors.surface.cardTinted : '#E4E8DF',
   },
   seasonTagText: {
     fontSize: 10,
@@ -1153,7 +1187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#E5F2DD',
+    backgroundColor: isDark ? Colors.walnutGreen[200] : '#E5F2DD',
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1226,9 +1260,9 @@ const styles = StyleSheet.create({
     color: Colors.text.muted,
   },
   ageDiffBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: isDark ? '#2D2412' : '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: isDark ? '#D97706' : '#F59E0B',
     borderRadius: 10,
     padding: 9,
     marginBottom: 8,
@@ -1242,18 +1276,18 @@ const styles = StyleSheet.create({
   ageDiffBadge: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#92400E',
+    color: isDark ? '#FBBF24' : '#92400E',
   },
   ageDiffText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#78350F',
+    color: isDark ? '#FDE68A' : '#78350F',
     lineHeight: 16,
   },
   ageDiffDose: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#92400E',
+    color: isDark ? '#FBBF24' : '#92400E',
   },
   repeatDetailBox: {
     flexDirection: 'row',
@@ -1284,8 +1318,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tipBoxCompleted: {
-    backgroundColor: '#EAECE6',
-    borderColor: '#D6DBD0',
+    backgroundColor: isDark ? Colors.surface.cardTinted : '#EAECE6',
+    borderColor: isDark ? Colors.surface.border : '#D6DBD0',
   },
   tipText: {
     flex: 1,
@@ -1296,20 +1330,20 @@ const styles = StyleSheet.create({
   },
   weatherAdviceStrip: {
     marginTop: 8,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: isDark ? '#2D2412' : '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#FCD34D',
+    borderColor: isDark ? '#B45309' : '#FCD34D',
     borderRadius: 9,
     padding: 8,
     gap: 3,
   },
   weatherAdviceGo: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#86EFAC',
+    backgroundColor: isDark ? '#152C1E' : '#F0FDF4',
+    borderColor: isDark ? '#2E7D4A' : '#86EFAC',
   },
   weatherAdviceHold: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FCA5A5',
+    backgroundColor: isDark ? '#3B1518' : '#FEF2F2',
+    borderColor: isDark ? '#B91C1C' : '#FCA5A5',
   },
   weatherAdviceBadge: {
     fontSize: 9,
