@@ -76,7 +76,24 @@ def setup_labelimg_classes(curated_dir: Path, target: str = "all") -> None:
         print(f"[Labeling] Created combined classes.txt in {curated_dir}", flush=True)
 
 
-def finalize_splits(curated_dir: Path, datasets_root: Path, target: str = "all", seed: int = 42) -> None:
+def finalize_splits(
+    curated_dir: Path,
+    datasets_root: Path,
+    target: str = "all",
+    seed: int = 42,
+    train_ratio: float = 0.80,
+    val_ratio: float = 0.15,
+    test_ratio: float = 0.05,
+) -> None:
+    """Split paired curated images and labels into train/val/test YOLO folders."""
+    ratio_sum = train_ratio + val_ratio + test_ratio
+    if abs(ratio_sum - 1.0) > 0.015:
+        raise ValueError(f"Split ratios must sum to 1.0 (got {ratio_sum:.3f})")
+    if train_ratio < 0.50 or val_ratio < 0.05 or test_ratio < 0.0:
+        raise ValueError(
+            "Invalid split ratios: require train_ratio >= 0.50, val_ratio >= 0.05, test_ratio >= 0.0"
+        )
+
     random.seed(seed)
     tasks = ("canopy", "ground") if target == "all" else (target,)
 
@@ -101,8 +118,13 @@ def finalize_splits(curated_dir: Path, datasets_root: Path, target: str = "all",
 
         random.shuffle(paired)
         n = len(paired)
-        n_train = max(1, int(n * 0.80))
-        n_val = max(1, int(n * 0.15))
+        n_train = max(1, int(round(n * train_ratio)))
+        if n >= 2 and n_train >= n:
+            n_train = n - 1
+        remaining = max(0, n - n_train)
+        n_val = min(remaining, max(1 if remaining > 0 else 0, int(round(n * val_ratio))))
+        if test_ratio == 0.0:
+            n_val = remaining
 
         splits = {
             "train": paired[:n_train],
@@ -170,8 +192,9 @@ def finalize_splits(curated_dir: Path, datasets_root: Path, target: str = "all",
                 added_new += 1
 
         print(
-            f"[Labeling] {task.upper()}: Processed {len(paired)} labeled pairs into {target_root} "
-            f"(new={added_new}, updated={updated_existing}, renamed_diff_size={renamed_collisions})",
+            f"[Labeling] {task.upper()}: Processed {len(paired)} pairs into {target_root} "
+            f"(split={len(splits['train'])}/{len(splits['val'])}/{len(splits['test'])}, "
+            f"seed={seed}, new={added_new}, updated={updated_existing}, renamed_diff_size={renamed_collisions})",
             flush=True,
         )
 
@@ -195,6 +218,10 @@ def main() -> None:
         action="store_true",
         help="Copy labeled images + .txt files into yolo/datasets/walnut_{canopy,ground}",
     )
+    parser.add_argument("--train-ratio", type=float, default=0.80, help="Train split ratio (default: 0.80)")
+    parser.add_argument("--val-ratio", type=float, default=0.15, help="Validation split ratio (default: 0.15)")
+    parser.add_argument("--test-ratio", type=float, default=0.05, help="Test split ratio (default: 0.05)")
+    parser.add_argument("--seed", type=int, default=42, help="Random shuffle seed for deterministic splits")
     args = parser.parse_args()
 
     builder_root = Path(__file__).resolve().parent
@@ -205,7 +232,15 @@ def main() -> None:
         setup_labelimg_classes(curated_dir, target=args.target)
 
     if args.finalize_splits:
-        finalize_splits(curated_dir, datasets_root, target=args.target)
+        finalize_splits(
+            curated_dir,
+            datasets_root,
+            target=args.target,
+            seed=args.seed,
+            train_ratio=args.train_ratio,
+            val_ratio=args.val_ratio,
+            test_ratio=args.test_ratio,
+        )
 
 
 if __name__ == "__main__":

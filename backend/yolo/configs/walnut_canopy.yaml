@@ -1,7 +1,7 @@
-# YOLO Dataset Configuration: In-Tree Walnut Canopy Counter
+# YOLO Dataset Configuration: In-Tree Walnut Canopy Counter (Object Detection)
 # Used for estimating walnut count on trees, hull-split readiness, and blight checks.
 
-path: ../datasets/canopy
+path: ../datasets/walnut_canopy
 train: images/train
 val: images/val
 test: images/test

@@ -20,6 +20,7 @@ import {
   CareDefaultsPublishButton,
   AdminMapServiceSection,
 } from './components/MobileCareBroadcasts';
+import { LocalTrainingTab } from './components/LocalTrainingTab';
 
 const ADMIN_EMAIL = 'pinarlik99@gmail.com';
 
@@ -336,7 +337,7 @@ function AdminPortalApp({
     'all'
   );
   const [pipelineStepTab, setPipelineStepTab] = useState<
-    'scrape' | 'clip' | 'label' | 'import'
+    'scrape' | 'clip' | 'label' | 'import' | 'train'
   >('scrape');
   const [scrapeModalOpen, setScrapeModalOpen] = useState(false);
   const [scrapeOutputDir, setScrapeOutputDir] = useState<string>('');
@@ -349,7 +350,6 @@ function AdminPortalApp({
   } | null>(null);
   const [explorerError, setExplorerError] = useState<string | null>(null);
   const [walnutDataPath, setWalnutDataPath] = useState<string>('./WalnutData');
-  const [trainTarget, setTrainTarget] = useState<'vps' | 'colab'>('colab');
   const [notice, setNotice] = useState<string | null>(null);
   const [spinnerIdx, setSpinnerIdx] = useState(0);
 
@@ -955,6 +955,7 @@ function AdminPortalApp({
                   { id: 'clip', label: '2. CLIP Auto-Filter' },
                   { id: 'label', label: '3. Labeling & Split' },
                   { id: 'import', label: '4. Import WalnutData (30k)' },
+                  { id: 'train', label: '5. Local & Cloud Training' },
                 ] as const
               ).map((step) => (
                 <button
@@ -1734,7 +1735,7 @@ function AdminPortalApp({
                         'Click "Run CLIP Filter".',
                       ],
                       whatToExpect:
-                        'Valid orchard photos copy to CLIP_Curated/ ("CLIP Curated") and export to datasets/walnut_classify/, while off-topic photos copy to rejected_by_clip/ ("CLIP Rejected"). Full logs stream below and save to Convex.',
+                        'Valid orchard photos copy to CLIP_Curated/ ("CLIP Curated"), while off-topic photos copy to rejected_by_clip/ ("CLIP Rejected"). Full logs stream below and save to Convex.',
                     }}
                   />
                 </h3>
@@ -2012,7 +2013,7 @@ function AdminPortalApp({
                       {
                         target: clipTarget,
                         confidence: Number(clipConfidence) || 0.28,
-                        export_yolo_cls: true,
+                        export_yolo_cls: false,
                         input_dir: clipInputDir.trim() || undefined,
                       },
                       `CLIP Auto-Filter (${clipTarget})`
@@ -2239,130 +2240,23 @@ function AdminPortalApp({
                 )}
               </div>
               )}
-            </div>
-          </section>
 
-          <section style={styles.card}>
-            <div style={styles.rowBetween}>
-              <h2 style={styles.cardTitle}>
-                YOLO11 Model Training
-                <WebHelpButton
-                  help={{
-                    title: 'YOLO11 Model Training',
-                    whatItDoes:
-                      'Trains the Canopy Counter (yolo11s), Ground Picker (yolo11n), or Health Classifier (yolo11n-cls) model on your Training Ready dataset.',
-                    howToDoIt: [
-                      'Ensure "Training Ready" > 0 from Steps 1-4.',
-                      'Choose "Run on Google Colab" (free/cloud GPU) or "Run on Local Worker" (your PC GPU/CPU).',
-                      'Click the model button you want to train (e.g., Train Canopy Counter).',
-                    ],
-                    whatToExpect:
-                      'Training logs stream in the console below and export .pt weights upon completion.',
-                  }}
+              {pipelineStepTab === 'train' && (
+                <LocalTrainingTab
+                  workerUrl={workerUrl}
+                  workerToken={workerToken}
+                  workerOnline={workerOnline}
+                  colabUrl={colabUrl}
+                  jobStatus={statusData?.job ?? null}
+                  readyCount={counts.datasetCanopyImages + counts.datasetGroundImages}
+                  runJob={runJob}
+                  onRefreshStatus={() => void fetchWorkerStatus()}
+                  onNotice={setNotice}
+                  onJumpToTab={setPipelineStepTab}
+                  styles={styles}
                 />
-              </h2>
-              <div style={styles.row}>
-                <button
-                  style={{
-                    ...styles.pillSwitch,
-                    ...(trainTarget === 'vps' ? styles.pillSwitchActive : {}),
-                  }}
-                  onClick={() => setTrainTarget('vps')}
-                >
-                  Run on Local Worker
-                </button>
-                <button
-                  style={{
-                    ...styles.pillSwitch,
-                    ...(trainTarget === 'colab' ? styles.pillSwitchActive : {}),
-                  }}
-                  onClick={() => setTrainTarget('colab')}
-                >
-                  Run on Google Colab
-                </button>
-              </div>
+              )}
             </div>
-
-            {trainTarget === 'vps' ? (
-              <>
-                <div style={styles.row}>
-                  <button
-                    style={styles.trainBtn}
-                    onClick={() =>
-                      runJob(
-                        '/api/jobs/train-yolo11',
-                        { mode: 'canopy', arch: 'yolo11', epochs: 50, batch: 16 },
-                        'Train Canopy (yolo11s.pt)'
-                      )
-                    }
-                  >
-                    Train Canopy Counter (yolo11s)
-                  </button>
-                  <button
-                    style={styles.trainBtn}
-                    onClick={() =>
-                      runJob(
-                        '/api/jobs/train-yolo11',
-                        { mode: 'ground', arch: 'yolo11', epochs: 50, batch: 16 },
-                        'Train Ground (yolo11n.pt)'
-                      )
-                    }
-                  >
-                    Train Ground Picker (yolo11n)
-                  </button>
-                  <button
-                    style={styles.trainBtn}
-                    onClick={() =>
-                      runJob(
-                        '/api/jobs/train-yolo11',
-                        {
-                          mode: 'classify',
-                          arch: 'yolo11',
-                          epochs: 30,
-                          batch: 32,
-                        },
-                        'Train Classifier (yolo11n-cls.pt)'
-                      )
-                    }
-                  >
-                    Train Classifier (yolo11n-cls)
-                  </button>
-                </div>
-
-                <pre style={styles.console}>
-                  {(() => {
-                    if (!workerOnline) {
-                      return `[Worker Offline] Waiting for worker at ${workerUrl}`;
-                    }
-                    const trainingLogs = (statusData?.job.logs ?? []).filter(
-                      (line) =>
-                        line.includes('Train ') ||
-                        line.includes('train.py') ||
-                        line.toLowerCase().includes('epoch') ||
-                        line.toLowerCase().includes('yolo11') ||
-                        line.toLowerCase().includes('ultralytics')
-                    );
-                    if (trainingLogs.length > 0) {
-                      return trainingLogs.join('\n');
-                    }
-                    return '[YOLO11 Training Console] Ready. Click a Train button above to stream training progress.';
-                  })()}
-                </pre>
-              </>
-            ) : (
-              <div style={styles.colabBox}>
-                <p style={styles.cardDesc}>
-                  For fast GPU training, run these two commands inside your{' '}
-                  <a href={colabUrl} target="_blank" rel="noreferrer">
-                    Google Colab Notebook
-                  </a>
-                  , then copy <code>best.pt</code> into <code>/weights</code>:
-                </p>
-                <pre style={styles.console}>
-                  {`!pip install ultralytics\n!yolo detect train data=walnut_canopy.yaml model=yolo11s.pt epochs=100 imgsz=640\n!yolo detect train data=walnut_ground.yaml model=yolo11n.pt epochs=100 imgsz=640`}
-                </pre>
-              </div>
-            )}
           </section>
         </>
       )}
