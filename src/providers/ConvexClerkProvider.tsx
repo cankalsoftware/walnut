@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Platform } from 'react-native';
@@ -29,20 +30,37 @@ import {
 import { anyApi } from 'convex/server';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import {
+  computePayloadHash,
+  ConnectionQuality,
+  generateOfflineRecordId,
   LOCAL_RETENTION_DAYS,
   LocalCachedRecord,
   purgeExpiredSyncedCache,
+  runSequentialSyncQueue,
+  SingleSyncAckResult,
 } from '../services/offlineSyncService';
 import {
+  detectConnectionQuality,
+  formatConnectionQualityLabel,
+  isStrongConnectionForSync,
+  subscribeConnectionQuality,
+} from '../services/networkQualityService';
+import {
   clearAllSqliteCache,
+  countPendingRecordsInSqlite,
   deleteMarketplaceDraftInSqlite,
+  getNextPendingRecordInSqlite,
   insertOfflineRecordToSqlite,
   loadMarketplaceDraftsFromSqlite,
   loadOfflineCacheFromSqlite,
   markMarketplaceDraftSyncedInSqlite,
-  markRecordsSyncedInSqlite,
+  markRecordInFlightInSqlite,
+  markRecordNeedsReviewInSqlite,
+  markRecordPendingRetryInSqlite,
+  markSingleRecordSyncedInSqlite,
   MarketplaceDraftRecord,
   purgeExpiredSyncedInSqlite,
+  recoverStaleInFlightRecordsInSqlite,
   upsertMarketplaceDraftInSqlite,
 } from '../services/sqliteCache';
 import {
@@ -536,11 +554,25 @@ export interface WalnutCloudContextValue {
   deleteAccountAndData: () => Promise<boolean>;
   syncPendingToConvex: () => Promise<{ syncedCount: number }>;
   runFourteenDayAutoPurge: () => { purgedCount: number; freedMb: number };
+  connectionQuality: ConnectionQuality;
   addOfflineFieldRecord: (
     recordType: LocalCachedRecord['recordType'],
     title: string,
-    sizeKb?: number
+    sizeKb?: number,
+    options?: {
+      orchardFieldId?: string;
+      payloadJson?: string;
+    }
   ) => void;
+  addOfflineHarvestBatch: (params: {
+    orchardFieldId?: string;
+    lotCode: string;
+    variety: string;
+    weightKg: number;
+    moisturePct?: number;
+    hullSplitPct?: number;
+    notes?: string;
+  }) => void;
   // Marketplace state & actions
   marketplaceListings: MarketplaceListingItem[];
   myListings: MarketplaceListingItem[];
@@ -949,7 +981,9 @@ function LiveClerkConvexStateProvider({
   const deleteClerkAndConvexAction = useAction(
     anyApi.users.deleteClerkAndConvexAccount
   );
-  const syncOfflineBatchMutation = useMutation(anyApi.sync.syncOfflineBatch);
+  const syncSingleOfflineRecordMutation = useMutation(
+    anyApi.sync.syncSingleOfflineRecord
+  );
   const upsertFieldMutation = useMutation(
     anyApi.orchardFields.upsertOrchardField
   );
@@ -1147,9 +1181,13 @@ function LiveClerkConvexStateProvider({
 
   const [trees, setTrees] = useState<WalnutTree[]>(INITIAL_TREES);
   const [fields, setFields] = useState<OrchardFieldBlock[]>(INITIAL_FIELDS);
-  const [localCache, setLocalCache] = useState<LocalCachedRecord[]>(() =>
-    loadOfflineCacheFromSqlite()
-  );
+  const [localCache, setLocalCache] = useState<LocalCachedRecord[]>(() => {
+    purgeExpiredSyncedInSqlite(Date.now());
+    return loadOfflineCacheFromSqlite();
+  });
+  const [connectionQuality, setConnectionQuality] =
+    useState<ConnectionQuality>(() => detectConnectionQuality());
+  const syncInFlightRef = useRef(false);
   const [marketplaceDrafts, setMarketplaceDrafts] = useState<
     MarketplaceDraftRecord[]
   >(() => loadMarketplaceDraftsFromSqlite());
@@ -1647,41 +1685,94 @@ function LiveClerkConvexStateProvider({
     }
   };
 
+  useEffect(() => {
+    return subscribeConnectionQuality((nextQuality) => {
+      setConnectionQuality(nextQuality);
+    });
+  }, []);
+
   const syncPendingToConvex = async (): Promise<{ syncedCount: number }> => {
-    const pendingItems = localCache.filter(
-      (r) => r.syncStatus === 'PENDING_UPLOAD'
-    );
-    if (pendingItems.length === 0) {
-      setLastSyncMessage(
-        'All local SQLite orchard records are already synced to Convex.'
-      );
+    if (syncInFlightRef.current) {
       return { syncedCount: 0 };
     }
+    syncInFlightRef.current = true;
 
     try {
-      const acks = (await syncOfflineBatchMutation({
-        items: pendingItems.map((item) => ({
-          localRecordId: item.id,
-          recordType: item.recordType,
-          title: item.title,
-          sizeKb: item.sizeKb,
-          createdAtMs: item.createdAtMs,
-        })),
-      })) as SyncAckResult[];
+      const summary = await runSequentialSyncQueue({
+        getConnectionQuality: () => detectConnectionQuality(),
+        recoverStaleInFlight: recoverStaleInFlightRecordsInSqlite,
+        getNextPendingRecord: getNextPendingRecordInSqlite,
+        countPendingRecords: countPendingRecordsInSqlite,
+        markInFlight: markRecordInFlightInSqlite,
+        uploadSingleRecord: async (record) => {
+          const ack = (await syncSingleOfflineRecordMutation({
+            item: {
+              localRecordId: record.id,
+              recordType: record.recordType,
+              title: record.title,
+              sizeKb: record.sizeKb,
+              createdAtMs: record.createdAtMs,
+              orchardFieldId: record.orchardFieldId,
+              payloadJson: record.payloadJson,
+              payloadHash: record.payloadHash,
+            },
+          })) as SingleSyncAckResult;
+          return ack;
+        },
+        markSynced: (id, syncedAtMs) => {
+          markSingleRecordSyncedInSqlite(id, syncedAtMs);
+          setLocalCache(loadOfflineCacheFromSqlite());
+        },
+        markPendingRetry: (id, errorMessage) => {
+          markRecordPendingRetryInSqlite(id, errorMessage);
+          setLocalCache(loadOfflineCacheFromSqlite());
+        },
+        markNeedsReview: (id, errorMessage) => {
+          markRecordNeedsReviewInSqlite(id, errorMessage);
+          setLocalCache(loadOfflineCacheFromSqlite());
+        },
+        onItemConfirmed: (syncedSoFar, initialTotal, record) => {
+          setLastSyncMessage(
+            `Uploaded ${syncedSoFar}/${initialTotal}: "${record.title}" confirmed.`
+          );
+        },
+      });
 
-      const ackMap = new Map(acks.map((a) => [a.localRecordId, a.syncedAtMs]));
-      markRecordsSyncedInSqlite(ackMap);
+      purgeExpiredSyncedInSqlite(Date.now());
       setLocalCache(loadOfflineCacheFromSqlite());
 
-      setLastSyncMessage(
-        `Synced ${acks.length} SQLite record(s) to Convex. 14-day local retention timer started.`
-      );
-      return { syncedCount: acks.length };
-    } catch (err) {
-      setLastSyncMessage(
-        `Convex sync deferred (records kept safe in SQLite): ${err instanceof Error ? err.message : 'Check connection'}`
-      );
-      return { syncedCount: 0 };
+      if (summary.stoppedReason === 'EMPTY') {
+        setLastSyncMessage(
+          'All local SQLite orchard records are already synced to Convex.'
+        );
+      } else if (summary.stoppedReason === 'WEAK_SIGNAL') {
+        const qualityLabel = formatConnectionQualityLabel(
+          detectConnectionQuality()
+        );
+        setLastSyncMessage(
+          summary.syncedCount > 0
+            ? `Uploaded ${summary.syncedCount} record(s); paused with ${summary.remainingPendingCount} queued (signal: ${qualityLabel} — waiting for Wi-Fi, 4G, or 5G).`
+            : `Offline sync paused (${summary.remainingPendingCount} queued safely in SQLite): ${qualityLabel} signal — waiting for Wi-Fi, 4G, or 5G.`
+        );
+      } else if (summary.stoppedReason === 'AUTH_EXPIRED') {
+        setLastSyncMessage(
+          `Session expired (${summary.remainingPendingCount} queued safely in SQLite). Sign in again to resume.`
+        );
+      } else if (summary.stoppedReason === 'TRANSIENT_NETWORK') {
+        setLastSyncMessage(
+          `Synced ${summary.syncedCount} record(s) individually; paused on ${summary.remainingPendingCount} remaining (${summary.lastError ?? 'network retry pending'}).`
+        );
+      } else {
+        setLastSyncMessage(
+          summary.quarantinedCount > 0
+            ? `Uploaded ${summary.syncedCount} record(s) one-by-one. ${summary.quarantinedCount} record(s) flagged NEEDS_REVIEW.`
+            : `Uploaded ${summary.syncedCount} SQLite record(s) one-by-one to Convex. 14-day retention active.`
+        );
+      }
+
+      return { syncedCount: summary.syncedCount };
+    } finally {
+      syncInFlightRef.current = false;
     }
   };
 
@@ -1697,21 +1788,66 @@ function LiveClerkConvexStateProvider({
   const addOfflineFieldRecord = (
     recordType: LocalCachedRecord['recordType'],
     title: string,
-    sizeKb: number = 1480
+    sizeKb: number = 1480,
+    options?: {
+      orchardFieldId?: string;
+      payloadJson?: string;
+    }
   ) => {
+    const prefix =
+      recordType === 'HARVEST_BATCH'
+        ? 'batch'
+        : recordType === 'CARE_LOG'
+          ? 'care'
+          : recordType === 'TUYA_SENSOR_SNAPSHOT'
+            ? 'sensor'
+            : 'scan';
+    const payloadJson = options?.payloadJson;
     const newRecord: LocalCachedRecord = {
-      id: `cache-${Date.now()}`,
+      id: generateOfflineRecordId(prefix),
       recordType,
       title,
       sizeKb,
       createdAtMs: Date.now(),
       syncStatus: 'PENDING_UPLOAD',
       syncedAtMs: undefined,
+      orchardFieldId: options?.orchardFieldId,
+      payloadJson,
+      payloadHash: payloadJson ? computePayloadHash(payloadJson) : undefined,
+      retryCount: 0,
     };
     insertOfflineRecordToSqlite(newRecord);
     setLocalCache((prev) => [newRecord, ...prev]);
     setLastSyncMessage(
-      `Saved "${title}" to local SQLite queue (Offline Safe • Pending Convex upload).`
+      `Saved "${title}" to local SQLite queue (Offline Safe • Queued for sequential sync on Wi-Fi/4G/5G).`
+    );
+  };
+
+  const addOfflineHarvestBatch = (params: {
+    orchardFieldId?: string;
+    lotCode: string;
+    variety: string;
+    weightKg: number;
+    moisturePct?: number;
+    hullSplitPct?: number;
+    notes?: string;
+  }) => {
+    const payloadJson = JSON.stringify({
+      lotCode: params.lotCode,
+      variety: params.variety,
+      weightKg: params.weightKg,
+      moisturePct: params.moisturePct,
+      hullSplitPct: params.hullSplitPct,
+      notes: params.notes,
+    });
+    addOfflineFieldRecord(
+      'HARVEST_BATCH',
+      `Harvest Batch ${params.lotCode} • ${params.weightKg} kg (${params.variety})`,
+      12,
+      {
+        orchardFieldId: params.orchardFieldId,
+        payloadJson,
+      }
     );
   };
 
@@ -1725,11 +1861,18 @@ function LiveClerkConvexStateProvider({
       convexAuthenticated &&
       isSignedIn &&
       syncMode === 'auto' &&
+      isStrongConnectionForSync(connectionQuality) &&
       pendingUploadCount > 0
     ) {
       void syncPendingToConvex();
     }
-  }, [convexAuthenticated, isSignedIn, syncMode, pendingUploadCount]);
+  }, [
+    convexAuthenticated,
+    isSignedIn,
+    syncMode,
+    connectionQuality,
+    pendingUploadCount,
+  ]);
 
   const eligibleForPurgeCount = useMemo(() => {
     const check = purgeExpiredSyncedCache(localCache);
@@ -2160,7 +2303,9 @@ function LiveClerkConvexStateProvider({
     deleteAccountAndData,
     syncPendingToConvex,
     runFourteenDayAutoPurge,
+    connectionQuality,
     addOfflineFieldRecord,
+    addOfflineHarvestBatch,
     marketplaceListings: canQueryCloud
       ? liveListings ?? []
       : DEMO_MARKETPLACE_LISTINGS,
@@ -2285,9 +2430,13 @@ function FallbackLocalStateProvider({
   const [lastRecoveryCode, setLastRecoveryCode] = useState<string | null>(null);
   const [trees, setTrees] = useState<WalnutTree[]>(INITIAL_TREES);
   const [fields, setFields] = useState<OrchardFieldBlock[]>(INITIAL_FIELDS);
-  const [localCache, setLocalCache] = useState<LocalCachedRecord[]>(() =>
-    loadOfflineCacheFromSqlite()
-  );
+  const [localCache, setLocalCache] = useState<LocalCachedRecord[]>(() => {
+    purgeExpiredSyncedInSqlite(Date.now());
+    return loadOfflineCacheFromSqlite();
+  });
+  const [connectionQuality, setConnectionQuality] =
+    useState<ConnectionQuality>(() => detectConnectionQuality());
+  const syncInFlightRef = useRef(false);
   const [marketplaceDrafts, setMarketplaceDrafts] = useState<
     MarketplaceDraftRecord[]
   >(() => loadMarketplaceDraftsFromSqlite());
@@ -2336,18 +2485,56 @@ function FallbackLocalStateProvider({
   const addOfflineFieldRecord = (
     recordType: LocalCachedRecord['recordType'],
     title: string,
-    sizeKb = 1480
+    sizeKb = 1480,
+    options?: {
+      orchardFieldId?: string;
+      payloadJson?: string;
+    }
   ) => {
     const rec: LocalCachedRecord = {
-      id: `cache-${Date.now()}`,
+      id: generateOfflineRecordId('offline'),
       recordType,
       title,
       sizeKb,
       createdAtMs: Date.now(),
       syncStatus: 'PENDING_UPLOAD',
+      orchardFieldId: options?.orchardFieldId,
+      payloadJson: options?.payloadJson,
+      payloadHash: options?.payloadJson
+        ? computePayloadHash(options.payloadJson)
+        : undefined,
+      retryCount: 0,
     };
     insertOfflineRecordToSqlite(rec);
     setLocalCache((prev) => [rec, ...prev]);
+  };
+
+  const addOfflineHarvestBatch = (params: {
+    orchardFieldId?: string;
+    lotCode: string;
+    variety: string;
+    weightKg: number;
+    moisturePct?: number;
+    hullSplitPct?: number;
+    notes?: string;
+  }) => {
+    const payloadJson = JSON.stringify({
+      lotCode: params.lotCode,
+      variety: params.variety,
+      weightKg: params.weightKg,
+      moisturePct: params.moisturePct,
+      hullSplitPct: params.hullSplitPct,
+      notes: params.notes,
+    });
+    addOfflineFieldRecord(
+      'HARVEST_BATCH',
+      `Harvest Batch ${params.lotCode} • ${params.weightKg} kg (${params.variety})`,
+      12,
+      {
+        orchardFieldId: params.orchardFieldId,
+        payloadJson,
+      }
+    );
   };
 
   const orchardCareAndScan = useOrchardCareAndScanState({
@@ -2609,7 +2796,9 @@ function FallbackLocalStateProvider({
       setLocalCache(loadOfflineCacheFromSqlite());
       return result;
     },
+    connectionQuality,
     addOfflineFieldRecord,
+    addOfflineHarvestBatch,
     marketplaceListings: listings,
     myListings: listings.filter((l) => l.userId === userProfile.clerkId),
     wholesalers,

@@ -61,12 +61,23 @@ export const upsertOrchardField = mutation({
       throw new Error('Unauthorized: Clerk authentication required');
     }
 
-    const existing = await ctx.db
+    const fieldWithSameId = await ctx.db
       .query('orchardFields')
-      .withIndex('by_user_and_local_id', (q) =>
-        q.eq('userId', identity.subject).eq('localFieldId', args.localFieldId)
+      .withIndex('by_local_field_id', (q) =>
+        q.eq('localFieldId', args.localFieldId)
       )
       .first();
+
+    if (fieldWithSameId && fieldWithSameId.userId !== identity.subject) {
+      throw new Error(
+        'OWNERSHIP_REJECTED: Each orchard field can only be attached to one grower.'
+      );
+    }
+
+    const existing =
+      fieldWithSameId && fieldWithSameId.userId === identity.subject
+        ? fieldWithSameId
+        : null;
 
     const now = Date.now();
     if (existing) {

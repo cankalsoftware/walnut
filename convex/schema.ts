@@ -76,6 +76,7 @@ export default defineSchema({
     userId: v.string(),
     localRecordId: v.string(),
     treeId: v.string(),
+    orchardFieldId: v.optional(v.string()),
     mode: v.union(
       v.literal('canopy'),
       v.literal('ground'),
@@ -90,11 +91,13 @@ export default defineSchema({
     syncedAtMs: v.number(),
   })
     .index('by_user', ['userId'])
-    .index('by_local_record_id', ['localRecordId']),
+    .index('by_local_record_id', ['localRecordId'])
+    .index('by_user_and_local_record_id', ['userId', 'localRecordId']),
 
   careLogs: defineTable({
     userId: v.string(),
     localRecordId: v.string(),
+    orchardFieldId: v.optional(v.string()),
     category: v.union(
       v.literal('pruning'),
       v.literal('watering'),
@@ -109,11 +112,13 @@ export default defineSchema({
     syncedAtMs: v.number(),
   })
     .index('by_user', ['userId'])
-    .index('by_local_record_id', ['localRecordId']),
+    .index('by_local_record_id', ['localRecordId'])
+    .index('by_user_and_local_record_id', ['userId', 'localRecordId']),
 
   tuyaSensorSnapshots: defineTable({
     userId: v.string(),
     localRecordId: v.string(),
+    orchardFieldId: v.optional(v.string()),
     sensorNodeId: v.string(),
     category: v.string(),
     label: v.string(),
@@ -121,7 +126,28 @@ export default defineSchema({
     subValueDisplay: v.string(),
     recordedAtMs: v.number(),
     syncedAtMs: v.number(),
-  }).index('by_user', ['userId']),
+  })
+    .index('by_user', ['userId'])
+    .index('by_user_and_local_record_id', ['userId', 'localRecordId']),
+
+  // Single-grower offline-first harvest batch ledger synced one-by-one (ADR-001)
+  harvestBatches: defineTable({
+    userId: v.string(),
+    localRecordId: v.string(),
+    orchardFieldId: v.optional(v.string()),
+    lotCode: v.string(),
+    variety: v.string(),
+    weightKg: v.number(),
+    moisturePct: v.optional(v.number()),
+    hullSplitPct: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    payloadHash: v.optional(v.string()),
+    capturedAtMs: v.number(),
+    syncedAtMs: v.number(),
+  })
+    .index('by_user', ['userId'])
+    .index('by_user_and_local_record_id', ['userId', 'localRecordId'])
+    .index('by_user_and_field', ['userId', 'orchardFieldId']),
 
   // Admin-controlled optimal care defaults (managed from walnut.pinarlik.com)
   careDefaults: defineTable({
@@ -322,7 +348,8 @@ export default defineSchema({
     updatedAtMs: v.number(),
   })
     .index('by_user', ['userId'])
-    .index('by_user_and_local_id', ['userId', 'localFieldId']),
+    .index('by_user_and_local_id', ['userId', 'localFieldId'])
+    .index('by_local_field_id', ['localFieldId']),
 
   // Marketplace: Producer Crop Listings
   marketplaceListings: defineTable({

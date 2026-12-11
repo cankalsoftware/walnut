@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import {
   FOURTEEN_DAYS_MS,
   INITIAL_LOCAL_CACHE,
+  IN_FLIGHT_LEASE_TTL_MS,
   LocalCachedRecord,
 } from './offlineSyncService';
 
@@ -21,8 +22,61 @@ export interface MarketplaceDraftRecord {
   updatedAtMs: number;
 }
 
+interface RawOfflineRow {
+  id: string;
+  recordType: LocalCachedRecord['recordType'];
+  title: string;
+  sizeKb: number;
+  createdAtMs: number;
+  syncStatus: LocalCachedRecord['syncStatus'];
+  syncedAtMs: number | null;
+  orchardFieldId: string | null;
+  payloadJson: string | null;
+  payloadHash: string | null;
+  retryCount: number | null;
+  lastError: string | null;
+  syncAttemptId: string | null;
+  attemptStartedAtMs: number | null;
+}
+
+const OFFLINE_CACHE_COLUMNS = `
+  id, recordType, title, sizeKb, createdAtMs, syncStatus, syncedAtMs,
+  orchardFieldId, payloadJson, payloadHash, retryCount, lastError,
+  syncAttemptId, attemptStartedAtMs
+`;
+
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let tableInitialized = false;
+
+function mapRowToRecord(r: RawOfflineRow): LocalCachedRecord {
+  return {
+    id: r.id,
+    recordType: r.recordType,
+    title: r.title,
+    sizeKb: r.sizeKb,
+    createdAtMs: r.createdAtMs,
+    syncStatus: r.syncStatus,
+    syncedAtMs: r.syncedAtMs ?? undefined,
+    orchardFieldId: r.orchardFieldId ?? undefined,
+    payloadJson: r.payloadJson ?? undefined,
+    payloadHash: r.payloadHash ?? undefined,
+    retryCount: r.retryCount ?? 0,
+    lastError: r.lastError ?? undefined,
+    syncAttemptId: r.syncAttemptId ?? undefined,
+    attemptStartedAtMs: r.attemptStartedAtMs ?? undefined,
+  };
+}
+
+function ensureColumnExists(
+  db: SQLite.SQLiteDatabase,
+  existingCols: Set<string>,
+  colName: string,
+  colDef: string
+): void {
+  if (!existingCols.has(colName)) {
+    db.execSync(`ALTER TABLE offline_cache ADD COLUMN ${colName} ${colDef};`);
+  }
+}
 
 function getNativeDb(): SQLite.SQLiteDatabase {
   if (!dbInstance) {
@@ -30,6 +84,7 @@ function getNativeDb(): SQLite.SQLiteDatabase {
   }
   if (!tableInitialized) {
     dbInstance.execSync(`
+      PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS offline_cache (
         id TEXT PRIMARY KEY NOT NULL,
         recordType TEXT NOT NULL,
@@ -37,7 +92,14 @@ function getNativeDb(): SQLite.SQLiteDatabase {
         sizeKb INTEGER NOT NULL,
         createdAtMs INTEGER NOT NULL,
         syncStatus TEXT NOT NULL,
-        syncedAtMs INTEGER
+        syncedAtMs INTEGER,
+        orchardFieldId TEXT,
+        payloadJson TEXT,
+        payloadHash TEXT,
+        retryCount INTEGER NOT NULL DEFAULT 0,
+        lastError TEXT,
+        syncAttemptId TEXT,
+        attemptStartedAtMs INTEGER
       );
       CREATE TABLE IF NOT EXISTS sqlite_meta (
         key TEXT PRIMARY KEY NOT NULL,
@@ -53,8 +115,26 @@ function getNativeDb(): SQLite.SQLiteDatabase {
         draftState TEXT NOT NULL,
         updatedAtMs INTEGER NOT NULL
       );
-      PRAGMA user_version = 2;
     `);
+
+    const cols = dbInstance.getAllSync<{ name: string }>(
+      `PRAGMA table_info(offline_cache);`
+    );
+    const colSet = new Set(cols.map((c) => c.name));
+    ensureColumnExists(dbInstance, colSet, 'orchardFieldId', 'TEXT');
+    ensureColumnExists(dbInstance, colSet, 'payloadJson', 'TEXT');
+    ensureColumnExists(dbInstance, colSet, 'payloadHash', 'TEXT');
+    ensureColumnExists(
+      dbInstance,
+      colSet,
+      'retryCount',
+      'INTEGER NOT NULL DEFAULT 0'
+    );
+    ensureColumnExists(dbInstance, colSet, 'lastError', 'TEXT');
+    ensureColumnExists(dbInstance, colSet, 'syncAttemptId', 'TEXT');
+    ensureColumnExists(dbInstance, colSet, 'attemptStartedAtMs', 'INTEGER');
+
+    dbInstance.execSync(`PRAGMA user_version = 3;`);
     tableInitialized = true;
   }
   return dbInstance;
@@ -95,8 +175,8 @@ export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
 
   try {
     const db = getNativeDb();
-    const rows = db.getAllSync<LocalCachedRecord>(
-      `SELECT id, recordType, title, sizeKb, createdAtMs, syncStatus, syncedAtMs
+    const rows = db.getAllSync<RawOfflineRow>(
+      `SELECT ${OFFLINE_CACHE_COLUMNS}
        FROM offline_cache
        ORDER BY createdAtMs DESC`
     );
@@ -109,66 +189,322 @@ export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
         return [];
       }
 
-      db.runSync(
-        `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
-      );
-      for (const seed of INITIAL_LOCAL_CACHE) {
+      db.withTransactionSync(() => {
         db.runSync(
-          `INSERT OR IGNORE INTO offline_cache
-           (id, recordType, title, sizeKb, createdAtMs, syncStatus, syncedAtMs)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [
-            seed.id,
-            seed.recordType,
-            seed.title,
-            seed.sizeKb,
-            seed.createdAtMs,
-            seed.syncStatus,
-            seed.syncedAtMs ?? null,
-          ]
+          `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
         );
-      }
+        for (const seed of INITIAL_LOCAL_CACHE) {
+          db.runSync(
+            `INSERT OR IGNORE INTO offline_cache
+             (id, recordType, title, sizeKb, createdAtMs, syncStatus, syncedAtMs, orchardFieldId, payloadJson, payloadHash, retryCount, lastError, syncAttemptId, attemptStartedAtMs)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              seed.id,
+              seed.recordType,
+              seed.title,
+              seed.sizeKb,
+              seed.createdAtMs,
+              seed.syncStatus,
+              seed.syncedAtMs ?? null,
+              seed.orchardFieldId ?? null,
+              seed.payloadJson ?? null,
+              seed.payloadHash ?? null,
+              seed.retryCount ?? 0,
+              seed.lastError ?? null,
+              seed.syncAttemptId ?? null,
+              seed.attemptStartedAtMs ?? null,
+            ]
+          );
+        }
+      });
       return INITIAL_LOCAL_CACHE;
     }
 
-    return rows.map((r) => ({
-      ...r,
-      syncedAtMs: r.syncedAtMs ?? undefined,
-    }));
+    return rows.map(mapRowToRecord);
   } catch (err) {
     console.warn('SQLite load failed:', err);
     return [];
   }
 }
 
-export function insertOfflineRecordToSqlite(record: LocalCachedRecord): void {
+export function insertOfflineRecordToSqlite(record: LocalCachedRecord): boolean {
   if (Platform.OS === 'web') {
     const current = readWebFallback();
+    if (current.some((existing) => existing.id === record.id)) {
+      return false;
+    }
     writeWebFallback([record, ...current]);
+    return true;
+  }
+
+  try {
+    const db = getNativeDb();
+    let inserted = false;
+    db.withTransactionSync(() => {
+      db.runSync(
+        `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
+      );
+      const result = db.runSync(
+        `INSERT OR IGNORE INTO offline_cache
+         (id, recordType, title, sizeKb, createdAtMs, syncStatus, syncedAtMs, orchardFieldId, payloadJson, payloadHash, retryCount, lastError, syncAttemptId, attemptStartedAtMs)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          record.id,
+          record.recordType,
+          record.title,
+          record.sizeKb,
+          record.createdAtMs,
+          record.syncStatus,
+          record.syncedAtMs ?? null,
+          record.orchardFieldId ?? null,
+          record.payloadJson ?? null,
+          record.payloadHash ?? null,
+          record.retryCount ?? 0,
+          record.lastError ?? null,
+          record.syncAttemptId ?? null,
+          record.attemptStartedAtMs ?? null,
+        ]
+      );
+      inserted = result.changes > 0;
+    });
+    return inserted;
+  } catch (err) {
+    console.warn('SQLite insert failed:', err);
+    return false;
+  }
+}
+
+export function recoverStaleInFlightRecordsInSqlite(
+  leaseTtlMs: number = IN_FLIGHT_LEASE_TTL_MS,
+  nowMs: number = Date.now()
+): void {
+  const cutoffMs = nowMs - leaseTtlMs;
+  if (Platform.OS === 'web') {
+    const updated = readWebFallback().map((rec) =>
+      rec.syncStatus === 'IN_FLIGHT' &&
+      (rec.attemptStartedAtMs === undefined || rec.attemptStartedAtMs < cutoffMs)
+        ? {
+            ...rec,
+            syncStatus: 'PENDING_UPLOAD' as const,
+            syncAttemptId: undefined,
+            attemptStartedAtMs: undefined,
+          }
+        : rec
+    );
+    writeWebFallback(updated);
     return;
   }
 
   try {
     const db = getNativeDb();
     db.runSync(
-      `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
-    );
-    db.runSync(
-      `INSERT OR REPLACE INTO offline_cache
-       (id, recordType, title, sizeKb, createdAtMs, syncStatus, syncedAtMs)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        record.id,
-        record.recordType,
-        record.title,
-        record.sizeKb,
-        record.createdAtMs,
-        record.syncStatus,
-        record.syncedAtMs ?? null,
-      ]
+      `UPDATE offline_cache
+       SET syncStatus = 'PENDING_UPLOAD',
+           syncAttemptId = NULL,
+           attemptStartedAtMs = NULL
+       WHERE syncStatus = 'IN_FLIGHT'
+         AND (attemptStartedAtMs IS NULL OR attemptStartedAtMs < ?)`,
+      [cutoffMs]
     );
   } catch (err) {
-    console.warn('SQLite insert failed:', err);
+    console.warn('SQLite IN_FLIGHT recovery failed:', err);
+  }
+}
+
+export function getNextPendingRecordInSqlite(): LocalCachedRecord | null {
+  if (Platform.OS === 'web') {
+    const pending = readWebFallback()
+      .filter((r) => r.syncStatus === 'PENDING_UPLOAD')
+      .sort((a, b) => a.createdAtMs - b.createdAtMs);
+    return pending[0] ?? null;
+  }
+
+  try {
+    const db = getNativeDb();
+    const row = db.getFirstSync<RawOfflineRow>(
+      `SELECT ${OFFLINE_CACHE_COLUMNS}
+       FROM offline_cache
+       WHERE syncStatus = 'PENDING_UPLOAD'
+       ORDER BY createdAtMs ASC
+       LIMIT 1`
+    );
+    return row ? mapRowToRecord(row) : null;
+  } catch (err) {
+    console.warn('SQLite next pending fetch failed:', err);
+    return null;
+  }
+}
+
+export function countPendingRecordsInSqlite(): number {
+  if (Platform.OS === 'web') {
+    return readWebFallback().filter((r) => r.syncStatus === 'PENDING_UPLOAD')
+      .length;
+  }
+
+  try {
+    const db = getNativeDb();
+    const row = db.getFirstSync<{ total: number }>(
+      `SELECT COUNT(*) as total FROM offline_cache WHERE syncStatus = 'PENDING_UPLOAD'`
+    );
+    return row?.total ?? 0;
+  } catch (err) {
+    console.warn('SQLite count pending failed:', err);
+    return 0;
+  }
+}
+
+export function markRecordInFlightInSqlite(
+  id: string,
+  syncAttemptId: string,
+  nowMs: number = Date.now()
+): void {
+  if (Platform.OS === 'web') {
+    const updated = readWebFallback().map((rec) =>
+      rec.id === id
+        ? {
+            ...rec,
+            syncStatus: 'IN_FLIGHT' as const,
+            syncAttemptId,
+            attemptStartedAtMs: nowMs,
+          }
+        : rec
+    );
+    writeWebFallback(updated);
+    return;
+  }
+
+  try {
+    const db = getNativeDb();
+    db.withTransactionSync(() => {
+      db.runSync(
+        `UPDATE offline_cache
+         SET syncStatus = 'IN_FLIGHT',
+             syncAttemptId = ?,
+             attemptStartedAtMs = ?
+         WHERE id = ?`,
+        [syncAttemptId, nowMs, id]
+      );
+    });
+  } catch (err) {
+    console.warn('SQLite IN_FLIGHT update failed:', err);
+  }
+}
+
+export function markSingleRecordSyncedInSqlite(
+  id: string,
+  syncedAtMs: number
+): void {
+  if (Platform.OS === 'web') {
+    const updated = readWebFallback().map((rec) =>
+      rec.id === id
+        ? {
+            ...rec,
+            syncStatus: 'SYNCED' as const,
+            syncedAtMs,
+            lastError: undefined,
+            syncAttemptId: undefined,
+            attemptStartedAtMs: undefined,
+          }
+        : rec
+    );
+    writeWebFallback(updated);
+    return;
+  }
+
+  try {
+    const db = getNativeDb();
+    db.withTransactionSync(() => {
+      db.runSync(
+        `UPDATE offline_cache
+         SET syncStatus = 'SYNCED',
+             syncedAtMs = ?,
+             lastError = NULL,
+             syncAttemptId = NULL,
+             attemptStartedAtMs = NULL
+         WHERE id = ?`,
+        [syncedAtMs, id]
+      );
+    });
+  } catch (err) {
+    console.warn('SQLite single record sync update failed:', err);
+  }
+}
+
+export function markRecordPendingRetryInSqlite(
+  id: string,
+  errorMessage: string
+): void {
+  if (Platform.OS === 'web') {
+    const updated = readWebFallback().map((rec) =>
+      rec.id === id
+        ? {
+            ...rec,
+            syncStatus: 'PENDING_UPLOAD' as const,
+            retryCount: (rec.retryCount ?? 0) + 1,
+            lastError: errorMessage,
+            syncAttemptId: undefined,
+            attemptStartedAtMs: undefined,
+          }
+        : rec
+    );
+    writeWebFallback(updated);
+    return;
+  }
+
+  try {
+    const db = getNativeDb();
+    db.withTransactionSync(() => {
+      db.runSync(
+        `UPDATE offline_cache
+         SET syncStatus = 'PENDING_UPLOAD',
+             retryCount = COALESCE(retryCount, 0) + 1,
+             lastError = ?,
+             syncAttemptId = NULL,
+             attemptStartedAtMs = NULL
+         WHERE id = ?`,
+        [errorMessage, id]
+      );
+    });
+  } catch (err) {
+    console.warn('SQLite retry mark failed:', err);
+  }
+}
+
+export function markRecordNeedsReviewInSqlite(
+  id: string,
+  errorMessage: string
+): void {
+  if (Platform.OS === 'web') {
+    const updated = readWebFallback().map((rec) =>
+      rec.id === id
+        ? {
+            ...rec,
+            syncStatus: 'NEEDS_REVIEW' as const,
+            lastError: errorMessage,
+            syncAttemptId: undefined,
+            attemptStartedAtMs: undefined,
+          }
+        : rec
+    );
+    writeWebFallback(updated);
+    return;
+  }
+
+  try {
+    const db = getNativeDb();
+    db.withTransactionSync(() => {
+      db.runSync(
+        `UPDATE offline_cache
+         SET syncStatus = 'NEEDS_REVIEW',
+             lastError = ?,
+             syncAttemptId = NULL,
+             attemptStartedAtMs = NULL
+         WHERE id = ?`,
+        [errorMessage, id]
+      );
+    });
+  } catch (err) {
+    console.warn('SQLite quarantine update failed:', err);
   }
 }
 
@@ -187,14 +523,20 @@ export function markRecordsSyncedInSqlite(
 
   try {
     const db = getNativeDb();
-    for (const [id, syncedAtMs] of ackMap.entries()) {
-      db.runSync(
-        `UPDATE offline_cache
-         SET syncStatus = 'SYNCED', syncedAtMs = ?
-         WHERE id = ?`,
-        [syncedAtMs, id]
-      );
-    }
+    db.withTransactionSync(() => {
+      for (const [id, syncedAtMs] of ackMap.entries()) {
+        db.runSync(
+          `UPDATE offline_cache
+           SET syncStatus = 'SYNCED',
+               syncedAtMs = ?,
+               lastError = NULL,
+               syncAttemptId = NULL,
+               attemptStartedAtMs = NULL
+           WHERE id = ?`,
+          [syncedAtMs, id]
+        );
+      }
+    });
   } catch (err) {
     console.warn('SQLite sync status update failed:', err);
   }
@@ -224,23 +566,28 @@ export function purgeExpiredSyncedInSqlite(
 
   try {
     const db = getNativeDb();
-    const expiredRows = db.getAllSync<{ sizeKb: number }>(
-      `SELECT sizeKb FROM offline_cache
-       WHERE syncStatus = 'SYNCED'
-         AND syncedAtMs IS NOT NULL
-         AND syncedAtMs < ?`,
-      [cutoffMs]
-    );
-    db.runSync(
-      `DELETE FROM offline_cache
-       WHERE syncStatus = 'SYNCED'
-         AND syncedAtMs IS NOT NULL
-         AND syncedAtMs < ?`,
-      [cutoffMs]
-    );
-    const freedKb = expiredRows.reduce((sum, rec) => sum + rec.sizeKb, 0);
+    let purgedCount = 0;
+    let freedKb = 0;
+    db.withTransactionSync(() => {
+      const expiredRows = db.getAllSync<{ sizeKb: number }>(
+        `SELECT sizeKb FROM offline_cache
+         WHERE syncStatus = 'SYNCED'
+           AND syncedAtMs IS NOT NULL
+           AND syncedAtMs < ?`,
+        [cutoffMs]
+      );
+      db.runSync(
+        `DELETE FROM offline_cache
+         WHERE syncStatus = 'SYNCED'
+           AND syncedAtMs IS NOT NULL
+           AND syncedAtMs < ?`,
+        [cutoffMs]
+      );
+      purgedCount = expiredRows.length;
+      freedKb = expiredRows.reduce((sum, rec) => sum + rec.sizeKb, 0);
+    });
     return {
-      purgedCount: expiredRows.length,
+      purgedCount,
       freedMb: Number((freedKb / 1024).toFixed(2)),
     };
   } catch (err) {
@@ -259,11 +606,13 @@ export function clearAllSqliteCache(): void {
   }
   try {
     const db = getNativeDb();
-    db.runSync(
-      `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
-    );
-    db.execSync(`DELETE FROM offline_cache`);
-    db.execSync(`DELETE FROM marketplace_drafts`);
+    db.withTransactionSync(() => {
+      db.runSync(
+        `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
+      );
+      db.execSync(`DELETE FROM offline_cache`);
+      db.execSync(`DELETE FROM marketplace_drafts`);
+    });
   } catch (err) {
     console.warn('SQLite clear failed:', err);
   }
