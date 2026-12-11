@@ -17,8 +17,14 @@ import {
   getMapProviderMeta,
   latLngToTileFraction,
 } from '../utils/mapTileProviders';
+import {
+  getCachedTileDataUri,
+  loadFieldOfflineMapPack,
+} from '../services/offlineMapCacheService';
 
 interface FieldNeighborhoodSnapshotProps {
+  fieldId?: string;
+  offlinePackVersion?: number;
   centerLat: number;
   centerLng: number;
   pins?: BoundaryPin[];
@@ -33,6 +39,8 @@ const NEIGHBORHOOD_ZOOM = 15; // 2 levels out from close-up z17 = 4x zoomed out 
 const TILE_SIZE_PX = 220;
 
 export function FieldNeighborhoodSnapshot({
+  fieldId,
+  offlinePackVersion = 0,
   centerLat,
   centerLng,
   pins = [],
@@ -42,19 +50,18 @@ export function FieldNeighborhoodSnapshot({
   onPressOpenMap,
   compact = false,
 }: FieldNeighborhoodSnapshotProps) {
-  const { mapProvider, adminGoogleMapsApiKey } = useWalnutCloud();
+  const { mapProvider } = useWalnutCloud();
   const { colors: Colors } = useAppTheme();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [viewportWidth, setViewportWidth] = useState(320);
-  const [googleStaticFailed, setGoogleStaticFailed] = useState(false);
 
   const viewportHeight = compact ? 150 : 185;
   const providerMeta = getMapProviderMeta(mapProvider);
-  const googleApiKey =
-    adminGoogleMapsApiKey ||
-    process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ||
-    '';
   const safeAreaM2 = areaM2 ?? Math.round((areaHectares || 0) * 10000);
+  const cachedPack = useMemo(
+    () => loadFieldOfflineMapPack(fieldId),
+    [fieldId, offlinePackVersion]
+  );
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const w = Math.round(e.nativeEvent.layout.width);
@@ -75,15 +82,28 @@ export function FieldNeighborhoodSnapshot({
     const fracX = tx - baseX;
     const fracY = ty - baseY;
 
-    const tiles: Array<{ key: string; url: string; row: number; col: number }> =
-      [];
+    const tiles: Array<{
+      key: string;
+      url: string;
+      cachedUri: string | null;
+      row: number;
+      col: number;
+    }> = [];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const xIdx = (((baseX + dx) % n) + n) % n;
         const yIdx = Math.max(0, Math.min(n - 1, baseY + dy));
+        const cachedUri = getCachedTileDataUri(
+          cachedPack?.tiles,
+          mapProvider,
+          NEIGHBORHOOD_ZOOM,
+          xIdx,
+          yIdx
+        );
         tiles.push({
           key: `${mapProvider}-${NEIGHBORHOOD_ZOOM}-${xIdx}-${yIdx}`,
-          url: buildMapTileUrl(mapProvider, NEIGHBORHOOD_ZOOM, xIdx, yIdx),
+          url: cachedUri ?? buildMapTileUrl(mapProvider, NEIGHBORHOOD_ZOOM, xIdx, yIdx),
+          cachedUri,
           row: dy + 1,
           col: dx + 1,
         });
@@ -146,21 +166,7 @@ export function FieldNeighborhoodSnapshot({
     };
   }, [tileMosaic.projectedPins, viewportWidth, viewportHeight]);
 
-  const googleStaticUrl = useMemo(() => {
-    if (mapProvider !== 'google_hybrid' || !googleApiKey || googleStaticFailed) {
-      return null;
-    }
-    const pathCoords =
-      pins.length >= 3
-        ? [...pins, pins[0]]
-            .map((p) => `${p.latitude.toFixed(6)},${p.longitude.toFixed(6)}`)
-            .join('|')
-        : '';
-    const pathParam = pathCoords
-      ? `&path=color:0x4CAF50FF|weight:3|fillcolor:0x6B9E5855|${encodeURIComponent(pathCoords)}`
-      : '';
-    return `https://maps.googleapis.com/maps/api/staticmap?center=${centerLat.toFixed(6)},${centerLng.toFixed(6)}&zoom=${NEIGHBORHOOD_ZOOM}&size=640x360&scale=2&maptype=hybrid${pathParam}&markers=color:green|label:F|${centerLat.toFixed(6)},${centerLng.toFixed(6)}&key=${encodeURIComponent(googleApiKey)}`;
-  }, [mapProvider, googleApiKey, googleStaticFailed, centerLat, centerLng, pins]);
+  const hasLocalCachedTiles = tileMosaic.tiles.some((t) => Boolean(t.cachedUri));
 
   const Wrapper: React.ComponentType<any> = onPressOpenMap
     ? TouchableOpacity
@@ -182,6 +188,7 @@ export function FieldNeighborhoodSnapshot({
         <View style={styles.zoomBadge}>
           <Text style={styles.zoomBadgeText}>
             4× Neighbor Fields • {providerMeta.shortLabel}
+            {hasLocalCachedTiles ? ' • Offline Saved' : ''}
           </Text>
         </View>
       </View>
@@ -192,50 +199,38 @@ export function FieldNeighborhoodSnapshot({
           {
             height: viewportHeight,
             backgroundColor:
-              mapProvider === 'esri_satellite' || mapProvider === 'google_hybrid'
-                ? '#2E3B27'
-                : '#E7EDE2',
+              mapProvider === 'esri_satellite' ? '#2E3B27' : '#E7EDE2',
           },
         ]}
         onLayout={handleLayout}
       >
-        {googleStaticUrl ? (
-          <Image
-            source={{ uri: googleStaticUrl }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-            onError={() => setGoogleStaticFailed(true)}
-          />
-        ) : (
-          <View
-            style={{
-              position: 'absolute',
-              left: tileMosaic.leftOffset,
-              top: tileMosaic.topOffset,
-              width: TILE_SIZE_PX * 3,
-              height: TILE_SIZE_PX * 3,
-            }}
-          >
-            {tileMosaic.tiles.map((t) => (
-              <Image
-                key={t.key}
-                source={{ uri: t.url }}
-                style={{
-                  position: 'absolute',
-                  left: t.col * TILE_SIZE_PX,
-                  top: t.row * TILE_SIZE_PX,
-                  width: TILE_SIZE_PX,
-                  height: TILE_SIZE_PX,
-                }}
-                resizeMode="cover"
-              />
-            ))}
-          </View>
-        )}
+        <View
+          style={{
+            position: 'absolute',
+            left: tileMosaic.leftOffset,
+            top: tileMosaic.topOffset,
+            width: TILE_SIZE_PX * 3,
+            height: TILE_SIZE_PX * 3,
+          }}
+        >
+          {tileMosaic.tiles.map((t) => (
+            <Image
+              key={t.key}
+              source={{ uri: t.url }}
+              style={{
+                position: 'absolute',
+                left: t.col * TILE_SIZE_PX,
+                top: t.row * TILE_SIZE_PX,
+                width: TILE_SIZE_PX,
+                height: TILE_SIZE_PX,
+              }}
+              resizeMode="cover"
+            />
+          ))}
+        </View>
 
         {/* Highlighted Pinned Field Footprint in Center of Neighboring Fields */}
-        {!googleStaticUrl && (
-          <>
+        <>
             <View
               pointerEvents="none"
               style={[
@@ -276,7 +271,6 @@ export function FieldNeighborhoodSnapshot({
               </Text>
             </View>
           </>
-        )}
 
         {/* Compass Badge */}
         <View style={styles.compassBadge}>

@@ -473,7 +473,6 @@ export interface WalnutCloudContextValue {
   setWeatherProviderMode: (mode: WeatherProviderMode) => void;
   mapProvider: MapTileProviderId;
   setMapProvider: (provider: MapTileProviderId) => void;
-  adminGoogleMapsApiKey: string | null;
   refreshOrchardLiveWeather: (custom?: {
     query?: string;
     latitude?: number;
@@ -1070,7 +1069,6 @@ function LiveClerkConvexStateProvider({
     | {
         dailyGuidanceNote?: string;
         mapProvider?: string;
-        googleMapsApiKey?: string;
       }
     | null
     | undefined;
@@ -2272,7 +2270,6 @@ function LiveClerkConvexStateProvider({
     setWeatherProviderMode: orchardCareAndScan.setWeatherProviderMode,
     mapProvider: orchardCareAndScan.mapProvider,
     setMapProvider: orchardCareAndScan.setMapProvider,
-    adminGoogleMapsApiKey: liveCareDefaults?.googleMapsApiKey?.trim() || null,
     refreshOrchardLiveWeather: orchardCareAndScan.refreshOrchardLiveWeather,
     fields,
     addOrchardField,
@@ -2577,7 +2574,6 @@ function FallbackLocalStateProvider({
     setWeatherProviderMode: orchardCareAndScan.setWeatherProviderMode,
     mapProvider: orchardCareAndScan.mapProvider,
     setMapProvider: orchardCareAndScan.setMapProvider,
-    adminGoogleMapsApiKey: null,
     refreshOrchardLiveWeather: orchardCareAndScan.refreshOrchardLiveWeather,
     fields,
     addOrchardField: async (field) => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,7 +6,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ScrollView,
+  Platform,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColorPalette } from '../../src/theme/colors';
@@ -16,7 +18,7 @@ import {
   ScannerMode,
   calculateTreeYieldEstimate,
   getWeightsStatus,
-  runFrameDetection,
+  runOnDeviceInference,
 } from '../../src/services/yoloService';
 import { INITIAL_TREES } from '../../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../../src/providers/ConvexClerkProvider';
@@ -58,6 +60,10 @@ export default function CameraAiScreen() {
   });
   const [groundPickedSession, setGroundPickedSession] = useState(42);
   const [savedScanBanner, setSavedScanBanner] = useState<string | null>(null);
+  const [lastFrameUri, setLastFrameUri] = useState<string | undefined>(undefined);
+  const [capturing, setCapturing] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView | null>(null);
 
   useEffect(() => {
     if (
@@ -93,7 +99,9 @@ export default function CameraAiScreen() {
     activeField?.quadrants.some((q) => q.quadrantId === selectedSectionId)
       ? selectedSectionId
       : activeField?.quadrants[0]?.quadrantId ?? 'NW';
-  const detections = runFrameDetection(mode, frameSeed);
+  const inferenceResult = runOnDeviceInference(mode, lastFrameUri, frameSeed);
+  const detections = inferenceResult.boxes;
+  const showLiveCamera = Platform.OS !== 'web' && Boolean(permission?.granted);
 
   const yieldEstimate = calculateTreeYieldEstimate(
     quadrantCounts,
@@ -102,7 +110,8 @@ export default function CameraAiScreen() {
 
   const saveScanRecord = async (
     nextCounts: Record<CanopyQuadrant, number>,
-    nextDetectionsCount: number
+    nextDetectionsCount: number,
+    isSimulatedEngine: boolean
   ) => {
     if (!activeField) return;
     const est = calculateTreeYieldEstimate(
@@ -122,30 +131,59 @@ export default function CameraAiScreen() {
       estimatedTreeKg: est.estimatedWeightKg,
       avgNutDiameterMm: avgDia,
     });
+    const modeTag = isSimulatedEngine ? ' [Calibration Preview]' : ' [TFLite]';
     setSavedScanBanner(
-      `Recorded scan to ${activeField.name} (${activeSectionId}): ${est.estimatedTotalNuts} nuts/tree (~${est.estimatedWeightKg} kg).`
+      `Recorded${modeTag} to ${activeField.name} (${activeSectionId}): ${est.estimatedTotalNuts} nuts/tree (~${est.estimatedWeightKg} kg).`
     );
   };
 
-  const handleCaptureFrame = () => {
+  const handleCaptureFrame = async () => {
     if (!isSignedIn) {
       router.push('/auth');
       return;
     }
-    const nextSeed = frameSeed + 1;
-    setFrameSeed(nextSeed);
-    let nextCounts = quadrantCounts;
-    if (mode === 'canopy') {
-      const simulatedCount = 55 + ((nextSeed * 7) % 22);
-      nextCounts = {
-        ...quadrantCounts,
-        [activeQuadrant]: simulatedCount,
-      };
-      setQuadrantCounts(nextCounts);
-    } else if (mode === 'ground') {
-      setGroundPickedSession((prev) => prev + detections.length);
+    if (capturing) return;
+    setCapturing(true);
+    try {
+      let capturedUri: string | undefined;
+      if (showLiveCamera && cameraRef.current?.takePictureAsync) {
+        try {
+          const photo = await cameraRef.current.takePictureAsync({
+            quality: 0.4,
+            skipProcessing: true,
+          });
+          capturedUri = photo?.uri;
+          if (capturedUri) {
+            setLastFrameUri(capturedUri);
+          }
+        } catch {
+          // Keep live HUD resilient if camera snapshot throws on rapid tap
+        }
+      }
+      const nextSeed = frameSeed + 1;
+      setFrameSeed(nextSeed);
+      const nextInference = runOnDeviceInference(mode, capturedUri, nextSeed);
+      let nextCounts = quadrantCounts;
+      if (mode === 'canopy') {
+        const frameCount = nextInference.isSimulated
+          ? 55 + ((nextSeed * 7) % 22)
+          : nextInference.boxes.length;
+        nextCounts = {
+          ...quadrantCounts,
+          [activeQuadrant]: frameCount,
+        };
+        setQuadrantCounts(nextCounts);
+      } else if (mode === 'ground') {
+        setGroundPickedSession((prev) => prev + nextInference.boxes.length);
+      }
+      await saveScanRecord(
+        nextCounts,
+        nextInference.boxes.length,
+        nextInference.isSimulated
+      );
+    } finally {
+      setCapturing(false);
     }
-    void saveScanRecord(nextCounts, detections.length);
   };
 
   return (
@@ -243,26 +281,62 @@ export default function CameraAiScreen() {
               ? 'Nut Sizing & Husk Health Check'
               : 'Canopy Yield Counter • 4-Quadrant Estimator'}
           </Text>
-          <View style={styles.simBadge}>
-            <Text style={styles.simBadgeText}>CAMERA AI</Text>
+          <View
+            style={[
+              styles.simBadge,
+              inferenceResult.isSimulated && styles.simBadgePreview,
+            ]}
+          >
+            <Text style={styles.simBadgeText}>
+              {inferenceResult.isSimulated ? 'CALIBRATION' : 'TFLITE LIVE'}
+            </Text>
           </View>
         </View>
 
-        {/* Simulated Live Camera Viewfinder with Real-Time YOLO Bounding Boxes */}
+        {/* Live Camera Viewfinder with AR YOLO Bounding Boxes Overlay */}
         <View
           style={[
             styles.viewfinder,
             mode === 'ground' && styles.viewfinderGround,
           ]}
         >
-          {/* Background Context Hint */}
-          <Text style={styles.viewfinderWatermark}>
-            {mode === 'canopy'
-              ? 'CANOPY VIEW • POINT AT TREE BRANCHES'
-              : mode === 'ground'
-              ? 'ORCHARD FLOOR VIEW • FALLEN LEAVES & WALNUTS'
-              : 'CLOSE-UP NUT CALIBRATION VIEW'}
-          </Text>
+          {showLiveCamera ? (
+            <CameraView
+              ref={cameraRef}
+              style={StyleSheet.absoluteFill}
+              facing="back"
+            />
+          ) : null}
+
+          {/* Background Context / Permission Prompt Hint */}
+          <View style={styles.viewfinderTopOverlay}>
+            <Text style={styles.viewfinderWatermark}>
+              {inferenceResult.engineLabel.toUpperCase()} •{' '}
+              {mode === 'canopy'
+                ? 'POINT AT TREE BRANCHES'
+                : mode === 'ground'
+                ? 'ORCHARD FLOOR VIEW'
+                : 'CLOSE-UP NUT CALIBRATION'}
+            </Text>
+            {Platform.OS !== 'web' && !permission?.granted && (
+              <TouchableOpacity
+                style={styles.cameraPermBtn}
+                onPress={() => void requestPermission()}
+              >
+                <Ionicons name="camera" size={14} color="#FFFFFF" />
+                <Text style={styles.cameraPermBtnText}>
+                  Enable Live Camera Feed
+                </Text>
+              </TouchableOpacity>
+            )}
+            {inferenceResult.isSimulated && (
+              <Text style={styles.weightNoticeText}>
+                {weightsStatus.canopyReady || weightsStatus.groundReady
+                  ? 'Link react-native-fast-tflite in EAS build for tensor execution'
+                  : 'Waiting for exported .tflite weights (calibration boxes shown)'}
+              </Text>
+            )}
+          </View>
 
           {/* Render YOLO Bounding Boxes */}
           {detections.map((box) => (
@@ -300,7 +374,8 @@ export default function CameraAiScreen() {
 
             <TouchableOpacity
               style={styles.shutterButton}
-              onPress={handleCaptureFrame}
+              disabled={capturing}
+              onPress={() => void handleCaptureFrame()}
             >
               <View style={styles.shutterInner} />
             </TouchableOpacity>
@@ -487,7 +562,11 @@ export default function CameraAiScreen() {
             <TouchableOpacity
               style={styles.recordBtn}
               onPress={() =>
-                void saveScanRecord(quadrantCounts, detections.length)
+                void saveScanRecord(
+                  quadrantCounts,
+                  detections.length,
+                  inferenceResult.isSimulated
+                )
               }
             >
               <Ionicons name="save-outline" size={16} color="#FFFFFF" />
@@ -604,6 +683,9 @@ const createStyles = (Colors: AppColorPalette) =>
     paddingVertical: 2,
     borderRadius: 6,
   },
+  simBadgePreview: {
+    backgroundColor: '#9A6700',
+  },
   simBadgeText: {
     fontSize: 9,
     fontWeight: '800',
@@ -624,13 +706,46 @@ const createStyles = (Colors: AppColorPalette) =>
     backgroundColor: '#2E261B',
     borderColor: Colors.visionHud.groundClean,
   },
+  viewfinderTopOverlay: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    gap: 6,
+    zIndex: 2,
+  },
   viewfinderWatermark: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.85)',
+    backgroundColor: 'rgba(17, 24, 15, 0.55)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
     textAlign: 'center',
-    marginTop: 14,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+  },
+  cameraPermBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.walnutGreen[700],
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  cameraPermBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  weightNoticeText: {
+    fontSize: 10,
+    color: '#FDE68A',
+    backgroundColor: 'rgba(17, 24, 15, 0.68)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    textAlign: 'center',
   },
   bbox: {
     position: 'absolute',

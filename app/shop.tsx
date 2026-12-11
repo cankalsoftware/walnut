@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,17 +11,48 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import { AppColorPalette } from '../src/theme/colors';
 import { useAppTheme } from '../src/providers/ThemeProvider';
 import { INITIAL_SHOP_PRODUCTS, ShopProduct } from '../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
 
+interface ShopOrderSummary {
+  _id: string;
+  orderRef?: string;
+  totalUsd: number;
+  shippingAddress: string;
+  status: 'pending' | 'paid' | 'shipped';
+  paymentMode?: 'inquiry_invoice' | 'stripe_checkout';
+  createdAtMs: number;
+  items: Array<{ sku: string; name: string; qty: number; priceUsd: number }>;
+}
+
+type SubmitShopOrderArgs = {
+  items: Array<{ sku: string; qty: number }>;
+  customerName: string;
+  customerEmail: string;
+  shippingAddress: string;
+  paymentMode: 'inquiry_invoice' | 'stripe_checkout';
+  notes?: string;
+};
+
 function ConvexShopProductLoader({
   onLoaded,
+  onOrdersLoaded,
+  createOrderRef,
 }: {
   onLoaded: (items: ShopProduct[]) => void;
+  onOrdersLoaded: (orders: ShopOrderSummary[]) => void;
+  createOrderRef: React.MutableRefObject<
+    ((args: SubmitShopOrderArgs) => Promise<{
+      orderId: string;
+      orderRef: string;
+      totalUsd: number;
+      status: 'pending';
+    }>) | null
+  >;
 }) {
   const rows = useQuery(anyApi.shop.listProducts) as
     | Array<{
@@ -35,6 +66,17 @@ function ConvexShopProductLoader({
         imageUrl?: string | null;
       }>
     | undefined;
+  const orderRows = useQuery(anyApi.shop.listMyOrders) as
+    | ShopOrderSummary[]
+    | undefined;
+  const createOrderMutation = useMutation(anyApi.shop.createOrder);
+
+  React.useEffect(() => {
+    createOrderRef.current = (args) => createOrderMutation(args);
+    return () => {
+      createOrderRef.current = null;
+    };
+  }, [createOrderMutation, createOrderRef]);
 
   React.useEffect(() => {
     if (rows && rows.length > 0) {
@@ -59,6 +101,12 @@ function ConvexShopProductLoader({
     }
   }, [rows, onLoaded]);
 
+  React.useEffect(() => {
+    if (orderRows) {
+      onOrdersLoaded(orderRows);
+    }
+  }, [orderRows, onOrdersLoaded]);
+
   return null;
 }
 
@@ -72,29 +120,40 @@ export default function OrchardHardwareShopScreen() {
     'all'
   );
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [recentOrders, setRecentOrders] = useState<ShopOrderSummary[]>([]);
+  const createOrderRef = useRef<
+    ((args: SubmitShopOrderArgs) => Promise<{
+      orderId: string;
+      orderRef: string;
+      totalUsd: number;
+      status: 'pending';
+    }>) | null
+  >(null);
   const [checkoutStep, setCheckoutStep] = useState<
-    'shop' | 'stripe_checkout' | 'stripe_receipt'
+    'shop' | 'checkout' | 'order_receipt'
   >('shop');
 
-  // Temporary Stripe Checkout Test Mode State
+  const isStripeConfigured = Boolean(
+    process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim()
+  );
   const [customerName, setCustomerName] = useState(
     userProfile.displayName || 'Orchard Grower'
   );
-  const [customerEmail, setCustomerEmail] = useState(
-    userProfile.email || 'grower@walnutiq.test'
-  );
+  const [customerEmail, setCustomerEmail] = useState(userProfile.email || '');
   const [shippingAddress, setShippingAddress] = useState(
-    userProfile.region || 'Central Valley / Zone 8b'
+    userProfile.region || ''
   );
-  const [cardNumber, setCardNumber] = useState('4242 4242 4242 4242');
-  const [cardExpiry, setCardExpiry] = useState('12/28');
-  const [cardCvc, setCardCvc] = useState('424');
-  const [cardholderName, setCardholderName] = useState(
-    userProfile.displayName || 'Orchard Grower'
+  const [orderNotes, setOrderNotes] = useState('');
+  const [checkoutErrors, setCheckoutErrors] = useState<Record<string, string>>(
+    {}
   );
-  const [stripeErrors, setStripeErrors] = useState<Record<string, string>>({});
-  const [lastPaidRef, setLastPaidRef] = useState<string | null>(null);
-  const [lastPaidTotal, setLastPaidTotal] = useState<number>(0);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [submitErrorMsg, setSubmitErrorMsg] = useState<string | null>(null);
+  const [lastOrderRef, setLastOrderRef] = useState<string | null>(null);
+  const [lastOrderTotal, setLastOrderTotal] = useState<number>(0);
+  const [lastPaymentMode, setLastPaymentMode] = useState<
+    'inquiry_invoice' | 'stripe_checkout'
+  >('inquiry_invoice');
 
   const isPureWholesaler =
     isSignedIn &&
@@ -227,23 +286,18 @@ export default function OrchardHardwareShopScreen() {
     0
   );
 
-  const handleProceedToStripe = () => {
+  const handleProceedToCheckout = () => {
     if (totalItems === 0) return;
-    setStripeErrors({});
-    setCheckoutStep('stripe_checkout');
-  };
-
-  const fillStripeTestCard = () => {
-    setCardNumber('4242 4242 4242 4242');
-    setCardExpiry('12/28');
-    setCardCvc('424');
-    if (!cardholderName.trim()) {
-      setCardholderName(customerName.trim() || 'Orchard Grower');
+    if (!isSignedIn) {
+      router.push('/auth');
+      return;
     }
-    setStripeErrors({});
+    setCheckoutErrors({});
+    setSubmitErrorMsg(null);
+    setCheckoutStep('checkout');
   };
 
-  const handleSubmitStripePay = () => {
+  const handleSubmitOrder = async () => {
     const errors: Record<string, string> = {};
     if (!customerName.trim()) {
       errors.customerName = 'Required: enter your full or company name';
@@ -254,34 +308,64 @@ export default function OrchardHardwareShopScreen() {
     if (!shippingAddress.trim()) {
       errors.shippingAddress = 'Required: enter your orchard delivery address';
     }
-    if (cardNumber.replace(/\s+/g, '').length < 12) {
-      errors.cardNumber = 'Required: enter a valid test card number (e.g. 4242...)';
-    }
-    if (!cardExpiry.trim() || cardExpiry.trim().length < 4) {
-      errors.cardExpiry = 'Required: MM/YY';
-    }
-    if (cardCvc.trim().length < 3) {
-      errors.cardCvc = 'Required: 3–4 digits';
-    }
-    if (!cardholderName.trim()) {
-      errors.cardholderName = 'Required: enter cardholder name';
-    }
 
     if (Object.keys(errors).length > 0) {
-      setStripeErrors(errors);
+      setCheckoutErrors(errors);
       return;
     }
 
-    setStripeErrors({});
-    setLastPaidRef(`pi_test_walnut_${Date.now().toString().slice(-6)}`);
-    setLastPaidTotal(totalPrice);
-    setCheckoutStep('stripe_receipt');
+    if (!isCloudConfigured || !createOrderRef.current) {
+      setSubmitErrorMsg(
+        'Cloud shop orders require a live Convex connection and signed-in account.'
+      );
+      return;
+    }
+
+    setCheckoutErrors({});
+    setSubmitErrorMsg(null);
+    setSubmittingOrder(true);
+    const chosenMode: 'inquiry_invoice' | 'stripe_checkout' = isStripeConfigured
+      ? 'stripe_checkout'
+      : 'inquiry_invoice';
+
+    try {
+      const result = await createOrderRef.current({
+        items: basketItems.map(({ product, qty }) => ({
+          sku: product.sku,
+          qty,
+        })),
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        shippingAddress: shippingAddress.trim(),
+        paymentMode: chosenMode,
+        notes: orderNotes.trim() || undefined,
+      });
+      setLastOrderRef(result.orderRef);
+      setLastOrderTotal(result.totalUsd);
+      setLastPaymentMode(chosenMode);
+      setCart({});
+      setOrderNotes('');
+      setCheckoutStep('order_receipt');
+    } catch (err) {
+      setSubmitErrorMsg(
+        err instanceof Error ? err.message : 'Unable to submit order.'
+      );
+    } finally {
+      setSubmittingOrder(false);
+    }
   };
 
-  // TEMPORARY STRIPE CHECKOUT PAGE (TEST MODE — Basket Kept Intact Until Payment)
-  if (checkoutStep === 'stripe_checkout') {
+  // REAL CONVEX-PERSISTED ORDER CHECKOUT
+  if (checkoutStep === 'checkout') {
     return (
       <SafeAreaView style={styles.safeArea}>
+        {isCloudConfigured && (
+          <ConvexShopProductLoader
+            onLoaded={setProducts}
+            onOrdersLoaded={setRecentOrders}
+            createOrderRef={createOrderRef}
+          />
+        )}
         <ScrollView
           style={styles.container}
           contentContainerStyle={styles.content}
@@ -297,7 +381,7 @@ export default function OrchardHardwareShopScreen() {
                 size={18}
                 color={Colors.walnutGreen[900]}
               />
-              <Text style={styles.backBtnText}>Back to Basket & Shop</Text>
+              <Text style={styles.backBtnText}>Back to Basket &amp; Shop</Text>
             </TouchableOpacity>
 
             <View style={styles.stripeTestPill}>
@@ -306,28 +390,32 @@ export default function OrchardHardwareShopScreen() {
                 size={14}
                 color={isDark ? '#A5B4FC' : '#4338CA'}
               />
-              <Text style={styles.stripeTestPillText}>STRIPE TEST MODE</Text>
+              <Text style={styles.stripeTestPillText}>
+                {isStripeConfigured ? 'STRIPE READY' : 'INQUIRY / INVOICE'}
+              </Text>
             </View>
           </View>
 
           <View style={styles.stripeHeaderCard}>
             <View style={styles.stripeBrandRow}>
-              <Text style={styles.stripeLogo}>stripe</Text>
+              <Text style={styles.stripeLogo}>WalnutIQ Dispatch</Text>
               <View style={styles.stripeSandboxTag}>
-                <Text style={styles.stripeSandboxTagText}>TEMP TEST SANDBOX</Text>
+                <Text style={styles.stripeSandboxTagText}>
+                  {isStripeConfigured ? 'STRIPE CHECKOUT' : 'PENDING INVOICE'}
+                </Text>
               </View>
             </View>
             <Text style={styles.stripeHeroAmount}>${totalPrice.toFixed(2)} USD</Text>
             <Text style={styles.stripeHeroSub}>
-              Pay WalnutIQ Orchard Hardware • {totalItems} item
-              {totalItems === 1 ? '' : 's'} in basket
+              {isStripeConfigured
+                ? 'Order persists to Convex as pending before hosted Stripe settlement'
+                : 'Off-platform invoice checkout • Server verifies catalog SKU prices'}
             </Text>
           </View>
 
-          {/* Basket Items Review (Interactive so tester can adjust qty) */}
           <View style={styles.productCard}>
             <Text style={styles.stripeSectionTitle}>
-              Order Summary (Basket Preserved for Testing)
+              Order Summary ({totalItems} item{totalItems === 1 ? '' : 's'})
             </Text>
             {basketItems.length === 0 ? (
               <Text style={styles.productDesc}>
@@ -363,40 +451,35 @@ export default function OrchardHardwareShopScreen() {
             )}
             <View style={styles.stripeTotalDivider} />
             <View style={styles.stripeTotalRow}>
-              <Text style={styles.basketLineMeta}>Orchard Shipping</Text>
-              <Text style={styles.stockText}>Free Dispatch</Text>
-            </View>
-            <View style={styles.stripeTotalRow}>
-              <Text style={styles.stripeTotalLabel}>Total Due</Text>
+              <Text style={styles.basketLineMeta}>Estimated Total</Text>
               <Text style={styles.stripeTotalVal}>${totalPrice.toFixed(2)}</Text>
             </View>
           </View>
 
-          {/* Shipping & Billing Details */}
           <View style={styles.productCard}>
             <Text style={styles.stripeSectionTitle}>
-              1. Orchard Delivery & Contact
+              Orchard Delivery &amp; Contact
             </Text>
 
             <Text style={styles.stripeInputLabel}>Full / Orchard Name *</Text>
             <TextInput
               style={[
                 styles.stripeInput,
-                stripeErrors.customerName && styles.stripeInputError,
+                checkoutErrors.customerName && styles.stripeInputError,
               ]}
               value={customerName}
               onChangeText={setCustomerName}
-              placeholder="e.g. Emre Farm / Walnut Grove"
+              placeholder="e.g. Orchard Grower"
             />
-            {stripeErrors.customerName && (
-              <Text style={styles.stripeErrorText}>{stripeErrors.customerName}</Text>
+            {checkoutErrors.customerName && (
+              <Text style={styles.stripeErrorText}>{checkoutErrors.customerName}</Text>
             )}
 
             <Text style={styles.stripeInputLabel}>Receipt Email *</Text>
             <TextInput
               style={[
                 styles.stripeInput,
-                stripeErrors.customerEmail && styles.stripeInputError,
+                checkoutErrors.customerEmail && styles.stripeInputError,
               ]}
               value={customerEmail}
               onChangeText={setCustomerEmail}
@@ -404,136 +487,77 @@ export default function OrchardHardwareShopScreen() {
               autoCapitalize="none"
               placeholder="you@orchard.com"
             />
-            {stripeErrors.customerEmail && (
-              <Text style={styles.stripeErrorText}>{stripeErrors.customerEmail}</Text>
+            {checkoutErrors.customerEmail && (
+              <Text style={styles.stripeErrorText}>{checkoutErrors.customerEmail}</Text>
             )}
 
             <Text style={styles.stripeInputLabel}>Delivery Address / Orchard Pin *</Text>
             <TextInput
               style={[
                 styles.stripeInput,
-                stripeErrors.shippingAddress && styles.stripeInputError,
+                checkoutErrors.shippingAddress && styles.stripeInputError,
               ]}
               value={shippingAddress}
               onChangeText={setShippingAddress}
               placeholder="Street, Town, Region"
             />
-            {stripeErrors.shippingAddress && (
-              <Text style={styles.stripeErrorText}>{stripeErrors.shippingAddress}</Text>
+            {checkoutErrors.shippingAddress && (
+              <Text style={styles.stripeErrorText}>{checkoutErrors.shippingAddress}</Text>
             )}
+
+            <Text style={styles.stripeInputLabel}>Dispatch Notes (Optional)</Text>
+            <TextInput
+              style={styles.stripeInput}
+              value={orderNotes}
+              onChangeText={setOrderNotes}
+              placeholder="Valve thread size, delivery window, gate code..."
+            />
           </View>
 
-          {/* Stripe Test Card Element */}
-          <View style={styles.productCard}>
-            <View style={styles.stripeCardTitleRow}>
-              <Text style={styles.stripeSectionTitle}>
-                2. Card Information (Stripe Test)
-              </Text>
-              <TouchableOpacity
-                style={styles.fillTestCardBtn}
-                onPress={fillStripeTestCard}
-              >
-                <Text style={styles.fillTestCardBtnText}>Use 4242 Test Card</Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.stripeInputLabel}>Card Number *</Text>
-            <TextInput
-              style={[
-                styles.stripeInput,
-                stripeErrors.cardNumber && styles.stripeInputError,
-              ]}
-              value={cardNumber}
-              onChangeText={setCardNumber}
-              keyboardType="number-pad"
-              placeholder="4242 4242 4242 4242"
-            />
-            {stripeErrors.cardNumber && (
-              <Text style={styles.stripeErrorText}>{stripeErrors.cardNumber}</Text>
-            )}
-
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.stripeInputLabel}>Expiry (MM/YY) *</Text>
-                <TextInput
-                  style={[
-                    styles.stripeInput,
-                    stripeErrors.cardExpiry && styles.stripeInputError,
-                  ]}
-                  value={cardExpiry}
-                  onChangeText={setCardExpiry}
-                  placeholder="12/28"
-                />
-                {stripeErrors.cardExpiry && (
-                  <Text style={styles.stripeErrorText}>{stripeErrors.cardExpiry}</Text>
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.stripeInputLabel}>CVC *</Text>
-                <TextInput
-                  style={[
-                    styles.stripeInput,
-                    stripeErrors.cardCvc && styles.stripeInputError,
-                  ]}
-                  value={cardCvc}
-                  onChangeText={setCardCvc}
-                  keyboardType="number-pad"
-                  placeholder="424"
-                />
-                {stripeErrors.cardCvc && (
-                  <Text style={styles.stripeErrorText}>{stripeErrors.cardCvc}</Text>
-                )}
-              </View>
-            </View>
-
-            <Text style={styles.stripeInputLabel}>Name on Card *</Text>
-            <TextInput
-              style={[
-                styles.stripeInput,
-                stripeErrors.cardholderName && styles.stripeInputError,
-              ]}
-              value={cardholderName}
-              onChangeText={setCardholderName}
-              placeholder="Cardholder Name"
-            />
-            {stripeErrors.cardholderName && (
-              <Text style={styles.stripeErrorText}>{stripeErrors.cardholderName}</Text>
-            )}
-          </View>
-
-          {Object.keys(stripeErrors).length > 0 && (
+          {submitErrorMsg && (
             <View style={styles.stripeSummaryErrBox}>
-              <Text style={styles.stripeErrorText}>
-                Please fill in the highlighted * fields before pressing Pay.
-              </Text>
+              <Text style={styles.stripeErrorText}>{submitErrorMsg}</Text>
             </View>
           )}
 
           <TouchableOpacity
             style={[
               styles.stripePayBtn,
-              totalItems === 0 && { opacity: 0.5 },
+              (totalItems === 0 || submittingOrder) && { opacity: 0.5 },
             ]}
-            disabled={totalItems === 0}
-            onPress={handleSubmitStripePay}
+            disabled={totalItems === 0 || submittingOrder}
+            onPress={() => void handleSubmitOrder()}
           >
-            <Ionicons name="lock-closed" size={16} color="#FFFFFF" />
+            <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
             <Text style={styles.stripePayBtnText}>
-              {`Pay $${totalPrice.toFixed(2)} with Stripe (Test Mode)`}
+              {submittingOrder
+                ? 'Saving Order to Cloud...'
+                : isStripeConfigured
+                ? `Submit Order & Proceed ($${totalPrice.toFixed(2)})`
+                : `Submit Order Inquiry ($${totalPrice.toFixed(2)})`}
             </Text>
           </TouchableOpacity>
           <Text style={styles.stripeFootnote}>
-            Temporary Stripe sandbox screen: your basket stays intact for testing until you choose to clear it after payment.
+            {isStripeConfigured
+              ? 'Hosted Stripe checkout uses server-verified catalog SKU pricing; raw card numbers are never stored in the mobile app.'
+              : 'Persists your hardware order in Convex with pending status; configure EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY & STRIPE_SECRET_KEY when enabling live Stripe payment.'}
           </Text>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
-  // TEMP STRIPE TEST PAYMENT RECEIPT
-  if (checkoutStep === 'stripe_receipt') {
+  // PERSISTED ORDER CONFIRMATION RECEIPT
+  if (checkoutStep === 'order_receipt') {
     return (
       <SafeAreaView style={styles.safeArea}>
+        {isCloudConfigured && (
+          <ConvexShopProductLoader
+            onLoaded={setProducts}
+            onOrdersLoaded={setRecentOrders}
+            createOrderRef={createOrderRef}
+          />
+        )}
         <ScrollView
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingTop: 28 }]}
@@ -547,16 +571,18 @@ export default function OrchardHardwareShopScreen() {
               />
             </View>
             <Text style={styles.receiptTitle}>
-              Stripe Test Payment Authorized
+              {lastPaymentMode === 'stripe_checkout'
+                ? 'Order Recorded (Stripe Checkout Ready)'
+                : 'Hardware Order Recorded'}
             </Text>
             <Text style={styles.receiptAmount}>
-              ${lastPaidTotal.toFixed(2)} USD
+              ${lastOrderTotal.toFixed(2)} USD
             </Text>
             <Text style={styles.receiptMeta}>
-              Ref: {lastPaidRef} • Receipt to {customerEmail}
+              Ref: {lastOrderRef} • Receipt to {customerEmail}
             </Text>
             <Text style={styles.receiptBody}>
-              Shipping to {customerName} ({shippingAddress}). Because this is the temporary Stripe test flow, you can return to your basket with items preserved for another test run or finish and clear the basket.
+              Shipping to {customerName} ({shippingAddress}). Status is set to pending in Convex and your basket has been cleared.
             </Text>
 
             <TouchableOpacity
@@ -564,21 +590,7 @@ export default function OrchardHardwareShopScreen() {
               onPress={() => setCheckoutStep('shop')}
             >
               <Ionicons name="cart-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.stripePayBtnText}>
-                Return to Shop (Keep Basket Items for Testing)
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.clearBasketBtn}
-              onPress={() => {
-                setCart({});
-                setCheckoutStep('shop');
-              }}
-            >
-              <Text style={styles.clearBasketBtnText}>
-                Finish Order & Clear Basket
-              </Text>
+              <Text style={styles.stripePayBtnText}>Return to Shop</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -588,7 +600,13 @@ export default function OrchardHardwareShopScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {isCloudConfigured && <ConvexShopProductLoader onLoaded={setProducts} />}
+      {isCloudConfigured && (
+        <ConvexShopProductLoader
+          onLoaded={setProducts}
+          onOrdersLoaded={setRecentOrders}
+          createOrderRef={createOrderRef}
+        />
+      )}
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -611,7 +629,7 @@ export default function OrchardHardwareShopScreen() {
           <TouchableOpacity
             style={styles.cartPill}
             onPress={() => {
-              if (totalItems > 0) handleProceedToStripe();
+              if (totalItems > 0) handleProceedToCheckout();
             }}
           >
             <Ionicons name="cart" size={15} color={Colors.walnutGreen[900]} />
@@ -706,11 +724,13 @@ export default function OrchardHardwareShopScreen() {
 
             <TouchableOpacity
               style={styles.checkoutBtn}
-              onPress={handleProceedToStripe}
+              onPress={handleProceedToCheckout}
             >
-              <Ionicons name="card-outline" size={18} color="#FFFFFF" />
+              <Ionicons name="bag-check-outline" size={18} color="#FFFFFF" />
               <Text style={styles.checkoutBtnText}>
-                {`Place Order • Stripe Checkout ($${totalPrice}) →`}
+                {isStripeConfigured
+                  ? `Place Order • Stripe Checkout ($${totalPrice}) →`
+                  : `Submit Order Inquiry ($${totalPrice}) →`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -784,13 +804,38 @@ export default function OrchardHardwareShopScreen() {
         {totalItems > 0 && (
           <TouchableOpacity
             style={styles.checkoutBtn}
-            onPress={handleProceedToStripe}
+            onPress={handleProceedToCheckout}
           >
-            <Ionicons name="card-outline" size={18} color="#FFFFFF" />
+            <Ionicons name="bag-check-outline" size={18} color="#FFFFFF" />
             <Text style={styles.checkoutBtnText}>
-              {`Proceed to Stripe Checkout (${totalItems} items • $${totalPrice})`}
+              {isStripeConfigured
+                ? `Proceed to Checkout (${totalItems} items • $${totalPrice})`
+                : `Submit Order Inquiry (${totalItems} items • $${totalPrice})`}
             </Text>
           </TouchableOpacity>
+        )}
+
+        {/* Recent Persisted Hardware Orders */}
+        {recentOrders.length > 0 && (
+          <View style={[styles.productCard, { marginTop: 14 }]}>
+            <Text style={styles.stripeSectionTitle}>
+              My Recent Hardware Orders ({recentOrders.length})
+            </Text>
+            {recentOrders.slice(0, 5).map((ord) => (
+              <View key={ord._id} style={styles.basketLineRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.basketLineTitle}>
+                    {ord.orderRef ?? ord._id.slice(-8)} • ${ord.totalUsd.toFixed(2)}
+                  </Text>
+                  <Text style={styles.basketLineMeta}>
+                    {ord.items.map((i) => `${i.qty}× ${i.sku}`).join(', ')} •{' '}
+                    {ord.shippingAddress}
+                  </Text>
+                </View>
+                <Text style={styles.stockText}>{ord.status.toUpperCase()}</Text>
+              </View>
+            ))}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>

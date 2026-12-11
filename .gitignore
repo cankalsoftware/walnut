@@ -20,11 +20,15 @@ web-app/.env
 web-app/.env.local
 web-app/.env.*.local
 
-# Internal licenses, docs & research paper PDFs (for internal reference only, not publication)
+# Internal licenses, local docs & research paper PDFs (share only approved docs/ files)
 .licenses/
 .licences/
 research/papers/
-docs/
+docs/*
+!docs/adrs/
+!docs/epic/
+!docs/project-log.md
+!docs/ai-customizations-guide.md
 
 # Native mobile build outputs
 android/

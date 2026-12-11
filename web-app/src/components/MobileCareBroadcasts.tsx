@@ -28,12 +28,6 @@ const ADMIN_MAP_PROVIDER_OPTIONS = [
     isFreeNoKey: true,
     note: 'Topographic elevation contours for hillside drainage & irrigation setup.',
   },
-  {
-    id: 'google_hybrid',
-    label: 'Google Maps Hybrid (Satellite + Road Labels • Optional Key)',
-    isFreeNoKey: false,
-    note: 'Google Satellite + roads. Add an optional Google Static Maps key below if desired.',
-  },
 ] as const;
 
 export function AdminMapServiceSection({
@@ -147,7 +141,6 @@ function LiveAdminMapServiceSection({
             harvestHullSplitPct: careDefaults.harvestHullSplitPct,
             dailyGuidanceNote: careDefaults.dailyGuidanceNote,
             mapProvider: selectedId,
-            googleMapsApiKey: careDefaults.googleMapsApiKey?.trim() || undefined,
           });
           const msg = `✓ Pushed & Active on Front End: ${chosenMeta.label}`;
           onNotice(msg);
@@ -267,19 +260,8 @@ function AdminMapServiceCardUI({
           marginBottom: 10,
         }}
       >
-        {selectedMeta.note}
+        {selectedMeta.note} All providers are 100% free (zero API key) and support local tile caching on the mobile app.
       </div>
-
-      <label style={styles.label}>
-        Optional Map API Key (Leave Blank for Free Maps / OpenFreeMap / OSMaps)
-      </label>
-      <input
-        type="text"
-        style={{ ...styles.input, marginBottom: 10 }}
-        value={careDefaults.googleMapsApiKey || ''}
-        onChange={(e) => onChangeApiKey(e.target.value)}
-        placeholder="Not needed for Free Maps — optional AIza... key for Google Hybrid/Static"
-      />
 
       <button
         type="button"
@@ -555,7 +537,6 @@ function LiveCareDefaultsPublishButton({
             harvestHullSplitPct: careDefaults.harvestHullSplitPct,
             dailyGuidanceNote: careDefaults.dailyGuidanceNote,
             mapProvider: careDefaults.mapProvider || 'esri_satellite',
-            googleMapsApiKey: careDefaults.googleMapsApiKey?.trim() || undefined,
           });
           onNotice(
             res.pushedBannerNotification

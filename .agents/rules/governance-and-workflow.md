@@ -1,0 +1,27 @@
+# Governance, Directory Ownership & Drift-Prevention Workflow
+
+## 1. Directory Ownership Map
+- **Application Code**:
+  - `app/` — Expo Router screens & tabs (mobile UI)
+  - `src/` — Mobile providers, services (`sqliteCache.ts`, `offlineSyncService.ts`, `offlineMapCacheService.ts`, `yoloService.ts`), theme, components
+  - `convex/` — Real-time schema, auth guards, sync, marketplace, orchard fields, broadcasts, shop
+  - `web-app/src/` — Internal Admin & ML Studio React/Vite application
+  - `backend/` — Local Python FastAPI ML worker (`server.py`) & YOLO scripts (`backend/yolo/`)
+  - `weights/` — Exported `.pt` / `.tflite` artifacts & `manifest.json`
+- **Tests**:
+  - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`)
+- **Shared Version-Controlled Specs & Decisions (Tracked via `.gitignore` exceptions)**:
+  - `docs/adrs/` — Accepted Architecture Decision Records & guardrails (`ADR-001`, `ADR-002`, ...)
+  - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`
+  - `docs/project-log.md` — Chronological key ideas, backlog, implemented requests/decisions, and references
+  - `docs/ai-customizations-guide.md` — Workspace & global customization loading priority and directory tree
+- **Local-Only Internal Docs (Ignored by `.gitignore` `docs/*`)**:
+  - Top-level internal planning notes and Goldfish working reports directly under `docs/*.md`
+- **Agent Configuration**:
+  - `AGENTS.md`, `.agents/rules/`, `.agents/skills/`
+
+## 2. Drift-Prevention Protocol
+1. **ADRs First**: Before editing files matched by `applies_to` in any `Accepted` ADR under `docs/adrs/`, read its `## Agent Guardrails (Non-Negotiable)` section and obey every `MUST` / `MUST NOT` rule.
+2. **Scope Check Before Coding**: Check new requests against [docs/epic/README.md](../../docs/epic/README.md) (`In Scope` vs `EPIC-08` Phase 2 v2). Never silently pull Phase 2 features into v1 without `/grill-me` review and updating `docs/epic/` + `docs/adrs/`.
+3. **Immutable ADR History**: Never delete or silently alter an `Accepted` ADR decision; supersede via a new numbered ADR (`000N-...`) with `supersedes: ADR-XXXX`.
+4. **Keep Decisions & Backlog Synced**: Record architectural pivots, new feature requests, referrals, and future ideas in [docs/project-log.md](../../docs/project-log.md).

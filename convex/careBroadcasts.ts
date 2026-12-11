@@ -107,6 +107,18 @@ const EXPERT_CARE_PRESETS = [
   },
 ];
 
+function normalizeFreeMapProvider(raw?: string | null): string {
+  switch (raw) {
+    case 'esri_satellite':
+    case 'osm_standard':
+    case 'openfreemap':
+    case 'opentopomap':
+      return raw;
+    default:
+      return 'esri_satellite';
+  }
+}
+
 export const getCareDefaults = query({
   args: {},
   handler: async (ctx) => {
@@ -114,7 +126,12 @@ export const getCareDefaults = query({
       .query('careDefaults')
       .withIndex('by_key', (q) => q.eq('key', 'global_walnut_defaults'))
       .first();
-    return doc ?? null;
+    if (!doc) return null;
+    const { googleMapsApiKey: _redacted, ...safeDoc } = doc;
+    return {
+      ...safeDoc,
+      mapProvider: normalizeFreeMapProvider(doc.mapProvider),
+    };
   },
 });
 
@@ -132,6 +149,7 @@ export const publishCareDefaults = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     const now = Date.now();
+    const safeMapProvider = normalizeFreeMapProvider(args.mapProvider);
     const existing = await ctx.db
       .query('careDefaults')
       .withIndex('by_key', (q) => q.eq('key', 'global_walnut_defaults'))
@@ -145,8 +163,8 @@ export const publishCareDefaults = mutation({
         nitrogenCutoffMonthDay: args.nitrogenCutoffMonthDay,
         harvestHullSplitPct: args.harvestHullSplitPct,
         dailyGuidanceNote: args.dailyGuidanceNote,
-        mapProvider: args.mapProvider,
-        googleMapsApiKey: args.googleMapsApiKey,
+        mapProvider: safeMapProvider,
+        googleMapsApiKey: undefined,
         updatedByAdminAtMs: now,
       });
     } else {
@@ -158,8 +176,8 @@ export const publishCareDefaults = mutation({
         nitrogenCutoffMonthDay: args.nitrogenCutoffMonthDay,
         harvestHullSplitPct: args.harvestHullSplitPct,
         dailyGuidanceNote: args.dailyGuidanceNote,
-        mapProvider: args.mapProvider,
-        googleMapsApiKey: args.googleMapsApiKey,
+        mapProvider: safeMapProvider,
+        googleMapsApiKey: undefined,
         updatedByAdminAtMs: now,
       });
     }

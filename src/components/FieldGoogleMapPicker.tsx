@@ -28,8 +28,13 @@ import {
   MAP_TILE_PROVIDERS,
   tileFractionToLatLng,
 } from '../utils/mapTileProviders';
+import {
+  getCachedTileDataUri,
+  loadFieldOfflineMapPack,
+} from '../services/offlineMapCacheService';
 
 interface FieldGoogleMapPickerProps {
+  fieldId?: string;
   pins: BoundaryPin[];
   onChangePins: (pins: BoundaryPin[]) => void;
   initialCenter: { latitude: number; longitude: number };
@@ -63,6 +68,7 @@ function buildEdgeSegment(x1: number, y1: number, x2: number, y2: number) {
 }
 
 export function FieldGoogleMapPicker({
+  fieldId,
   pins,
   onChangePins,
   initialCenter,
@@ -74,6 +80,7 @@ export function FieldGoogleMapPicker({
   const { colors: Colors } = useAppTheme();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const providerMeta = getMapProviderMeta(mapProvider);
+  const cachedPack = useMemo(() => loadFieldOfflineMapPack(fieldId), [fieldId]);
 
   const [searchText, setSearchText] = useState(locationLabel ?? '');
   const [searching, setSearching] = useState(false);
@@ -306,9 +313,16 @@ export function FieldGoogleMapPicker({
       for (let dx = -1; dx <= 1; dx++) {
         const xIdx = (((baseX + dx) % n) + n) % n;
         const yIdx = Math.max(0, Math.min(n - 1, baseY + dy));
+        const cachedUri = getCachedTileDataUri(
+          cachedPack?.tiles,
+          mapProvider,
+          tileZoom,
+          xIdx,
+          yIdx
+        );
         tiles.push({
           key: `${mapProvider}-${tileZoom}-${xIdx}-${yIdx}`,
-          url: buildMapTileUrl(mapProvider, tileZoom, xIdx, yIdx),
+          url: cachedUri ?? buildMapTileUrl(mapProvider, tileZoom, xIdx, yIdx),
           row: dy + 1,
           col: dx + 1,
         });
@@ -357,7 +371,7 @@ export function FieldGoogleMapPicker({
       polygonEdges,
       subDivs,
     };
-  }, [mapProvider, activeCenter, tileZoom, renderedTilePx, pins, viewportWidth, treeCount]);
+  }, [mapProvider, cachedPack, activeCenter, tileZoom, renderedTilePx, pins, viewportWidth, treeCount]);
 
   const boundingRect = useMemo(() => {
     if (mosaic.projectedPins.length < 3) return null;
@@ -520,9 +534,7 @@ export function FieldGoogleMapPicker({
           styles.mapFrame,
           {
             backgroundColor:
-              mapProvider === 'esri_satellite' || mapProvider === 'google_hybrid'
-                ? '#253320'
-                : '#E7EDE2',
+              mapProvider === 'esri_satellite' ? '#253320' : '#E7EDE2',
           },
         ]}
       >

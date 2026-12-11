@@ -126,3 +126,155 @@ export const updatePrice = mutation({
     });
   },
 });
+
+/**
+ * Persists a hardware shop order in `shopOrders` with server-computed SKU totals.
+ * Never trusts client-submitted prices.
+ */
+export const createOrder = mutation({
+  args: {
+    items: v.array(
+      v.object({
+        sku: v.string(),
+        qty: v.number(),
+      })
+    ),
+    customerName: v.string(),
+    customerEmail: v.string(),
+    shippingAddress: v.string(),
+    paymentMode: v.union(
+      v.literal('inquiry_invoice'),
+      v.literal('stripe_checkout')
+    ),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error('Authentication required to submit a hardware order.');
+    }
+    if (args.items.length === 0) {
+      throw new Error('Cannot submit an empty basket.');
+    }
+
+    const customerName = args.customerName.trim();
+    const customerEmail = args.customerEmail.trim();
+    const shippingAddress = args.shippingAddress.trim();
+    if (!customerName || !customerEmail.includes('@') || !shippingAddress) {
+      throw new Error(
+        'Customer name, valid receipt email, and shipping address are required.'
+      );
+    }
+
+    const resolvedItems: Array<{
+      sku: string;
+      name: string;
+      qty: number;
+      priceUsd: number;
+    }> = [];
+    let totalUsd = 0;
+
+    for (const reqItem of args.items) {
+      const qty = Math.floor(reqItem.qty);
+      if (qty < 1 || qty > 100) {
+        throw new Error(`Invalid quantity for SKU ${reqItem.sku}.`);
+      }
+      const product = await ctx.db
+        .query('shopProducts')
+        .withIndex('by_sku', (q) => q.eq('sku', reqItem.sku))
+        .first();
+      if (!product) {
+        throw new Error(`Product SKU not found in shop catalog: ${reqItem.sku}`);
+      }
+      if (!product.inStock) {
+        throw new Error(`Product is currently out of stock: ${product.name}`);
+      }
+      resolvedItems.push({
+        sku: product.sku,
+        name: product.name,
+        qty,
+        priceUsd: product.priceUsd,
+      });
+      totalUsd += product.priceUsd * qty;
+    }
+
+    const now = Date.now();
+    const orderRef = `WIQ-ORD-${now.toString().slice(-6)}-${Math.random()
+      .toString(36)
+      .slice(2, 6)
+      .toUpperCase()}`;
+
+    const orderId = await ctx.db.insert('shopOrders', {
+      userId: identity.subject,
+      orderRef,
+      customerName,
+      customerEmail,
+      paymentMode: args.paymentMode,
+      notes: args.notes?.trim() || undefined,
+      items: resolvedItems,
+      totalUsd: Number(totalUsd.toFixed(2)),
+      shippingAddress,
+      status: 'pending',
+      createdAtMs: now,
+    });
+
+    return {
+      orderId,
+      orderRef,
+      totalUsd: Number(totalUsd.toFixed(2)),
+      status: 'pending' as const,
+      createdAtMs: now,
+    };
+  },
+});
+
+/**
+ * Lists the signed-in user's own hardware shop orders (newest first).
+ */
+export const listMyOrders = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+    const orders = await ctx.db
+      .query('shopOrders')
+      .withIndex('by_user', (q) => q.eq('userId', identity.subject))
+      .collect();
+    return orders.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  },
+});
+
+/**
+ * Admin-only listing of all submitted hardware shop orders.
+ */
+export const listAllOrders = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const orders = await ctx.db.query('shopOrders').collect();
+    return orders.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  },
+});
+
+/**
+ * Admin-only order fulfillment status transition (`pending` | `paid` | `shipped`).
+ */
+export const updateOrderStatus = mutation({
+  args: {
+    id: v.id('shopOrders'),
+    status: v.union(
+      v.literal('pending'),
+      v.literal('paid'),
+      v.literal('shipped')
+    ),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const existing = await ctx.db.get(args.id);
+    if (!existing) {
+      throw new Error('Order not found.');
+    }
+    await ctx.db.patch(args.id, { status: args.status });
+    return { id: args.id, status: args.status };
+  },
+});

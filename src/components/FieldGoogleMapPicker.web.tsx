@@ -23,6 +23,7 @@ import {
 } from '../utils/mapTileProviders';
 
 interface FieldGoogleMapPickerProps {
+  fieldId?: string;
   pins: BoundaryPin[];
   onChangePins: (pins: BoundaryPin[]) => void;
   initialCenter: { latitude: number; longitude: number };
@@ -106,7 +107,6 @@ function buildMapLibreHtml(params: {
     if (provider === 'openfreemap') return '${OPENFREEMAP_VECTOR_STYLE_URL}';
     if (provider === 'osm_standard') return makeRasterStyle(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], 19);
     if (provider === 'opentopomap') return makeRasterStyle(['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'], 17);
-    if (provider === 'google_hybrid') return makeRasterStyle(['https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'], 19);
     return makeRasterStyle(['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], 19);
   }
 

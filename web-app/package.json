@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview --port 4173",
     "bg-worker": "python ../backend/server.py"
   },

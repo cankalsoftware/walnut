@@ -2,8 +2,7 @@ export type MapTileProviderId =
   | 'esri_satellite'
   | 'osm_standard'
   | 'openfreemap'
-  | 'opentopomap'
-  | 'google_hybrid';
+  | 'opentopomap';
 
 export interface MapTileProviderInfo {
   id: MapTileProviderId;
@@ -54,15 +53,6 @@ export const MAP_TILE_PROVIDERS: MapTileProviderInfo[] = [
     requiresKey: false,
     attribution: '© OpenTopoMap (CC-BY-SA)',
   },
-  {
-    id: 'google_hybrid',
-    shortLabel: 'Google Hybrid',
-    label: 'Google Maps Hybrid (Satellite + Road Labels • Optional Key)',
-    description:
-      'Satellite imagery combined with Google road & village labels (optional Google Static API key in Admin).',
-    requiresKey: false,
-    attribution: 'Google Maps',
-  },
 ];
 
 export function normalizeMapProviderId(
@@ -73,7 +63,6 @@ export function normalizeMapProviderId(
     case 'osm_standard':
     case 'openfreemap':
     case 'opentopomap':
-    case 'google_hybrid':
       return raw;
     default:
       return 'esri_satellite';
@@ -101,8 +90,6 @@ export function buildMapTileUrl(
       return `https://a.tile.openstreetmap.fr/hot/${z}/${x}/${y}.png`;
     case 'opentopomap':
       return `https://a.tile.opentopomap.org/${z}/${x}/${y}.png`;
-    case 'google_hybrid':
-      return `https://mt1.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}`;
     case 'esri_satellite':
     default:
       return `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
@@ -117,6 +104,78 @@ export function latLngToTileFraction(lat: number, lng: number, zoom: number) {
   const ty =
     ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   return { tx, ty, n };
+}
+
+export interface OfflineTileCoord {
+  key: string;
+  z: number;
+  x: number;
+  y: number;
+  url: string;
+}
+
+export interface OfflineMapPackTileMap {
+  [tileKey: string]: string;
+}
+
+export function buildOfflineTileKey(
+  provider: MapTileProviderId,
+  z: number,
+  x: number,
+  y: number
+): string {
+  return `${provider}:${z}:${x}:${y}`;
+}
+
+/**
+ * Computes a compact fair-use set of free map tiles for a single orchard block:
+ * 3x3 grid at z15 (neighborhood view) + 3x3 grid at z17 (close-up pin view) = max 18 tiles.
+ */
+export function computeFieldOfflineTileCoords(
+  centerLat: number,
+  centerLng: number,
+  provider: MapTileProviderId,
+  zooms: number[] = [15, 17]
+): OfflineTileCoord[] {
+  const safeProvider = normalizeMapProviderId(provider);
+  const coords: OfflineTileCoord[] = [];
+  const seen = new Set<string>();
+
+  for (const rawZoom of zooms) {
+    const z = Math.min(18, Math.max(11, Math.round(rawZoom)));
+    const { tx, ty, n } = latLngToTileFraction(centerLat, centerLng, z);
+    const cx = Math.floor(tx);
+    const cy = Math.floor(ty);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const x = (((cx + dx) % n) + n) % n;
+        const y = Math.max(0, Math.min(n - 1, cy + dy));
+        const key = buildOfflineTileKey(safeProvider, z, x, y);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        coords.push({
+          key,
+          z,
+          x,
+          y,
+          url: buildMapTileUrl(safeProvider, z, x, y),
+        });
+      }
+    }
+  }
+  return coords;
+}
+
+export function getCachedTileDataUri(
+  tiles: OfflineMapPackTileMap | null | undefined,
+  provider: MapTileProviderId,
+  z: number,
+  x: number,
+  y: number
+): string | null {
+  if (!tiles) return null;
+  const key = buildOfflineTileKey(normalizeMapProviderId(provider), z, x, y);
+  return tiles[key] ?? null;
 }
 
 export function tileFractionToLatLng(tx: number, ty: number, zoom: number) {

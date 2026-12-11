@@ -10,6 +10,19 @@ import {
 const WEB_STORAGE_KEY = 'walnutiq_sqlite_cache_fallback';
 const WEB_INITIALIZED_KEY = 'walnutiq_sqlite_initialized';
 const WEB_MARKETPLACE_DRAFTS_KEY = 'walnutiq_marketplace_drafts';
+const WEB_MAP_PACKS_STORAGE_KEY = 'walnutiq_sqlite_map_packs_v1';
+
+export interface OfflineMapPackRecord {
+  fieldId: string;
+  locationName: string;
+  provider: string;
+  centerLat: number;
+  centerLng: number;
+  zoomLevelsJson: string;
+  tilesJson: string;
+  tileCount: number;
+  downloadedAtMs: number;
+}
 
 export interface MarketplaceDraftRecord {
   localDraftId: string;
@@ -83,8 +96,13 @@ function getNativeDb(): SQLite.SQLiteDatabase {
     dbInstance = SQLite.openDatabaseSync('walnutiq_cache.db');
   }
   if (!tableInitialized) {
+    dbInstance.execSync(`PRAGMA journal_mode = WAL;`);
+    const versionRow = dbInstance.getFirstSync<{ user_version: number }>(
+      `PRAGMA user_version;`
+    );
+    const currentVersion = versionRow?.user_version ?? 0;
+
     dbInstance.execSync(`
-      PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS offline_cache (
         id TEXT PRIMARY KEY NOT NULL,
         recordType TEXT NOT NULL,
@@ -115,26 +133,41 @@ function getNativeDb(): SQLite.SQLiteDatabase {
         draftState TEXT NOT NULL,
         updatedAtMs INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS offline_map_packs (
+        fieldId TEXT PRIMARY KEY NOT NULL,
+        locationName TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        centerLat REAL NOT NULL,
+        centerLng REAL NOT NULL,
+        zoomLevelsJson TEXT NOT NULL,
+        tilesJson TEXT NOT NULL,
+        tileCount INTEGER NOT NULL DEFAULT 0,
+        downloadedAtMs INTEGER NOT NULL
+      );
     `);
 
-    const cols = dbInstance.getAllSync<{ name: string }>(
-      `PRAGMA table_info(offline_cache);`
-    );
-    const colSet = new Set(cols.map((c) => c.name));
-    ensureColumnExists(dbInstance, colSet, 'orchardFieldId', 'TEXT');
-    ensureColumnExists(dbInstance, colSet, 'payloadJson', 'TEXT');
-    ensureColumnExists(dbInstance, colSet, 'payloadHash', 'TEXT');
-    ensureColumnExists(
-      dbInstance,
-      colSet,
-      'retryCount',
-      'INTEGER NOT NULL DEFAULT 0'
-    );
-    ensureColumnExists(dbInstance, colSet, 'lastError', 'TEXT');
-    ensureColumnExists(dbInstance, colSet, 'syncAttemptId', 'TEXT');
-    ensureColumnExists(dbInstance, colSet, 'attemptStartedAtMs', 'INTEGER');
+    if (currentVersion < 3) {
+      const cols = dbInstance.getAllSync<{ name: string }>(
+        `PRAGMA table_info(offline_cache);`
+      );
+      const colSet = new Set(cols.map((c) => c.name));
+      ensureColumnExists(dbInstance, colSet, 'orchardFieldId', 'TEXT');
+      ensureColumnExists(dbInstance, colSet, 'payloadJson', 'TEXT');
+      ensureColumnExists(dbInstance, colSet, 'payloadHash', 'TEXT');
+      ensureColumnExists(
+        dbInstance,
+        colSet,
+        'retryCount',
+        'INTEGER NOT NULL DEFAULT 0'
+      );
+      ensureColumnExists(dbInstance, colSet, 'lastError', 'TEXT');
+      ensureColumnExists(dbInstance, colSet, 'syncAttemptId', 'TEXT');
+      ensureColumnExists(dbInstance, colSet, 'attemptStartedAtMs', 'INTEGER');
+    }
 
-    dbInstance.execSync(`PRAGMA user_version = 3;`);
+    if (currentVersion < 4) {
+      dbInstance.execSync(`PRAGMA user_version = 4;`);
+    }
     tableInitialized = true;
   }
   return dbInstance;
@@ -728,5 +761,114 @@ export function deleteMarketplaceDraftInSqlite(localDraftId: string): void {
     ]);
   } catch (err) {
     console.warn('SQLite draft delete failed:', err);
+  }
+}
+
+function readWebMapPacksFallback(): OfflineMapPackRecord[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(WEB_MAP_PACKS_STORAGE_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as OfflineMapPackRecord[];
+  } catch {
+    return [];
+  }
+}
+
+function writeWebMapPacksFallback(packs: OfflineMapPackRecord[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(
+        WEB_MAP_PACKS_STORAGE_KEY,
+        JSON.stringify(packs.slice(0, 20))
+      );
+    }
+  } catch {
+    // Ignore storage quota issues on web
+  }
+}
+
+export function saveOfflineMapPackInSqlite(pack: OfflineMapPackRecord): void {
+  if (Platform.OS === 'web') {
+    const remaining = readWebMapPacksFallback().filter(
+      (p) => p.fieldId !== pack.fieldId
+    );
+    writeWebMapPacksFallback([pack, ...remaining]);
+    return;
+  }
+  try {
+    const db = getNativeDb();
+    db.runSync(
+      `INSERT OR REPLACE INTO offline_map_packs
+       (fieldId, locationName, provider, centerLat, centerLng, zoomLevelsJson, tilesJson, tileCount, downloadedAtMs)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        pack.fieldId,
+        pack.locationName,
+        pack.provider,
+        pack.centerLat,
+        pack.centerLng,
+        pack.zoomLevelsJson,
+        pack.tilesJson,
+        pack.tileCount,
+        pack.downloadedAtMs,
+      ]
+    );
+  } catch (err) {
+    console.warn('SQLite offline map pack save failed:', err);
+  }
+}
+
+export function getOfflineMapPackInSqlite(
+  fieldId: string
+): OfflineMapPackRecord | null {
+  if (!fieldId) return null;
+  if (Platform.OS === 'web') {
+    return (
+      readWebMapPacksFallback().find((p) => p.fieldId === fieldId) ?? null
+    );
+  }
+  try {
+    const db = getNativeDb();
+    const row = db.getFirstSync<OfflineMapPackRecord>(
+      `SELECT fieldId, locationName, provider, centerLat, centerLng, zoomLevelsJson, tilesJson, tileCount, downloadedAtMs
+       FROM offline_map_packs WHERE fieldId = ?`,
+      [fieldId]
+    );
+    return row ?? null;
+  } catch (err) {
+    console.warn('SQLite offline map pack read failed:', err);
+    return null;
+  }
+}
+
+export function listOfflineMapPacksInSqlite(): OfflineMapPackRecord[] {
+  if (Platform.OS === 'web') {
+    return readWebMapPacksFallback();
+  }
+  try {
+    const db = getNativeDb();
+    return db.getAllSync<OfflineMapPackRecord>(
+      `SELECT fieldId, locationName, provider, centerLat, centerLng, zoomLevelsJson, tilesJson, tileCount, downloadedAtMs
+       FROM offline_map_packs ORDER BY downloadedAtMs DESC`
+    );
+  } catch (err) {
+    console.warn('SQLite offline map packs list failed:', err);
+    return [];
+  }
+}
+
+export function deleteOfflineMapPackInSqlite(fieldId: string): void {
+  if (Platform.OS === 'web') {
+    writeWebMapPacksFallback(
+      readWebMapPacksFallback().filter((p) => p.fieldId !== fieldId)
+    );
+    return;
+  }
+  try {
+    const db = getNativeDb();
+    db.runSync(`DELETE FROM offline_map_packs WHERE fieldId = ?`, [fieldId]);
+  } catch (err) {
+    console.warn('SQLite offline map pack delete failed:', err);
   }
 }

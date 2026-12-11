@@ -1,0 +1,77 @@
+# WalnutIQ Project Ideas, Requests & Decision Log
+
+Chronological decision, feature request, backlog, and referral ledger for **WalnutIQ: Tree Care & AI Count**.
+
+---
+
+## Copy-Paste Entry Template
+
+```markdown
+### YYYY-MM-DD — <Short Title>
+- **Type**: Idea | Request | Decision | Referral
+- **Status**: Planned | In Progress | Implemented | Reference
+- **Summary**: Concise description of the idea, request, or referral.
+- **Outcome / Next Step**: What was decided or what remains.
+- **Related**: Relevant file paths, routes, or public links.
+```
+
+---
+
+## Key Ideas & Backlog
+
+### 2026-12-11 — Phase 2 (v2) Post-Launch Expansion (`EPIC-08`)
+- **Type**: Idea
+- **Status**: Planned
+- **Summary**: Defer high-complexity operational features (in-app B2B financial escrow, multi-user orchard team RBAC, live two-way Tuya irrigation valve control, multi-crop non-walnut models, cloud GPU training + OTA `.tflite` delivery, and full multi-locale mobile i18n/RTL) to Phase 2 (v2).
+- **Outcome / Next Step**: Locked outside v1 under `EPIC-08`; requires new ADRs (`ADR-003+`) before implementation.
+- **Related**: `docs/epic/EPIC-08-phase-2-v2-expansion.md`, `docs/epic/stories/US-015-phase2-b2b-escrow-and-shared-orchard-teams.md`, `docs/epic/stories/US-016-phase2-tuya-valve-control-ota-models-and-i18n.md`
+
+### 2026-12-11 — Google Play v1 Pre-Submission Remaining Gates
+- **Type**: Request
+- **Status**: Planned
+- **Summary**: Complete remaining pre-submission mobile artifacts: export trained `.tflite` weights for `walnut_canopy` and `walnut_ground` (`weights/manifest.json` `ready: true`, `fallbackSimulation: false`), link native TFLite runtime in EAS dev/prod build, create `eas.json` + missing app icons (`assets/images/icon.png`, `adaptive-icon.png`), and replace `navigator.connection` fallback on native with `@react-native-community/netinfo`.
+- **Outcome / Next Step**: Tracked under `EPIC-03` (`US-006`) and `EPIC-07` (`US-013`, `US-014`).
+- **Related**: `docs/epic/EPIC-03-ai-walnut-vision-pipeline.md`, `docs/epic/EPIC-07-google-play-and-production-release.md`, `weights/manifest.json`
+
+---
+
+## Implemented Requests & Decisions
+
+### 2026-12-11 — AI-Ready Project Bootstrap (`AGENTS.md`, `.agents/`, `docs/adrs/`, `docs/project-log.md`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Bootstrapped golden-path engineering guide (`AGENTS.md`), modular rules (`architecture-and-conventions.md`, `quality-and-security.md`, `governance-and-workflow.md`, `lessons-learned.md`), release/YOLO skills (`.agents/skills/`), formal ADR index/templates (`docs/adrs/`), and `docs/project-log.md`; enforced `ADMIN_WORKER_TOKEN` + explicit CORS allowlist in `backend/server.py`, required typed `convex/_generated/api` over `anyApi` for new/updated calls, and tracked `docs/project-log.md` + `docs/ai-customizations-guide.md` in `.gitignore` exceptions alongside `docs/adrs/` and `docs/epic/`.
+- **Outcome / Next Step**: Follow `.agents/rules/` and read `docs/adrs/README.md` before modifying protected offline-sync, map, shop, ML worker, or YOLO modules.
+- **Related**: `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `docs/adrs/README.md`, `docs/ai-customizations-guide.md`, `backend/server.py`, `.gitignore`
+
+### 2026-12-11 — Free Maps, Offline Field Map Packs, Server-Priced `shopOrders`, Live Camera & Selective `docs/` Tracking (`ADR-002`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Removed `googleMapsApiKey` exposure and `google_hybrid` option across mobile, Convex, and Web Admin; added grower-permissioned offline free tile pack downloads (`<= 18` tiles/field in SQLite v4 `offline_map_packs`); added authoritative `createOrder`/`listMyOrders` mutations + inquiry/Stripe-ready checkout in `app/shop.tsx` + Stripe env templates; wired `expo-camera` `CameraView` + `metro.config.js` + fail-hard `export_weights.py`; added `thread_message` moderation; updated `.gitignore` to track only `docs/adrs/` and `docs/epic/`.
+- **Outcome / Next Step**: Documented as `Accepted` architectural baseline in `ADR-002`.
+- **Related**: `docs/adrs/ADR-002-free-maps-offline-tiles-and-shop-orders.md`, `convex/careBroadcasts.ts`, `convex/shop.ts`, `src/services/offlineMapCacheService.ts`, `app/(tabs)/scanner.tsx`, `app/shop.tsx`, `.gitignore`
+
+### 2026-12-11 — As-Built `docs/epic/` Specification & EGM 7-Lens Brainstorm Stress-Test
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Reverse-mapped WalnutIQ's 7 active v1 domains (`EPIC-01`–`EPIC-07`), locked Phase 2 deferrals in `EPIC-08`, wrote 16 user stories, and executed a 5-reviewer EGM Goldfish brainstorm stress-test to surface v1 release blockers and mitigations.
+- **Outcome / Next Step**: Scope-Creep Change Control Protocol active in `docs/epic/README.md`.
+- **Related**: `docs/epic/README.md`, `docs/epic/concepts-brief.md`
+
+### 2026-12-11 — Single-Grower Offline Harvest & Sequential FIFO Sync (`ADR-001`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Locked strict one-grower-per-field ownership (`OWNERSHIP_REJECTED`), sequential 1-by-1 FIFO sync gated on `wifi`/`4g`/`5g`, SQLite WAL v3 queue with collision-resistant IDs and `NEEDS_REVIEW` isolation, 14-day post-sync local auto-purge, and 6 adversarial conflict tests.
+- **Outcome / Next Step**: Verified via `npm test` (`tests/offlineSync.adr001.test.ts`).
+- **Related**: `docs/adrs/ADR-001-offline-harvest-batch-sync.md`, `convex/sync.ts`, `convex/orchardFields.ts`, `src/services/sqliteCache.ts`, `tests/offlineSync.adr001.test.ts`
+
+---
+
+## References & Referrals
+
+### 2026-12-11 — Public Companion Marketing & SEO/AEO/GEO/IndexNow Checklist
+- **Type**: Reference
+- **Status**: Reference
+- **Summary**: `web-app/` (`walnut.pinarlik.com`) stays intentionally `noindex, nofollow` as an internal Admin & ML Studio. Public product landing pages, `MobileApplication` JSON-LD schemas, `llms*.txt`, `sitemap.xml`, and IndexNow submissions for WalnutIQ live in the companion public marketing site (`https://pinarlik.com/walnutIQ`), paired with Google Play Store ASO metadata.
+- **Outcome / Next Step**: Keep Google Play copy, Privacy/Deletion URLs, and companion marketing site screenshots aligned prior to launch.
+- **Related**: `web-app/index.html`, `web-app/public/robots.txt`, `docs/02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md`

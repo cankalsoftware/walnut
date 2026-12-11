@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import shutil
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,10 +64,30 @@ def main() -> None:
 
             model = YOLO(str(dest_pt))
             export_path = model.export(format=args.format, imgsz=args.imgsz, half=True)
-            exported_mobile_file = Path(export_path).name
-            print(f"[Weights] Exported mobile weight: {export_path}")
+            if not export_path:
+                raise RuntimeError(f"Ultralytics returned no artifact for format '{args.format}'.")
+            resolved_export = Path(str(export_path)).resolve()
+            if not resolved_export.exists() or resolved_export.stat().st_size == 0:
+                raise FileNotFoundError(f"Exported artifact missing or empty: {resolved_export}")
+            if resolved_export.suffix.lower() != f".{args.format}":
+                raise ValueError(
+                    f"Expected .{args.format} output, got '{resolved_export.name}'."
+                )
+            if resolved_export.parent != target_dir:
+                dest_mobile = target_dir / f"walnut_{args.mode}.{args.format}"
+                shutil.copy2(resolved_export, dest_mobile)
+                exported_mobile_file = dest_mobile.name
+            else:
+                exported_mobile_file = resolved_export.name
+            print(f"[Weights] Exported mobile weight: {target_dir / exported_mobile_file}")
         except Exception as exc:
-            print(f"[Weights] Note: Mobile export skipped or requires runtime deps ({exc}). Kept .pt file.")
+            print(
+                f"[Weights] ERROR: Mobile '{args.format}' export failed ({exc}). "
+                "For .tflite export ensure `onnx2tf`, `tensorflow`, and `tf_keras` are installed. "
+                "weights/manifest.json was NOT marked ready.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
     manifest_path = weights_root / "manifest.json"
     if manifest_path.exists():

@@ -59,6 +59,10 @@ import {
 import { HelpButton } from './HelpModal';
 import { FieldGoogleMapPicker } from './FieldGoogleMapPicker';
 import { FieldNeighborhoodSnapshot } from './FieldNeighborhoodSnapshot';
+import {
+  downloadOfflineMapPackForField,
+  loadFieldOfflineMapPack,
+} from '../services/offlineMapCacheService';
 
 const VARIETIES: OrchardFieldBlock['variety'][] = [
   'Chandler',
@@ -100,6 +104,7 @@ export function OrchardFieldsSection() {
     isFetchingWeather,
     refreshOrchardLiveWeather,
     updateCareSetup,
+    mapProvider,
   } = useWalnutCloud();
 
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
@@ -126,6 +131,11 @@ export function OrchardFieldsSection() {
   const [fCenterLng, setFCenterLng] = useState<number | undefined>(-121.7405);
   const [fBoundaryPins, setFBoundaryPins] = useState<BoundaryPin[]>([]);
   const [fNote, setFNote] = useState('');
+  const [allowOfflineMapDownload, setAllowOfflineMapDownload] = useState(true);
+  const [downloadingMapFieldId, setDownloadingMapFieldId] = useState<string | null>(
+    null
+  );
+  const [offlineMapVersion, setOfflineMapVersion] = useState(0);
 
   // Quadrant Editor Modal state
   const [editingQuadrant, setEditingQuadrant] = useState<QuadrantSample | null>(
@@ -156,6 +166,7 @@ export function OrchardFieldsSection() {
     setFCenterLng(-121.7405);
     setFBoundaryPins([]);
     setFNote('');
+    setAllowOfflineMapDownload(true);
     setFieldModalVisible(true);
   };
 
@@ -173,6 +184,7 @@ export function OrchardFieldsSection() {
     setFCenterLng(field.longitude);
     setFBoundaryPins(field.boundaryPins ?? []);
     setFNote(field.fieldNote);
+    setAllowOfflineMapDownload(true);
     setFieldModalVisible(true);
   };
 
@@ -193,11 +205,12 @@ export function OrchardFieldsSection() {
       boundaryPins: fBoundaryPins.length >= 3 ? fBoundaryPins : undefined,
       fieldNote: fNote.trim(),
     };
+    let savedFieldId = editingFieldId;
     if (editingFieldId) {
       await updateOrchardField(editingFieldId, payload);
     } else {
-      const newId = await addOrchardField(payload);
-      setSelectedFieldId(newId);
+      savedFieldId = await addOrchardField(payload);
+      setSelectedFieldId(savedFieldId);
     }
     updateCareSetup({ locationZone: cleanLocationName });
     if (fCenterLat !== undefined && fCenterLng !== undefined) {
@@ -210,6 +223,68 @@ export function OrchardFieldsSection() {
       void refreshOrchardLiveWeather({ query: cleanLocationName });
     }
     setFieldModalVisible(false);
+
+    if (
+      allowOfflineMapDownload &&
+      savedFieldId &&
+      fCenterLat !== undefined &&
+      fCenterLng !== undefined
+    ) {
+      setDownloadingMapFieldId(savedFieldId);
+      const packRes = await downloadOfflineMapPackForField({
+        fieldId: savedFieldId,
+        locationName: cleanLocationName,
+        centerLat: fCenterLat,
+        centerLng: fCenterLng,
+        provider: mapProvider,
+      });
+      setDownloadingMapFieldId(null);
+      if (packRes.ok) {
+        setOfflineMapVersion((v) => v + 1);
+      }
+    }
+  };
+
+  const requestAndDownloadOfflineMap = (field: OrchardFieldBlock) => {
+    const lat = field.latitude;
+    const lng = field.longitude;
+    if (lat === undefined || lng === undefined) {
+      Alert.alert(
+        'Pin Field Location First',
+        'Set your orchard field corners on the free satellite map before caching tiles offline.'
+      );
+      return;
+    }
+    Alert.alert(
+      'Save Free Map for Offline Field Use?',
+      `Download ~18 free map tiles for "${field.locationName || field.name}" onto this phone? Field maps will work with zero cellular signal, and field records sync to Convex once a connection is available.`,
+      [
+        { text: 'Not Now', style: 'cancel' },
+        {
+          text: 'Download Map',
+          onPress: () => {
+            void (async () => {
+              setDownloadingMapFieldId(field.id);
+              const res = await downloadOfflineMapPackForField({
+                fieldId: field.id,
+                locationName: field.locationName || field.name,
+                centerLat: lat,
+                centerLng: lng,
+                provider: mapProvider,
+              });
+              setDownloadingMapFieldId(null);
+              if (res.ok) {
+                setOfflineMapVersion((v) => v + 1);
+              }
+              Alert.alert(
+                res.ok ? 'Offline Field Map Ready' : 'Offline Map Pending Signal',
+                res.message
+              );
+            })();
+          },
+        },
+      ]
+    );
   };
 
   const openQuadrantModal = (q: QuadrantSample) => {
@@ -558,14 +633,40 @@ export function OrchardFieldsSection() {
 
           {selectedField.latitude !== undefined &&
             selectedField.longitude !== undefined && (
-              <FieldNeighborhoodSnapshot
-                centerLat={selectedField.latitude}
-                centerLng={selectedField.longitude}
-                pins={selectedField.boundaryPins}
-                locationName={selectedField.locationName || selectedField.name}
-                areaHectares={selectedField.areaHectares}
-                onPressOpenMap={() => openGoogleMapsPinModalFromCard(selectedField)}
-              />
+              <>
+                <FieldNeighborhoodSnapshot
+                  fieldId={selectedField.id}
+                  offlinePackVersion={offlineMapVersion}
+                  centerLat={selectedField.latitude}
+                  centerLng={selectedField.longitude}
+                  pins={selectedField.boundaryPins}
+                  locationName={selectedField.locationName || selectedField.name}
+                  areaHectares={selectedField.areaHectares}
+                  onPressOpenMap={() => openGoogleMapsPinModalFromCard(selectedField)}
+                />
+                <TouchableOpacity
+                  style={styles.syncWeatherFieldBtn}
+                  disabled={downloadingMapFieldId === selectedField.id}
+                  onPress={() => requestAndDownloadOfflineMap(selectedField)}
+                >
+                  <Ionicons
+                    name="cloud-download-outline"
+                    size={16}
+                    color={Colors.walnutGreen[900]}
+                  />
+                  <Text style={styles.syncWeatherFieldBtnText}>
+                    {(() => {
+                      if (downloadingMapFieldId === selectedField.id) {
+                        return 'Downloading Free Offline Map Tiles...';
+                      }
+                      const existingPack = loadFieldOfflineMapPack(selectedField.id);
+                      return existingPack
+                        ? `Offline Map Saved (${existingPack.tileCount} tiles) • Tap to Refresh`
+                        : 'Download Free Offline Map (For Weak Cell Signal)';
+                    })()}
+                  </Text>
+                </TouchableOpacity>
+              </>
             )}
 
           {/* 5m x 5m Tree Spacing Guidance */}
@@ -942,6 +1043,8 @@ export function OrchardFieldsSection() {
                 {fCenterLat !== undefined && fCenterLng !== undefined && (
                   <FieldNeighborhoodSnapshot
                     compact
+                    fieldId={editingFieldId ?? undefined}
+                    offlinePackVersion={offlineMapVersion}
                     centerLat={fCenterLat}
                     centerLng={fCenterLng}
                     pins={fBoundaryPins}
@@ -950,6 +1053,25 @@ export function OrchardFieldsSection() {
                     onPressOpenMap={openGoogleMapsPinModalFromForm}
                   />
                 )}
+
+                <TouchableOpacity
+                  style={styles.offlinePermRow}
+                  onPress={() => setAllowOfflineMapDownload((v) => !v)}
+                >
+                  <Ionicons
+                    name={allowOfflineMapDownload ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={Colors.walnutGreen[700]}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.offlinePermTitle}>
+                      Download free local map for offline orchard guidance
+                    </Text>
+                    <Text style={styles.offlinePermSub}>
+                      Caches ~18 free tiles locally so field guidance works without signal; field records sync to Convex once signal returns.
+                    </Text>
+                  </View>
+                </TouchableOpacity>
               </View>
 
               <Text style={styles.inputLabel}>Field / Season Notes</Text>
@@ -1110,6 +1232,11 @@ export function OrchardFieldsSection() {
               />
 
               <FieldGoogleMapPicker
+                fieldId={
+                  mapSourceMode === 'modal'
+                    ? editingFieldId ?? undefined
+                    : selectedField?.id
+                }
                 pins={activePins}
                 onChangePins={setActivePins}
                 initialCenter={{
@@ -1187,6 +1314,12 @@ export function OrchardFieldsSection() {
                   </Text>
                   <FieldNeighborhoodSnapshot
                     compact
+                    fieldId={
+                      mapSourceMode === 'modal'
+                        ? editingFieldId ?? undefined
+                        : selectedField?.id
+                    }
+                    offlinePackVersion={offlineMapVersion}
                     centerLat={mapMetrics.centerLat}
                     centerLng={mapMetrics.centerLng}
                     pins={activePins}
@@ -1921,5 +2054,27 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     fontSize: 12,
     fontWeight: '800',
     color: Colors.walnutGreen[700],
+  },
+  offlinePermRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 8,
+    padding: 9,
+    borderRadius: 10,
+    backgroundColor: Colors.walnutGreen[50],
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[200],
+  },
+  offlinePermTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
+  },
+  offlinePermSub: {
+    fontSize: 10.5,
+    color: Colors.text.secondary,
+    lineHeight: 14,
+    marginTop: 2,
   },
 });

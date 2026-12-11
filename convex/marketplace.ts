@@ -1869,6 +1869,17 @@ export const adminModerateContent = mutation({
       if (target) {
         await ctx.db.patch(target._id, { moderationStatus: 'hidden_by_admin' });
       }
+    } else if (report.targetType === 'thread_message') {
+      const target = await ctx.db.get(
+        report.targetId as Id<'marketplaceMessages'>
+      );
+      if (target) {
+        await ctx.db.patch(target._id, {
+          body: '[Removed by moderator]',
+          scrubbedOnDeletion: true,
+          structuredPayload: undefined,
+        });
+      }
     }
 
     await ctx.db.patch(report._id, { status: 'actioned' });

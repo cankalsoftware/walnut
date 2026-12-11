@@ -190,6 +190,13 @@ export default defineSchema({
 
   shopOrders: defineTable({
     userId: v.string(),
+    orderRef: v.optional(v.string()),
+    customerName: v.optional(v.string()),
+    customerEmail: v.optional(v.string()),
+    paymentMode: v.optional(
+      v.union(v.literal('inquiry_invoice'), v.literal('stripe_checkout'))
+    ),
+    notes: v.optional(v.string()),
     items: v.array(
       v.object({
         sku: v.string(),

@@ -22,6 +22,10 @@ psutil>=5.9.0
 onnx>=1.15.0
 onnxruntime>=1.18.0
 onnxslim>=0.1.31
+# Required for Ultralytics `format="tflite"` conversion via `export_weights.py`:
+# tensorflow>=2.16.0
+# tf_keras>=2.16.0
+# onnx2tf>=1.22.0
 
 # 3. Hugging Face Dataset Downloader (for 1wuming/WalnutData -> nanmao/WalnutData)
 huggingface-hub>=0.24.0

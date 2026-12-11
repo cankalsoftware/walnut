@@ -19,9 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...baseConfig.android,
       config: {
         ...(baseConfig.android as Record<string, unknown> | undefined)?.config as Record<string, unknown> | undefined,
-        googleMaps: {
-          apiKey: googleMapsApiKey,
-        },
+        ...(googleMapsApiKey ? { googleMaps: { apiKey: googleMapsApiKey } } : {}),
       },
     },
   };

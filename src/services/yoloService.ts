@@ -32,11 +32,51 @@ export interface QuadrantScanRecord {
   capturedAt: string;
 }
 
+export interface InferenceFrameResult {
+  boxes: YoloBoundingBox[];
+  isSimulated: boolean;
+  modelReady: boolean;
+  modelId: string;
+  modelVersion: string;
+  engineLabel: string;
+  capturedFrameUri?: string;
+}
+
+type OptionalTfliteRunner = {
+  runSync?: (args: {
+    mode: ScannerMode;
+    frameUri?: string;
+    mobileFile: string;
+    inputSize: number;
+    confidenceThreshold: number;
+    iouThreshold: number;
+  }) => YoloBoundingBox[] | null;
+};
+
+let registeredNativeTfliteRunner: OptionalTfliteRunner | null = null;
+
+export function registerNativeTfliteRunner(runner: OptionalTfliteRunner | null) {
+  registeredNativeTfliteRunner = runner;
+}
+
+export function isProductionModelReady(mode: ScannerMode): boolean {
+  const modelEntry =
+    mode === 'ground' ? manifestData.models.ground : manifestData.models.canopy;
+  return Boolean(
+    modelEntry.ready &&
+      !modelEntry.fallbackSimulation &&
+      modelEntry.mobileFile &&
+      modelEntry.mobileFile.endsWith('.tflite')
+  );
+}
+
 export function getWeightsStatus() {
   return {
     version: manifestData.version,
     canopyModel: manifestData.models.canopy,
     groundModel: manifestData.models.ground,
+    canopyReady: isProductionModelReady('canopy'),
+    groundReady: isProductionModelReady('ground'),
   };
 }
 
@@ -134,5 +174,59 @@ export function runFrameDetection(mode: ScannerMode, frameSeed: number): YoloBou
       estimatedDiameterMm: 36.8,
     },
   ];
+}
+
+/**
+ * Runs on-device TFLite inference when both a production `.tflite` weight
+ * (`ready: true`, `fallbackSimulation: false`) and a native TFLite delegate are
+ * available; otherwise falls back explicitly to labeled calibration preview boxes
+ * so callers never mistake simulated frames for live model output.
+ */
+export function runOnDeviceInference(
+  mode: ScannerMode,
+  frameUri: string | undefined,
+  frameSeed: number
+): InferenceFrameResult {
+  const modelEntry =
+    mode === 'ground' ? manifestData.models.ground : manifestData.models.canopy;
+  const modelReady = isProductionModelReady(mode);
+
+  if (modelReady && registeredNativeTfliteRunner?.runSync) {
+    try {
+      const nativeBoxes = registeredNativeTfliteRunner.runSync({
+        mode,
+        frameUri,
+        mobileFile: modelEntry.mobileFile,
+        inputSize: modelEntry.inputSize,
+        confidenceThreshold: modelEntry.confidenceThreshold,
+        iouThreshold: modelEntry.iouThreshold,
+      });
+      if (nativeBoxes && nativeBoxes.length >= 0) {
+        return {
+          boxes: nativeBoxes,
+          isSimulated: false,
+          modelReady: true,
+          modelId: modelEntry.id,
+          modelVersion: manifestData.version,
+          engineLabel: 'On-Device TFLite',
+          capturedFrameUri: frameUri,
+        };
+      }
+    } catch {
+      // Fall through cleanly to explicit calibration preview state below
+    }
+  }
+
+  return {
+    boxes: runFrameDetection(mode, frameSeed),
+    isSimulated: true,
+    modelReady,
+    modelId: modelEntry.id,
+    modelVersion: manifestData.version,
+    engineLabel: modelReady
+      ? 'Native TFLite Runtime Pending'
+      : 'Calibration Preview (Weights Pending)',
+    capturedFrameUri: frameUri,
+  };
 }
 

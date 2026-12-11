@@ -11,6 +11,7 @@ Separates heavy dataset & ML background processes from the Expo mobile app:
   5. Local & Cloud YOLO Training (`train.py` & `export_weights.py`) + System/Dataset Checks
 """
 
+import hmac
 import json
 import os
 import platform
@@ -22,8 +23,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -40,14 +42,52 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 _CAPABILITIES_CACHE: dict[str, Any] | None = None
 _CAPABILITIES_LOCK = threading.Lock()
 
+_DEFAULT_CORS_ORIGINS = [
+    "https://walnut.pinarlik.com",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+]
+ALLOWED_CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("ALLOWED_CORS_ORIGINS", "").split(",")
+    if origin.strip()
+] or _DEFAULT_CORS_ORIGINS
+
 app = FastAPI(
     title="WalnutIQ Background ML & Dataset Admin API",
     version="1.1.0",
 )
 
+
+@app.middleware("http")
+async def enforce_admin_worker_token(request: Request, call_next):
+    if (
+        ADMIN_WORKER_TOKEN
+        and request.method != "OPTIONS"
+        and request.url.path not in {"/health", "/api/health"}
+    ):
+        provided = (
+            request.headers.get("x-admin-token")
+            or request.headers.get("x-worker-token")
+            or ""
+        ).strip()
+        if not provided:
+            auth_header = request.headers.get("authorization", "").strip()
+            if auth_header.lower().startswith("bearer "):
+                provided = auth_header[7:].strip()
+        if not provided or not hmac.compare_digest(provided, ADMIN_WORKER_TOKEN):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Invalid or missing worker token."},
+            )
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
