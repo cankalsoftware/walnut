@@ -11,14 +11,14 @@
 - **Tests**:
   - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`)
 - **Shared Version-Controlled Specs & Decisions (Tracked via `.gitignore` exceptions)**:
-  - `docs/adrs/` — Accepted Architecture Decision Records & guardrails (`ADR-001`, `ADR-002`, ...)
+  - `docs/adrs/` — Accepted Architecture Decision Records & guardrails (`ADR-001`, `ADR-002`, `ADR-003`, ...)
   - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`
-  - `docs/project-log.md` — Chronological key ideas, backlog, implemented requests/decisions, and references
+  - `docs/project-log.md` — Canonical chronological log of key ideas, backlog, implemented requests/decisions, and consolidated review history
   - `docs/ai-customizations-guide.md` — Workspace & global customization loading priority and directory tree
 - **Local-Only Internal Docs (Ignored by `.gitignore` `docs/*`)**:
-  - Top-level internal planning notes and Goldfish working reports directly under `docs/*.md`
+  - Top-level internal planning notes and release copy directly under `docs/*.md`
 - **Agent Configuration**:
-  - `AGENTS.md`, `.agents/rules/`, `.agents/skills/`
+  - `AGENTS.md`, `.agents/rules/`, `.agents/skills/` (domain workflows only, e.g., `walnutiq-yolo-export`; commit summaries use global `github-deploy-summary`)
 
 ## 2. Drift-Prevention Protocol
 1. **ADRs First**: Before editing files matched by `applies_to` in any `Accepted` ADR under `docs/adrs/`, read its `## Agent Guardrails (Non-Negotiable)` section and obey every `MUST` / `MUST NOT` rule.

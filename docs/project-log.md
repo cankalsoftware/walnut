@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-14 — Zero-Overlap Clean Target Architecture Pruning
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Pruned overlapping scaffolding and historical review clutter without altering application behavior: removed `.specify/`, `openspec/`, `.openspec-target`, `speckit-*`, `openspec-*`, and `walnutiq-release-checklist` (retaining only `.agents/skills/walnutiq-yolo-export/` for domain ML workflow and using global `github-deploy-summary` for commit summaries); folded release/PR checks into `.agents/rules/quality-and-security.md`; removed 11 historical local `Goldfish_fix_*` / `Goldfish_marketplace_*` review reports after consolidating key findings (pre-release security fixes, marketplace moderation/RBAC, and scope-creep blockers) into `docs/project-log.md`, `docs/adrs/ADR-002`, `docs/adrs/ADR-003`, and `docs/epic/concepts-brief.md` (no `EGM.md` files existed in the repo).
+- **Outcome / Next Step**: Single zero-overlap governance surface centered on `AGENTS.md`, `.agents/rules/`, `.agents/skills/walnutiq-yolo-export/`, `docs/adrs/`, `docs/epic/`, and `docs/project-log.md`.
+- **Related**: `AGENTS.md`, `.agents/rules/quality-and-security.md`, `.agents/rules/governance-and-workflow.md`, `docs/ai-customizations-guide.md`, `docs/epic/README.md`, `.gitignore`
+
 ### 2026-12-14 — Consolidate Portfolio MoSCoW (`<= 60%` Must), WSJF Now–Next–Later & PESTEL Invariants (`ADR-003`)
 - **Type**: Decision
 - **Status**: Implemented

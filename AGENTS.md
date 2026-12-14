@@ -27,6 +27,6 @@ WalnutIQ is a 4-tier walnut orchard platform sharing a single Convex + Clerk clo
 
 ## 4. Governance & Project Knowledge
 - **Architecture Decision Records**: Read [docs/adrs/README.md](./docs/adrs/README.md) (`## Agent Guardrails (Non-Negotiable)`) before altering offline sync, orchard field ownership, maps, shop checkout, or YOLO weight export.
-- **Project Scope & Epics**: Read [docs/epic/README.md](./docs/epic/README.md) before adding features or crossing v1-vs-v2 boundaries (`EPIC-08`).
+- **Project Scope & Epics**: Read [docs/epic/README.md](./docs/epic/README.md) before adding features or crossing v1-vs-v2 / MoSCoW boundaries (`ADR-003`).
 - **Decision Log & Backlog**: Record new feature requests, referrals, and key decisions in [docs/project-log.md](./docs/project-log.md).
-- **Rules & Workflows**: Follow modular rules in `.agents/rules/` and repeatable skills in `.agents/skills/`.
+- **Rules & Workflows**: Follow modular rules in `.agents/rules/` (including pre-release & OWASP checks in `.agents/rules/quality-and-security.md`), repeatable domain skills in `.agents/skills/` (`walnutiq-yolo-export`), and global `github-deploy-summary` for commit/PR descriptions.

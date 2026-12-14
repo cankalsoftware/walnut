@@ -78,7 +78,7 @@ Copy `.env.example` → `.env.local` (and `web-app/.env.example` → `web-app/.e
 1. Read [AGENTS.md](../../AGENTS.md) and `.agents/rules/` for workspace rules, OWASP/DevSecOps gates, and typed Convex API requirements.
 2. Read [docs/adrs/README.md](../adrs/README.md) (`ADR-001`, `ADR-002`, `ADR-003` `## Agent Guardrails (Non-Negotiable)`) before altering offline sync, field ownership, free maps/tile caching, shop/marketplace flows, or YOLO export.
 3. Review [concepts-brief.md](./concepts-brief.md) (`§3` EGM Risk Matrix, `§4` PESTEL Invariants, `§5` MoSCoW & WSJF Roadmap, and `§7` Pre-Launch Blockers).
-4. Inspect [docs/project-log.md](../project-log.md), `.specify/` (Spec Kit), and `openspec/` (OpenSpec) for chronological decisions and spec workflows.
+4. Inspect [docs/project-log.md](../project-log.md) for chronological decisions, backlog referrals, and consolidated review history.
 5. Review `00_Running_processes.md` / `00-MASTER-PLAN.md` / `Trainnin_local_setup.md` / `02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md` locally when needed *(root `.gitignore` tracks `docs/adrs/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md`, while other local files under `docs/*` stay private)*.
 
 ---

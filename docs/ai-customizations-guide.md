@@ -4,14 +4,14 @@
 This repository organizes AI guidance hierarchically so context stays sharp and modular:
 1. **`AGENTS.md`** *(always-on repo baseline)*: Tech stack, package managers (`npm` root / `pnpm` in `web-app/`), verification commands, Windows PowerShell gotchas, and governance entry points.
 2. **`.agents/rules/`** *(always-on modular guardrails)*: Architecture conventions, Agile/XP & DevSecOps security rules, directory ownership/ADR governance, and verified `lessons-learned.md`.
-3. **`.agents/skills/`** *(on-demand repo workflows)*: Step-by-step release checklists and YOLO training/export runbooks loaded only when performing those workflows.
-4. **`docs/adrs/` & `docs/epic/`** *(architecture invariants & scope lock)*: Accepted ADRs (`ADR-001`, `ADR-002`) and feature scope (`EPIC-01`–`EPIC-08`) checked before touching domain files.
-5. **`docs/project-log.md`** *(living ledger)*: Chronological key ideas, backlog items, implemented requests/decisions, and external references.
-6. **Global config (`~/.gemini/config/`)**: Personal cross-project skills (`bootstrap-project-agents`, `project-decision-log`, `code-standards`, `project-plan`) that apply everywhere unless superseded by repo-specific `.agents/`.
+3. **`.agents/skills/`** *(on-demand domain workflows)*: Repeatable domain workflows such as YOLO training/export (`walnutiq-yolo-export`); pre-release checks live in `.agents/rules/quality-and-security.md`, and PR/commit summaries use the global `github-deploy-summary` skill.
+4. **`docs/adrs/` & `docs/epic/`** *(architecture invariants & scope lock)*: Accepted ADRs (`ADR-001`, `ADR-002`, `ADR-003`) and feature scope (`EPIC-01`–`EPIC-08`) checked before touching domain files.
+5. **`docs/project-log.md`** *(canonical living ledger)*: Chronological key ideas, backlog items, implemented requests/decisions, consolidated historical review summaries, and external references.
+6. **Global config (`~/.gemini/config/`)**: Personal cross-project skills (`bootstrap-project-agents`, `github-deploy-summary`, `project-decision-log`, `code-standards`, `project-plan`) that apply everywhere unless superseded by repo-specific `.agents/`.
 
 ## 2. Global vs. Project-Level Rule Decision Guide
-- **Put in `.agents/`**: Rules, verification scripts, schemas, or deployment procedures specific to WalnutIQ (`walnutiq-release-checklist`, `walnutiq-yolo-export`, `ADR-001` / `ADR-002` invariants).
-- **Keep global (`~/.gemini/config/`)**: General cross-repo capabilities (OWASP 2025/2026 checklists, SEO/GEO setup guides, coding standards).
+- **Put in `.agents/`**: Rules, verification checklists, schemas, or domain workflows specific to WalnutIQ (`walnutiq-yolo-export`, `ADR-001`–`ADR-003` invariants, `.agents/rules/quality-and-security.md`).
+- **Keep global (`~/.gemini/config/`)**: General cross-repo capabilities (`github-deploy-summary`, OWASP 2025/2026 checklists, SEO/GEO setup guides, coding standards).
 
 ## 3. Repository AI & Spec Directory Tree
 ```text
@@ -23,7 +23,6 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
 │   │   ├── lessons-learned.md
 │   │   └── quality-and-security.md
 │   └── skills/
-│       ├── walnutiq-release-checklist/SKILL.md
 │       └── walnutiq-yolo-export/SKILL.md
 └── docs/
     ├── ai-customizations-guide.md         (Git-tracked via .gitignore exception)
@@ -32,7 +31,8 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     │   ├── README.md
     │   ├── 0000-template.md
     │   ├── ADR-001-offline-harvest-batch-sync.md
-    │   └── ADR-002-free-maps-offline-tiles-and-shop-orders.md
+    │   ├── ADR-002-free-maps-offline-tiles-and-shop-orders.md
+    │   └── ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
         ├── concepts-brief.md
