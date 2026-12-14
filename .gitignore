@@ -29,6 +29,8 @@ docs/*
 !docs/epic/
 !docs/project-log.md
 !docs/ai-customizations-guide.md
+!docs/pestel-moscow-boundaries.md
+!docs/roadmap-now-next-later.md
 
 # Native mobile build outputs
 android/

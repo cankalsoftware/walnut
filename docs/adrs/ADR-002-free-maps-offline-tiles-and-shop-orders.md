@@ -19,6 +19,16 @@ applies_to:
   - src/services/yoloService.ts
   - backend/yolo/scripts/export_weights.py
   - .gitignore
+epics:
+  - EPIC-02
+  - EPIC-03
+  - EPIC-05
+  - EPIC-07
+moscow_tier: Must / Could # Free offline field map packs support EP-01 (Must); shop/CV remain gated under ADR-003
+roadmap_horizon: Now / Next
+pestel_invariants:
+  - Economic: Zero paid third-party map API key exposure
+  - Legal/Regulatory: Authoritative server SKU pricing; Phase 1 negative scope review flagged under ADR-003 for commerce/weather feeds
 supersedes: null
 ---
 
@@ -41,7 +51,7 @@ During pre-release EGM Brainstorm review, five release blockers were identified:
 
 ## Consequences
 - **Positive**: Eliminates public API key exposure, fake checkout receipts, deceptive scanner states, and rural map blackouts; shares architecture/epic guardrails in Git cleanly without exposing internal docs.
-- **Trade-offs**: Local map packs store up to 18 base64 tiles per permitted field (~200–600 KB/field); live `.tflite` tensor execution still awaits exported trained `.tflite` model binaries and native runtime binding prior to Google Play submission.
+- **Trade-offs & Phase 1 Scope Alignment**: Local map packs store up to 18 base64 tiles per permitted field (`EP-01` / `Now` utility). Note that live Stripe/invoice checkout in `app/shop.tsx`, external live weather/sensor telemetry (`EPIC-02`), and ML CV capture (`EPIC-03`) exceed the strict Phase 1 `Now` negative-scope fence and are governed by [ADR-003](./ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md) for `Next` / `Later` / `Won't Have` gating prior to public release.
 
 ## Agent Guardrails (Non-Negotiable)
 - **MUST**: Use only free zero-key map tile providers in `mapTileProviders.ts`, `careBroadcasts.ts`, and Web Admin map controls; NEVER return third-party API keys from public Convex queries.

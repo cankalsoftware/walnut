@@ -1,9 +1,14 @@
 ---
 id: EPIC-04
 title: Offline-First Harvest & Field Sync (ADR-001)
+moscow: Must # EP-03 Harvest Offline Queue (Must 55% ceiling) + EP-04 Cloud Sync Backup (Should 25%)
+roadmap_horizon: Now
 status: Done
 priority: P0
-date: 2026-12-11
+required_adrs:
+  - ADR-001
+  - ADR-003
+date: 2026-12-14
 ---
 
 # EPIC-04: Offline-First Harvest & Field Sync (`ADR-001`)
@@ -27,9 +32,10 @@ Guarantee zero data loss and zero duplicate harvest-weight accounting in rural c
 - Multi-worker conflict CRDT merge / shared offline field editing (Tracked under `EPIC-08` / Phase 2 v2).
 - Background native OS silent push wakeups when the app is terminated.
 
-## Dependencies, Security & Architectural Guardrails
+## Dependencies, PESTEL Invariants & Architectural Guardrails
 - **Dependencies**: `expo-sqlite`, `@clerk/expo`, `convex`, Web/RN connectivity APIs.
-- **Guardrails**: Must obey all 6 decisions in `docs/adrs/ADR-001-offline-harvest-batch-sync.md` (`one grower per field`, `FIFO 1-by-1 ACK`, `wifi/4g/5g gate`, `collision-resistant IDs`, `NEEDS_REVIEW` poison-pill isolation, `14-day post-sync purge only`).
+- **PESTEL & Negative Scope Guardrails**: Must obey all 6 decisions in `docs/adrs/ADR-001-offline-harvest-batch-sync.md` (`one grower per field`, `FIFO 1-by-1 ACK`, `wifi/4g/5g gate`, `collision-resistant IDs`, `NEEDS_REVIEW` poison-pill isolation, `14-day post-sync purge only`) and `ADR-003` (`EP-03` / `EP-04` `Now` baseline).
+- **Required ADR Boundaries**: `docs/adrs/ADR-001-offline-harvest-batch-sync.md`, `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Epic Acceptance Criteria
 - [x] Queue refuses auto-sync on `offline`, `2g`, or `3g` and pauses cleanly mid-queue if signal degrades.

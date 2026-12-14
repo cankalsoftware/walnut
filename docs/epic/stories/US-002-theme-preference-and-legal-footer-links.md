@@ -2,9 +2,13 @@
 id: US-002
 epic: EPIC-01
 title: Unified Theme Preference & Legal Links Row
+moscow: Must
+roadmap_horizon: Now
 status: Done
 priority: P1
-date: 2026-12-11
+required_adrs:
+  - ADR-003
+date: 2026-12-14
 ---
 
 # US-002: Unified Theme Preference & Legal Links Row
@@ -19,12 +23,12 @@ date: 2026-12-11
 - [x] **Given** a signed-in user selects `dark` or `light` in `ThemeModeSelectorCard`, **When** the preference saves, **Then** `ThemeProvider` updates all open screens and modal overlays and persists `themePreference` to `convex/users.ts`.
 - [x] **Given** a user views the main orchard settings or `/auth` screen, **When** looking at legal navigation, **Then** `LegalLinksRow` renders clean borderless clickable text links without right-hand arrows linking to `app/legal.tsx`.
 
-## Not Included (Scope Guardrail)
-- Per-screen custom color themes or high-contrast accessibility theme builder beyond `system`/`light`/`dark`.
+## Not Included (Negative Scope / Won't Have Guardrail)
+- Per-screen custom color themes or full multi-locale RTL/i18n translation (`EPIC-08`).
 
 ## Technical & Architectural Touchpoints
 - **Files / Modules**: `src/providers/ThemeProvider.tsx`, `src/theme/colors.ts`, `src/components/ThemeModeSelectorCard.tsx`, `src/components/LegalLinksRow.tsx`, `app/legal.tsx`, `app/auth.tsx`, `app/(tabs)/index.tsx`.
-- **Contracts / ADRs**: `users.themePreference` schema field in `convex/schema.ts`.
+- **Contracts / ADRs / PESTEL**: `users.themePreference` schema field (`convex/schema.ts`), `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Verification
 - Run `npm run typecheck` cleanly and toggle `system` / `light` / `dark` across tabs, modals, and `/auth` verifying `LegalLinksRow` consistency.

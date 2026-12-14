@@ -1,9 +1,14 @@
 ---
 id: EPIC-06
 title: Web Admin Portal & ML Training Studio
+moscow: Could # Supports Next CV prototyping & directory moderation
+roadmap_horizon: Next
 status: Done
 priority: P1
-date: 2026-12-11
+required_adrs:
+  - ADR-002
+  - ADR-003
+date: 2026-12-14
 ---
 
 # EPIC-06: Web Admin Portal & ML Training Studio
@@ -24,9 +29,10 @@ Provide platform and ML administrators with a browser-based operations console (
 - Multi-tenant third-party self-serve ML training SaaS or automated cloud GPU billing clusters (Tracked under `EPIC-08` / Phase 2 v2).
 - Public anonymous access to admin ML triggers or dispute tools.
 
-## Dependencies, Security & Architectural Guardrails
+## Dependencies, PESTEL Invariants & Architectural Guardrails
 - **Dependencies**: Vite + React 18, `@clerk/react`, `convex`, Python FastAPI worker (`backend/server.py`), Ultralytics YOLO dependencies.
-- **Guardrails**: Admin worker token (`STORAGE_TOKEN_KEY`) protects local Python training/scraping endpoints; `walnut_canopy` and `walnut_ground` dataset paths must stay separated per `docs/Trainnin_local_setup.md`.
+- **PESTEL & Negative Scope Guardrails**: `ADMIN_WORKER_TOKEN` and explicit CORS allowlist protect local ML endpoints (`backend/server.py`); `walnut_canopy` and `walnut_ground` dataset paths stay separated; internal ML studio remains `noindex, nofollow` and sequenced in `Next` alongside `EPIC-03` CV validation (`ADR-003`).
+- **Required ADR Boundaries**: `docs/adrs/ADR-002-free-maps-offline-tiles-and-shop-orders.md`, `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Epic Acceptance Criteria
 - [x] Tab 5 detects host compute capability, inspects dataset counts, and generates tailored YOLOv8/YOLO11/YOLO26 parameters with clickable `?` modals and examples.

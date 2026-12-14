@@ -2,9 +2,13 @@
 id: US-001
 epic: EPIC-01
 title: Clerk Auth & Role-Based Mobile Navigation
+moscow: Must # Core shell for EP-01..EP-03
+roadmap_horizon: Now
 status: Done
 priority: P0
-date: 2026-12-11
+required_adrs:
+  - ADR-003
+date: 2026-12-14
 ---
 
 # US-001: Clerk Auth & Role-Based Mobile Navigation
@@ -19,12 +23,13 @@ date: 2026-12-11
 - [x] **Given** a signed-in wholesaler with `enableOrchardTools: false`, **When** `TabsLayout` renders, **Then** orchard-only tabs are hidden via `Tabs.Protected` and bottom labels fit cleanly on a single line with generous bottom insets preventing descender (`y`, `g`) clipping.
 - [x] **Given** a dual-role wholesaler with `enableOrchardTools: true`, **When** `TabsLayout` renders, **Then** both orchard tabs and marketplace/analytics/community tabs appear in compact typography sizing without truncation.
 
-## Not Included (Scope Guardrail)
-- Enterprise SAML / multi-member farm sub-accounts (Deferred to `EPIC-08` Phase 2 v2).
+## Not Included (Negative Scope / Won't Have Guardrail)
+- Enterprise SAML / multi-member farm sub-accounts (`EPIC-08` / `Later`).
+- Pulling `Won't Have` multi-currency auctions or hardware checkout into core grower navigation (`ADR-003`).
 
 ## Technical & Architectural Touchpoints
 - **Files / Modules**: `app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/auth.tsx`, `src/components/WalnutLoginHero.tsx`, `src/components/WalnutSplashScreen.tsx`, `src/components/LockedTabNotice.tsx`, `convex/users.ts`.
-- **Contracts / ADRs**: Clerk Expo integration + `users` table (`accountType`, `enableOrchardTools`, `recoveryCodeHash`).
+- **Contracts / ADRs / PESTEL**: Clerk Expo integration + `users` table + `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Verification
 - Run `npm run typecheck` (`tsc --noEmit`) cleanly with zero errors and visually inspect tab bar labels on mobile viewport.

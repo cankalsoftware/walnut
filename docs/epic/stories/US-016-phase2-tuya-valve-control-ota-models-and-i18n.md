@@ -1,10 +1,14 @@
 ---
 id: US-016
 epic: EPIC-08
-title: Phase 2 Two-Way Tuya Control, Cloud OTA ML & Full i18n
+title: Phase 2 IoT Probes/Valves, Drone/Satellite, Cloud OTA ML & i18n
+moscow: Wont # Negative Scope Fence (Won't Have Phase 1) & Later external weather/sensor API feeds
+roadmap_horizon: Later
 status: Deferred
 priority: P2
-date: 2026-12-11
+required_adrs:
+  - ADR-003
+date: 2026-12-14
 ---
 
 # US-016: Phase 2 Two-Way Tuya Control, Cloud OTA ML & Full i18n
@@ -18,12 +22,12 @@ date: 2026-12-11
 - [ ] **Given** hardware fail-safe timers and confirmed device state ACKs, **When** a grower toggles an irrigation valve from mobile, **Then** Tuya cloud confirms valve state and bounds maximum runtime automatically.
 - [ ] **Given** newly trained checksummed `.tflite` model releases, **When** mobile clients sync on `Wi-Fi`, **Then** updated weights validate checksum before switching active inference binaries.
 
-## Not Included (Scope Guardrail)
-- Strictly excluded from v1 releases (`EPIC-01`–`EPIC-07`).
+## Not Included (Negative Scope / Won't Have Guardrail)
+- Strictly excluded from Phase 1 (`Now`) per `ADR-003`: live drone imagery, multispectral satellite telemetry, IoT soil-probe ingestion/control (`Won't Have`), and uncommitted `Later` external weather/sensor API feeds.
 
 ## Technical & Architectural Touchpoints
-- **Files / Modules**: Future extensions to `app/sensor-settings.tsx`, `src/services/yoloService.ts`, `weights/manifest.json`, `web-app/src/components/LocalTrainingTab.tsx`, mobile localization bundles.
-- **Contracts / ADRs**: Requires hardware-safety and OTA-signing ADRs prior to Phase 2 implementation.
+- **Files / Modules**: Future extensions to `app/sensor-settings.tsx`, `src/services/weatherApiService.ts`, `src/services/yoloService.ts`, `weights/manifest.json`, `web-app/src/components/LocalTrainingTab.tsx`, mobile localization bundles.
+- **Contracts / ADRs / PESTEL**: `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`; requires hardware-safety and OTA-signing ADRs prior to `Later` implementation.
 
 ## Verification
 - Deferred until v1 post-launch Phase 2 kickoff gate.

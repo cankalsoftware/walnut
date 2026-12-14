@@ -1,9 +1,14 @@
 ---
 id: EPIC-03
 title: AI Walnut Vision (Canopy, Ground & YOLO Export)
+moscow: Could # Protected contingency; assisted CV prototyping only in Next after orchard photo baselines
+roadmap_horizon: Next
 status: In Progress
-priority: P0
-date: 2026-12-11
+priority: P1
+required_adrs:
+  - ADR-002
+  - ADR-003
+date: 2026-12-14
 ---
 
 # EPIC-03: AI Walnut Vision (Canopy, Ground & YOLO Export)
@@ -22,13 +27,13 @@ Deliver fast, on-device YOLO computer vision across three orchard scanning modes
 - Multi-architecture training & export scripts (`backend/yolo/scripts/train.py`, `backend/yolo/scripts/export_weights.py`) outputting `.pt` and `.tflite` artifacts into `weights/canopy/` and `weights/ground/`.
 
 ## Explicit Out of Scope (Scope-Creep Lock)
-- Over-the-air (OTA) dynamic `.tflite` weight downloading from CDN without an app release (Tracked under `EPIC-08` / Phase 2 v2).
-- Multi-crop nut/fruit detection classes beyond walnut (`EPIC-08` / Phase 2 v2).
-- Server-side paid cloud inference billing per frame in mobile v1.
+- Live drone imagery or multispectral satellite telemetry (`Won't Have — Phase 1` Negative Scope Fence in `ADR-003`).
+- Promoting CV yield estimation into `Now` Must-Have commitments prior to real orchard photo baselines (`ADR-003` `Next` horizon gate).
 
-## Dependencies, Security & Architectural Guardrails
+## Dependencies, PESTEL Invariants & Architectural Guardrails
 - **Dependencies**: `expo-camera`, Ultralytics Python stack (`backend/yolo/requirements.txt`), exported model files in `weights/`.
-- **Release Blocker Note**: `expo-camera` live feed and `export_weights.py` fail-hard `.tflite` verification are in place, while `weights/manifest.json` still reports `ready: false` / `fallbackSimulation: true` (`CALIBRATION` HUD label) until trained `.tflite` artifacts are exported and a native TFLite delegate is linked (`EPIC-07`).
+- **PESTEL & Negative Scope Guardrails**: `expo-camera` live feed and `export_weights.py` fail-hard `.tflite` verification are in place, while `weights/manifest.json` still reports `ready: false` / `fallbackSimulation: true` (`CALIBRATION` HUD label). Per `ADR-003`, assisted CV prototyping belongs to the `Next` horizon once real orchard photo baselines exist (must not block `Now` `EP-01`–`EP-04`).
+- **Required ADR Boundaries**: `docs/adrs/ADR-002-free-maps-offline-tiles-and-shop-orders.md`, `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Epic Acceptance Criteria
 - [x] Mobile scanner supports switching between canopy, ground, and growth modes cleanly and records `yoloScans` locally/offline.

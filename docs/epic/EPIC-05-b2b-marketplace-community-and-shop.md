@@ -1,9 +1,14 @@
 ---
 id: EPIC-05
 title: B2B Marketplace, Grower Community & Sensor Shop
-status: Done
+moscow: Could # EP-05 Read-Only Buyer Directory & Lot CSV Export = Could (Next); Shop/Multi-Currency Trading = Won't Have Creep
+roadmap_horizon: Next
+status: In Progress # Blocked by scope-creep reconciliation (missing CSV export; over-built shop & live negotiation)
 priority: P1
-date: 2026-12-11
+required_adrs:
+  - ADR-002
+  - ADR-003
+date: 2026-12-14
 ---
 
 # EPIC-05: B2B Marketplace, Grower Community & Sensor Shop
@@ -22,14 +27,17 @@ Connect verified walnut producers directly with wholesale buyers for structured 
 - Mutual peer trust badges & dispute status (`marketplaceTrustFeedback`), real-time grower channels (`messages` in `app/(tabs)/community.tsx`), and UGC safety (`marketplaceReports`, `userBlocks`).
 - Orchard Sensor & Smart Switch Shop UI (`app/shop.tsx`) and Convex persistence (`shopProducts`, `shopOrders` with server-verified pricing in `createOrder`, `listMyOrders`, `listAllOrders`, `updateOrderStatus` in `convex/shop.ts`), supporting inquiry/off-platform checkout or Stripe-configured `.env` checkout.
 
-## Explicit Out of Scope (Scope-Creep Lock)
-- In-app payment gateway processing, B2B financial escrow, or automated invoicing/tax calculation (Tracked under `EPIC-08` / Phase 2 v2).
-- Third-party freight/carrier API dispatch integration (Tracked under `EPIC-08` / Phase 2 v2).
-- Open unmoderated anonymous posting without Clerk identity.
+## Explicit Out of Scope (Negative Scope Fence & `ADR-003` Drift)
+- **Negative Scope Fence (`Won't Have — Phase 1`)**:
+  - In-app payment escrow, invoicing settlement, or funds custody (regulatory perimeter trigger).
+  - Automated multi-currency wholesale auction bidding engine.
+  - Physical IoT sensor e-commerce & fulfillment inside Phase 1.
+- **Scope Creep Audit Flag**: Currently built code in `app/shop.tsx` (`convex/shop.ts` hardware checkout), multi-currency `price_offer` (`TRY`/`USD`/`EUR`) interactive threads in `app/(tabs)/marketplace.tsx`, and open real-time chat in `app/(tabs)/community.tsx` exceed `EP-05` (**Read-Only Wholesale Buyer Contact Directory & Harvest Lot CSV Export**) and must be Launch-Ring gated or pruned prior to a strict `ADR-003` release, while **Harvest Lot CSV Export** remains to be added.
 
-## Dependencies, Security & Architectural Guardrails
+## Dependencies, PESTEL Invariants & Architectural Guardrails
 - **Dependencies**: Convex file storage (`_storage`), `convex/marketplace.ts`, `convex/shop.ts`, Clerk user verification.
-- **Guardrails**: Google Play UGC policy compliance requires working `marketplaceReports`, `userBlocks`, and admin `moderationStatus` (`hidden_by_admin`) across all community and marketplace surfaces; marketplace/profile deletions preserve dispute audit integrity (`anonymizedPhoneHash`, scrubbed messages).
+- **PESTEL & Negative Scope Guardrails**: Google Play UGC policy compliance (`marketplaceReports`, `userBlocks`, `hidden_by_admin`); `ADR-003` prohibits funds custody and multi-currency auction engines in Phase 1.
+- **Required ADR Boundaries**: `docs/adrs/ADR-002-free-maps-offline-tiles-and-shop-orders.md`, `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Epic Acceptance Criteria
 - [x] Producers can list verified orchard lots and negotiate directly with buyers using structured price offers and sample requests.

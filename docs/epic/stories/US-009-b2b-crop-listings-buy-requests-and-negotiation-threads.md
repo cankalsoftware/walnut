@@ -1,10 +1,14 @@
 ---
 id: US-009
 epic: EPIC-05
-title: B2B Crop Listings, Buy Requests & Negotiation Threads
-status: Done
+title: B2B Buyer Directory, Lot CSV Export & Negotiation Threads
+moscow: Could # EP-05 Read-Only Buyer Directory & Harvest Lot CSV Export (20% Could); live price_offer = Scope Creep
+roadmap_horizon: Next
+status: In Progress # Read-only directory built; Harvest Lot CSV Export missing; live multi-currency negotiation exceeds EP-05
 priority: P1
-date: 2026-12-11
+required_adrs:
+  - ADR-003
+date: 2026-12-14
 ---
 
 # US-009: B2B Crop Listings, Buy Requests & Negotiation Threads
@@ -18,12 +22,13 @@ date: 2026-12-11
 - [x] **Given** a signed-in producer publishes a walnut lot linked to an optional verified orchard summary, **When** buyers filter by variety, form, kernel grade, or diameter, **Then** listings and `marketPulseStats` render accurate pricing/volume metrics.
 - [x] **Given** a producer and wholesaler open a 1-on-1 `marketplaceThreads` conversation, **When** either sends a `sample_request`, `price_offer`, or `exact_gps_pin` message, **Then** `marketplaceMessages` persists the structured payload cleanly inside the private thread.
 
-## Not Included (Scope Guardrail)
-- In-app payment escrow, Stripe/wire settlement, or carrier dispatch (`EPIC-08` Phase 2 v2).
+## Not Included (Negative Scope / Won't Have Guardrail)
+- **Negative Scope Fence (`Won't Have — Phase 1`, `ADR-003`)**: In-app payment escrow, invoicing settlement, funds custody, and automated multi-currency wholesale auction bidding engines.
+- **Scope Drift Note**: `EP-05` restricts `Could Have` (`Next`) scope to a **Read-Only Wholesale Buyer Contact Directory & Harvest Lot CSV Export**. Interactive multi-currency (`USD`/`TRY`/`EUR`) `price_offer` threads in `marketplace.tsx` exceed `EP-05`, while offline/local Harvest Lot CSV Export is not yet implemented.
 
 ## Technical & Architectural Touchpoints
 - **Files / Modules**: `app/(tabs)/marketplace.tsx`, `convex/marketplace.ts`, `convex/schema.ts` (`marketplaceListings`, `wholesalerProfiles`, `wholesalerBuyRequests`, `marketplaceThreads`, `marketplaceMessages`, `marketPulseStats`), `src/data/marketplaceDemo.ts`.
-- **Contracts / ADRs**: Mutual reply-gated peer trust badges (`marketplaceTrustFeedback`).
+- **Contracts / ADRs / PESTEL**: `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md` (`EP-05` + Negative Scope Fence).
 
 ## Verification
 - Run `npm run typecheck` cleanly and verify producer/wholesaler listing, buy request, and structured thread message flows in Convex.

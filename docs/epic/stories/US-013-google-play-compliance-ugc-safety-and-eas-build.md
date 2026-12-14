@@ -2,9 +2,14 @@
 id: US-013
 epic: EPIC-07
 title: Google Play Compliance, UGC Safety & EAS Build Prep
+moscow: Must
+roadmap_horizon: Now
 status: In Progress
 priority: P0
-date: 2026-12-11
+required_adrs:
+  - ADR-002
+  - ADR-003
+date: 2026-12-14
 ---
 
 # US-013: Google Play Compliance, UGC Safety & EAS Build Prep
@@ -18,12 +23,12 @@ date: 2026-12-11
 - [x] **Given** mobile app config and store copy in `app.json`, `app.config.ts`, and `docs/02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md`, **When** reviewing title, subtitle, permissions, and UGC report/block hooks, **Then** metadata aligns with Google Play ASO and safety rules.
 - [ ] **Given** release candidate environment variables and signing credentials, **When** running production EAS Android build checks, **Then** a signed AAB artifact builds without missing config or secret leaks.
 
-## Not Included (Scope Guardrail)
-- Third-party ad SDK integration or external OTA self-updating APK binaries.
+## Not Included (Negative Scope / Won't Have Guardrail)
+- Third-party ad SDK integration, unverified store claims covering `Later` / `Won't Have` features (`ADR-003`), or external OTA self-updating APK binaries.
 
 ## Technical & Architectural Touchpoints
 - **Files / Modules**: `app.json`, `app.config.ts`, `app/legal.tsx`, `convex/marketplace.ts`, `docs/02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md`.
-- **Contracts / ADRs**: Google Play User-Generated Content (UGC) and Account Deletion policies.
+- **Contracts / ADRs / PESTEL**: Google Play UGC/Account Deletion policies, `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Verification
 - Complete pre-submission Play Console checklist in `docs/02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md`, run `npm run typecheck`, and verify signed EAS release build succeeds.

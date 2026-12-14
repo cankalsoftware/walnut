@@ -1,19 +1,19 @@
 # Concepts Brief & Alignment Decisions (`WalnutIQ: Tree Care & AI Count`)
 
 - **Author / Maintainer**: WalnutIQ Engineering Team
-- **Date**: 2026-12-11
-- **Stage**: Aligned via As-Built Reverse-Mapping + EGM 7-Lens Goldfish Brainstorm
+- **Date**: 2026-12-14
+- **Stage**: Aligned via As-Built Reverse-Mapping + EGM 7-Lens Brainstorm + Portfolio MoSCoW / WSJF / PESTEL Consolidation ([ADR-003](../adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md))
 
 ## 1. Anchored Project Hypothesis
 
-WalnutIQ solves fragmented rural walnut orchard management by giving walnut producers, homesteaders, wholesale buyers, and platform ML admins a unified offline-first mobile app (`app/`, `src/`), real-time Convex + Clerk backend (`convex/`), Web Admin & ML Studio (`web-app/` for `walnut.pinarlik.com`), and Python YOLO curation/training worker (`backend/`). Combining year-round care countdowns, on-device canopy/ground walnut counting, strict single-grower offline harvest sync (`ADR-001`), smart sensor telemetry, and B2B trading enables accurate yield estimation and farm-gate sales without requiring continuous orchard cell reception.
+WalnutIQ solves fragmented rural walnut orchard management by giving walnut growers and wholesale buyers an offline-first mobile companion (`app/`, `src/`) backed by Convex + Clerk (`convex/`). Phase 1 (`Now`) locks in core offline plot/tree-block mapping, seasonal care/frost logging, local-first harvest batch queueing, and sequential single-grower reconnect sync (`EP-01`–`EP-04`), protecting capacity for read-only wholesale buyer directory + harvest lot CSV export (`EP-05`) and field-validated CV prototyping in `Next`, while excluding payment custody, drone/multispectral/IoT probe ingestion, and multi-currency auction bidding behind a strict **Negative Scope Fence**.
 
 ## 2. Target Personas
 
-- **Persona A (`Walnut Producer / Grower`)**: Commercial or homestead walnut grower managing mapped orchard blocks, 4-quadrant tree sampling, seasonal pruning/watering/feeding cycles, offline scans, harvest batches, and crop listings under cellular dead zones.
-- **Persona B (`Wholesale Buyer`)**: Browses walnut lots filtered by variety/caliber/moisture/grade, publishes active buy requests, and negotiates 1-on-1 via structured sample requests, price offers, and exact GPS pins.
-- **Persona C (`Dual-Role Producer-Wholesaler`)**: Operates as a wholesaler with `enableOrchardTools` enabled, accessing both full orchard management tools and B2B marketplace workflows in a compact tab layout.
-- **Persona D (`Platform & ML Admin`)**: Operates the Web Admin Studio (`walnut.pinarlik.com`) to curate scraped/CLIP-filtered datasets (`walnut_canopy`, `walnut_ground`), configure and run hardware-aware YOLOv8/YOLO11/YOLO26 trainings (`Tab 5`), publish care defaults/broadcasts, manage shop SKUs, and resolve marketplace disputes.
+- **Persona A (`Walnut Producer / Grower`)**: Commercial or homestead walnut grower managing mapped orchard blocks (`EP-01`), seasonal care & frost logs (`EP-02`), offline harvest batches (`EP-03`/`EP-04`), and CSV lot exports (`EP-05`) in cellular dead zones.
+- **Persona B (`Wholesale Buyer`)**: Listed in the read-only wholesale buyer directory (`EP-05` / `Next`) with optional B2B negotiation workflows gated beyond Phase 1 `Now` commitments.
+- **Persona C (`Dual-Role Producer-Wholesaler`)**: Operates as a wholesaler with `enableOrchardTools` enabled.
+- **Persona D (`Platform & ML Admin`)**: Operates Web Admin Studio (`walnut.pinarlik.com`) for `Next` dataset curation/Tab 5 training (`walnut_canopy`, `walnut_ground`), care broadcasts, and moderation.
 
 ## 3. EGM 7-Lens Brainstorm Risk Matrix
 
@@ -21,39 +21,51 @@ Synthesized from fresh-context Goldfish audits across Contrarian/YAGNI (`egm-zoo
 
 | Lens | Top Objection / Risk | Mitigation / Boundary Chosen |
 | :--- | :--- | :--- |
-| **1. Contrarian / YAGNI** | Keeping all 7 domains active in v1 mixes production-grade modules (`ADR-001` sync) with unready stubs: `app/(tabs)/scanner.tsx` currently simulates detections without importing `expo-camera` or `.tflite` runtime (`weights/manifest.json` has `ready: false`, `fallbackSimulation: true`), and `app/shop.tsx` renders a local `STRIPE TEST MODE` form with no order-creation mutation in `convex/shop.ts`. | Enforce **Config-Driven Launch Rings** (no deletion of repo code, but feature-flag/gate unfinished consumer surfaces on day 1): prohibit simulated `yoloScans` from masquerading as verified AI counts, either wire real `expo-camera` + `.tflite` weights (`EPIC-03`) or lock scanner to explicit manual/calibration mode, and remove/hide `STRIPE TEST MODE` checkout in `app/shop.tsx` or wire real `shopOrders` persistence before Play submission. |
-| **2. Cost & Economics** | `careDefaults.googleMapsApiKey` is queried publicly in `getCareDefaults` (quota/key exposure risk). `LiveClerkConvexStateProvider` mounts 11+ root `useQuery` subscriptions (`marketplace`, `community`, `pulse`) even on orchard-only sessions; `listMarketplaceListings` executes N+1 lookups; `refreshOrchardLiveWeather` hits Open-Meteo on every mount without TTL caching; `_storage` uploads have no size/count cap or orphan cleanup. | Strip `googleMapsApiKey` from public `careDefaults` DTOs (use free tiles as baseline or platform-restricted build keys); scope marketplace/community subscriptions to their active screens; add bounding limits & orphan blob cleanup on Convex `_storage`; cache weather responses by geohash + 3h TTL. |
-| **3. UX & Ergonomics** | Brand-new developers hit contradictory onboarding paths: `docs/` is ignored by `.gitignore`, `AGENTS.md`/`EGM.md`/`docs/project-log.md` do not exist yet, `INTERNAL-ARCHITECTURE-OVERVIEW.md` and `00_Running_processes.md` cite nonexistent `web-app/backend/` & `web-app/yolo/` paths alongside real `backend/`, package managers mix `npm` vs `pnpm`, and `node --experimental-strip-types --test` lacks a root `package.json` `"test"` script. | Add a **4-Service Local Quickstart** and **Project Glossary** in `docs/epic/README.md`, align package-manager commands and add `"test"` script in `package.json`, reconcile stale `web-app/backend/` references during engineering cleanup, and un-ignore engineering markdown docs in `.gitignore` while keeping PDFs/licenses excluded. |
-| **4. Migration & Compatibility** | `sqliteCache.ts` unconditionally sets `PRAGMA user_version = 3` without ordered `v0 -> v1 -> v2 -> v3` migration steps and truncates web `localStorage` drafts to 20 items while seeding demo records; `yoloScans` lacks `modelId`/`modelVersion`/`isSimulated` markers; `convex/schema.ts` lacks backward-compatible payload versioning for rural APKs offline for months; `by_local_field_id` lock can strand a grower after account/device recovery. | Introduce deterministic transactional SQLite version checks, add optional `modelId`/`isSimulated`/`schemaVersion` metadata to `yoloScans` and `syncSingleOfflineRecord`, follow expand-and-contract rules for Convex schema updates, and add an admin/verified-recovery field rebinding path. |
-| **5. Observability & SRE** | Two silent runtime blind spots: (1) `networkQualityService.ts` defaults to `'4g'` on React Native when `navigator.connection` is missing—silently bypassing the `ADR-001` `2g`/`3g` gate on native phones; (2) zero telemetry exists when `fallbackSimulation` runs or when rural queues pause (`TRANSIENT_NETWORK`/`NEEDS_REVIEW`). Also `backend/server.py` keeps logs in RAM only with `allow_origins=["*"]`. | Replace browser `navigator.connection` fallback on native with `@react-native-community/netinfo` + backoff/jitter; surface an unmissable UI banner when scanner weights are not ready (`!ready || fallbackSimulation`); emit first-party Convex sync-health summaries on reconnect; persist `backend/server.py` job logs to disk and tighten CORS. |
-| **6. Tech Debt & Maintenance** | `docs/` is gitignored so PR/CI cannot track epics or `ADR-001`. `ConvexClerkProvider.tsx` is a 3,081-line monolith using untyped `anyApi` (disabling compile-time verification against `convex/`), and `INITIAL_*` / `DEMO_*` fixtures are mixed directly into production state. Also `export_weights.py` catches export failures yet marks `weights/manifest.json` `ready: True`, and `adminModerateContent` misses `thread_message` reports. | Narrow `.gitignore` to ignore only PDFs/research binaries (`docs/**/*.pdf`, `research/papers/`, `.licenses/`); fail-hard in `export_weights.py` if `.tflite` export fails; split `ConvexClerkProvider.tsx` into domain providers with typed `api`; handle `'thread_message'` inside `adminModerateContent`; isolate demo fixtures strictly to guest mode. |
-| **7. Inventive Catalyst (TRIZ)** | Sharpest v1 contradictions: (a) Play Store "AI Count" claims vs unready `.tflite` weights + deferred OTA; (b) 2G/3G orchards vs binary 4G/5G/Wi-Fi sync gate stalling tiny harvest weights behind big photos; (c) Single-owner field lock vs family/crew harvest logging. | (a) Decouple modes via explicit **Calibration Capture Mode** (converting unready field photos into Tab 5 curated training inputs) and consider Play Asset Delivery packs instead of custom OTA; (b) Split offline sync into **Lane A (JSON weights/logs < 2 KB allowed on 2G/3G)** vs **Lane B (images strictly Wi-Fi/4G/5G)**; (c) Keep field definitions owner-locked while permitting **append-only crew harvest drop-box records** (either lightweight operator tags now or append tokens in Phase 2). |
+| **1. Contrarian / YAGNI** | Building 7 broad domains (`shop.tsx`, B2B negotiation, community chat, read-only CV preview, external weather/Tuya telemetry) before validating offline grower retention created severe pre-PMF surface bloat and crossed the `Won't Have` / `Later` boundaries. | Enforce `ADR-003` Portfolio MoSCoW (`55% Must / 25% Should / 20% Could / Won't Have` Negative Scope Fence) + Launch-Ring gating so Phase 1 ships `EP-01`–`EP-04` cleanly while deferring/gating premature `Next`/`Later`/`Won't` surfaces. |
+| **2. Cost & Economics** | Public `googleMapsApiKey` in `careDefaults` risked quota abuse; root Convex subscriptions mounted 11+ marketplace/chat queries everywhere; Open-Meteo mount polling & unlimited `_storage` blobs lacked TTL/caps. | Stripped `googleMapsApiKey` & `google_hybrid` (`ADR-002`); keep free zero-key maps with `<= 18` offline tiles/field; external weather/sensor feeds deferred to `Later` horizon (`ADR-003`). |
+| **3. UX & Ergonomics** | Brand-new devs hit ignored `docs/` and missing bootstrap scaffolding (`AGENTS.md`, `docs/project-log.md`, `.specify/`, `openspec/`). | Bootstrapped `AGENTS.md`, `.agents/`, `docs/adrs/`, `docs/project-log.md`, Spec Kit, and OpenSpec; added selective `.gitignore` exceptions (`!docs/adrs/`, `!docs/epic/`, `!docs/project-log.md`, `!docs/ai-customizations-guide.md`). |
+| **4. Migration & Compatibility** | Unordered `sqliteCache.ts` version upgrades; unversioned `yoloScans` mixing simulated vs `.tflite` frames; missing `schemaVersion` on rural payloads. | Fixed ordered SQLite `PRAGMA user_version` (`< 3`, `< 4`) migration runner; labeled `CALIBRATION` vs `TFLITE LIVE` in `yoloService.ts`/`scanner.tsx`. |
+| **5. Observability & SRE** | `networkQualityService.ts` defaults to `'4g'` on native RN when `navigator.connection` is undefined (bypassing `2g`/`3g` gate); silent fallback when `.tflite` weights are missing; `backend/server.py` lacked token/CORS enforcement. | Enforced `ADMIN_WORKER_TOKEN` + explicit CORS allowlist in `backend/server.py`, fail-hard `export_weights.py`, explicit `CALIBRATION` badge in `scanner.tsx`; native `@react-native-community/netinfo` remains an open pre-Play blocker. |
+| **6. Tech Debt & Maintenance** | Monolithic 3,081-line `ConvexClerkProvider.tsx` using untyped `anyApi`; legacy path drift in local architecture notes. | Added typed `convex/_generated/api` guardrail in `.agents/rules/architecture-and-conventions.md` for all new/updated calls; handled `thread_message` moderation (`ADR-002`). |
+| **7. Inventive Catalyst (TRIZ)** | Contradiction between keeping built code vs clean Phase 1 release compliance (`Won't Have` fence & unready `.tflite` weights). | Retain built code in-repo where safe behind `appConfig` Launch Rings / calibration capture while launching `Now` offline grower core first, and implementing missing `EP-05` Harvest Lot CSV Export without multi-currency auction engines. |
 
-## 4. `/grill-me` Resolved Decision Log
+## 4. PESTEL Invariants & Required ADR Boundaries
+
+| Dimension | Non-Negotiable Constraint / Trigger | Linked ADR / Target Guardrail |
+| :--- | :--- | :--- |
+| **Political / Legal** | Zero in-app payment escrow, invoicing settlement, or funds custody in Phase 1 (regulatory/KYC perimeter trigger). Partner settlement only via licensed 3rd-party provider in `Later`. | `ADR-003` / `Won't Have` Negative Scope Fence |
+| **Economic** | Enforce `<= 60%` DSDM Must-Have effort ceiling (`55%` Must / `25%` Should / `20%` Could contingency); zero paid map API keys. | `ADR-002`, `ADR-003` |
+| **Social / Technological** | Remote orchards lack cellular coverage: offline-first plot mapping, seasonal logs, local map tiles, and SQLite WAL 1-by-1 FIFO sync (`wifi`/`4g`/`5g`) with single-grower field lock (`OWNERSHIP_REJECTED`). | `ADR-001`, `ADR-002`, `ADR-003` |
+| **Environmental / Operational** | Strict walnut focus; prohibit live drone imagery, multispectral satellite telemetry, and IoT soil-probe ingestion from Phase 1 core (`Won't Have`). | `ADR-003` |
+
+## 5. Portfolio MoSCoW (`<= 60%` Must Ceiling) & WSJF Now–Next–Later Roadmap
+
+- **Must Have (`55%` planned effort — under `60%` DSDM ceiling)**:
+  - `EP-01` Offline Orchard Plot & Tree-Block Registry (`Now`)
+  - `EP-02` Seasonal Tree Care, Irrigation & Frost-Event Field Log (`Now`)
+  - `EP-03` Harvest Batch & Yield Weight Recording with Offline Queueing (`Now`)
+- **Should Have (`25%` planned effort)**:
+  - `EP-04` Sync-on-Reconnect Cloud Backup & Multi-Device Conflict Resolution (`Now`)
+- **Could Have (`20%` planned effort — protected delivery contingency)**:
+  - `EP-05` Read-Only Wholesale Buyer Contact Directory & Harvest Lot CSV Export (`Next`)
+  - Assisted CV Yield Estimation Prototyping once real orchard photo baselines exist (`Next`)
+- **Later (`Exploratory — Uncommitted`)**:
+  - Regulated partner-hosted wholesale settlement (licensed third-party provider, never custom custody) and external live weather/sensor API feeds.
+- **Won't Have — Phase 1 (`Explicit Negative Scope Fence`)**:
+  - In-app payment escrow, invoicing settlement, or funds custody; live drone imagery, multispectral satellite telemetry, or IoT soil-probe ingestion; automated multi-currency wholesale auction bidding engine.
+
+## 6. `/grill-me` Resolved Decision Log
 
 | # | Decision Branch / Trade-Off | Resolved Choice | Rationale |
 | :--- | :--- | :--- | :--- |
-| 1 | Keep all 7 core domains in v1 vs slim down to orchard-only MVP | **Keep all 7 domains (`EPIC-01`–`EPIC-07`) in v1 (with launch-ring & release-gate discipline)** | Substantive code already exists across mobile tabs, Convex tables, Web Admin Studio, and YOLO training pipeline; strict pre-launch blockers ensure unfinished paths (`scanner.tsx`, `shop.tsx`, `weights/manifest.json`) are completed or feature-gated before Play submission. |
-| 2 | Handling unbuilt monetization/team/hardware features | **Explicit Out-of-Scope locked into `EPIC-08` (Phase 2 / v2)** | Prevents silent scope creep into B2B payment escrow, multi-user shared orchards, live valve control, or multi-crop UI before v1 launch. |
-| 3 | Orchard field ownership under offline sync | **Strictly one grower per `orchardField` (`ADR-001`)** | Prevents conflicting cross-user field/quadrant overwrites; enforced via `by_local_field_id` + `OWNERSHIP_REJECTED` error guard. |
-| 4 | Rural offline upload strategy | **Strict 1-by-1 FIFO upload gated on Wi-Fi / 4G / 5G (`ADR-001`)** | Eliminates bulk poison-pill rollbacks and 2G/3G partial stalls while preserving server ACK confirmation before advancing the queue (with native `netinfo` hardening flagged as a pre-release requirement). |
-| 5 | Canopy vs Ground computer vision modeling | **Isolated datasets & weights (`walnut_canopy` vs `walnut_ground`)** | Tree foliage occlusion counts and post-harvest soil/leaf nut detection have distinct visual backgrounds, classes, and occlusion multipliers. |
+| 1 | Authoritative Phase 1 Scope Cut vs Unbounded Feature Set | **Lock `ADR-003` (`55% Must / 25% Should / 20% Could / Won't Have` Fence)** | Keeps core offline grower utility (`EP-01`–`EP-04`) shippable now without regulatory/custody or IoT/CV scope creep. |
+| 2 | Orchard field ownership under offline sync | **Strictly one grower per `orchardField` (`ADR-001`)** | Eliminates offline merge conflicts via `by_local_field_id` + `OWNERSHIP_REJECTED`. |
+| 3 | Rural offline upload strategy | **Strict 1-by-1 FIFO upload on Wi-Fi / 4G / 5G (`ADR-001`)** | Avoids bulk poison-pill failures and 2G/3G stalls while confirming per-record ACKs. |
+| 4 | Map provider economics & offline guidance | **Free zero-key maps + permissioned `<= 18` tile cache/field (`ADR-002`)** | Eliminates leaked API keys while giving growers zero-signal map guidance. |
 
-## 5. Explicitly Deferred Scope (Planned for Phase 2 / v2 — `EPIC-08`)
+## 7. Pre-Launch Scope-Creep & Readiness Action Checklist
 
-- **In-App B2B Escrow, Invoicing & Automated Payment Settlement** — Excluded from v1 to avoid financial compliance/KYC overhead and payment gateway disputes prior to proving marketplace liquidity.
-- **Multi-User Shared Orchard Editing & Farm-Hand RBAC** — Excluded from v1 to protect data integrity under offline rural conditions (`ADR-001` single-grower lock).
-- **Live Two-Way Tuya Valve / Actuator Control** — Excluded from v1 so hardware failure or offline delays cannot leave physical irrigation valves stuck open; v1 stays read-only telemetry.
-- **Multi-Crop / Non-Walnut Orchard Support** — Excluded from v1 to keep agronomic schedules, occlusion multipliers, and YOLO training labels walnut-accurate.
-- **Automated Cloud GPU Training & OTA `.tflite` Hot-Swapping** — Excluded from v1 to avoid cloud GPU billing/queue infrastructure complexity; Tab 5 supports local CPU/GPU runs and Colab script export.
-- **Full Multi-Locale Mobile i18n & RTL Support** — Excluded from v1 core mobile launch beyond English baseline and targeted web showcase marketing pages.
-
-## 6. EGM Brainstorm Top Blockers & Pre-Launch Action Checklist
-
-Tracking the 5 highest-severity objections surfaced by the Goldfish audit (`ADR-002` resolved items marked resolved; remaining pre-Play gates open under `EPIC-03` / `EPIC-07`):
-
-1. **Production AI vs. Simulation Gap (`EPIC-03` / `EPIC-07`)**: Live `expo-camera`, `metro.config.js`, `CALIBRATION` labeling, and fail-hard `export_weights.py` are now shipped (`ADR-002`); **remaining gate**: train/export real `.tflite` weights (`weights/manifest.json` `ready: true`, `fallbackSimulation: false`), link native TFLite runtime in EAS, and finalize `growth` mode scope before Play Store submission.
-2. **Sensor Shop Checkout Stub (`EPIC-05` — Resolved by `ADR-002`)**: Removed `STRIPE TEST MODE` fake card UI; `app/shop.tsx` now persists server-priced orders via `convex/shop.ts` (`createOrder`, `listMyOrders`) and Stripe key templates live in `.env.example` / `web-app/.env.example`.
-3. **Public Maps Key, Offline Guidance & Native Signal Gate (`EPIC-02` / `EPIC-04` / `EPIC-05`)**: Removed `googleMapsApiKey` & `google_hybrid`, added permissioned local offline tile packs (`offlineMapCacheService.ts`), and added `thread_message` moderation (`ADR-002`); **remaining gate**: replace `navigator.connection` native fallback with `@react-native-community/netinfo`.
-4. **Release Packaging & Scripts (`EPIC-07`)**: `npm test` (`package.json`), `web-app` `typecheck`, and safe `app.config.ts` key omission are shipped; **remaining gate**: create `eas.json`, add app icons (`assets/images/icon.png`, `adaptive-icon.png`), and verify `targetSdkVersion: 35`.
-5. **Version-Control & Handover Hygiene (Resolved by `ADR-002` & Bootstrap)**: `.gitignore` now shares `docs/adrs/` and `docs/epic/` cleanly while keeping other `docs/` files local, and `AGENTS.md`, `.agents/`, `docs/project-log.md`, and `docs/adrs/` are initialized (legacy `web-app/backend/` mentions in local internal overview docs can be updated separately).
+1. **Gate/Reconcile Scope Creep (`ADR-003`)**: Disable or feature-gate premature `Won't Have` / `Later` surfaces before v1 release (`app/shop.tsx` hardware checkout, multi-currency `price_offer` marketplace negotiations, open `community.tsx` chat, `app/sensor-settings.tsx` Tuya slots, and external weather polling) unless promoted via a new ADR.
+2. **Deliver Missing `Could Have` Item (`EP-05`)**: Add pure offline/local **Harvest Lot CSV Export** & keep buyer directory read-only for `Next`.
+3. **Production CV Gate (`EPIC-03` / `EPIC-07`)**: Keep `scanner.tsx` in explicit `CALIBRATION` preview (`Next`) until real trained `.tflite` weights (`weights/manifest.json` `ready: true`) and native TFLite binding exist.
+4. **Native Network Gate & Packaging (`EPIC-04` / `EPIC-07`)**: Install `@react-native-community/netinfo` for real cellular generation checks, add `eas.json` + missing app icons (`icon.png`, `adaptive-icon.png`), and set `targetSdkVersion: 35`.

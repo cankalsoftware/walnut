@@ -37,6 +37,20 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-14 — Consolidate Portfolio MoSCoW (`<= 60%` Must), WSJF Now–Next–Later & PESTEL Invariants (`ADR-003`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Consolidated standalone draft boundaries (`pestel-moscow-boundaries.md`, `roadmap-now-next-later.md`) into `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`, updated `docs/adrs/` frontmatter/template, updated all 8 Epics and 16 User Stories under `docs/epic/` with `moscow`, `roadmap_horizon`, and `required_adrs`, removed the two temporary draft files, and flagged existing scope creep (`app/shop.tsx`, multi-currency B2B negotiation threads, open `community.tsx`, Tuya/weather telemetry, early CV) against `ADR-003`.
+- **Outcome / Next Step**: Enforce `ADR-003` guardrails (`55%` Must / `25%` Should / `20%` Could / `Won't Have` Fence) and reconcile/feature-gate flagged Phase 1 scope creep prior to public release.
+- **Related**: `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`, `docs/epic/README.md`, `docs/epic/concepts-brief.md`
+
+### 2026-12-14 — Spec Kit (`.specify/`) & OpenSpec (`openspec/`) Repository Initialization
+- **Type**: Request
+- **Status**: Implemented
+- **Summary**: Completed `check project` via `bootstrap-project-agents`: initialized OpenSpec (`openspec/config.yaml` + 6 `openspec-*` Antigravity skills) and GitHub Spec Kit (`.specify/` templates, PowerShell scripts, constitution, and 9 `speckit-*` Antigravity skills) while keeping existing `AGENTS.md`, `.agents/rules/`, and project skills untouched. Updated global `bootstrap-project-agents/SKILL.md` with verified Spec Kit `--integration agy` CLI syntax.
+- **Outcome / Next Step**: Spec-driven workflows (`/openspec-propose`, `/speckit-specify`, `/speckit-constitution`) are ready in this repository.
+- **Related**: `.specify/`, `openspec/config.yaml`, `.agents/skills/`
+
 ### 2026-12-11 — AI-Ready Project Bootstrap (`AGENTS.md`, `.agents/`, `docs/adrs/`, `docs/project-log.md`)
 - **Type**: Decision
 - **Status**: Implemented

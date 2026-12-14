@@ -1,9 +1,13 @@
 ---
 id: EPIC-01
 title: Mobile App Shell, Auth & Theme System
+moscow: Must # Supports EP-01..EP-03 (<=60% Must ceiling)
+roadmap_horizon: Now
 status: Done
 priority: P0
-date: 2026-12-11
+required_adrs:
+  - ADR-003
+date: 2026-12-14
 ---
 
 # EPIC-01: Mobile App Shell, Auth & Theme System
@@ -27,9 +31,10 @@ Provide a fast, reliable mobile entry point for walnut producers and wholesale b
 - Full multi-locale i18n and RTL translation across all mobile screens (Tracked under `EPIC-08` / Phase 2 v2).
 - Custom white-label branding per commercial farm co-op (Deferred to v2).
 
-## Dependencies, Security & Architectural Guardrails
+## Dependencies, PESTEL Invariants & Architectural Guardrails
 - **Dependencies**: Clerk Expo SDK (`@clerk/expo`), `expo-secure-store`, `convex/users.ts`.
-- **Guardrails**: Unauthenticated users are cleanly redirected to `/auth` when tapping locked tabs; `tabBarAllowFontScaling: false` and explicit bottom insets preserve label legibility (`y`, `g`, `j` descenders).
+- **PESTEL & Negative Scope Guardrails**: Must keep offline/signed-in orchard tabs accessible in dead zones without pulling `Won't Have` multi-currency bidding or hardware checkout flows into core navigation.
+- **Required ADR Boundaries**: `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Epic Acceptance Criteria
 - [x] New accounts default to `system` theme preference and propagate live updates across all screens and modals.

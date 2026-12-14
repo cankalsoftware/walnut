@@ -12,6 +12,15 @@ applies_to:
   - src/services/sqliteCache.ts
   - src/providers/ConvexClerkProvider.tsx
   - tests/offlineSync.adr001.test.ts
+epics:
+  - EPIC-04
+  - EP-03
+  - EP-04
+moscow_tier: Must / Should # EP-03 Offline Queue (Must 55% ceiling) + EP-04 Cloud Sync Backup (Should 25%)
+roadmap_horizon: Now
+pestel_invariants:
+  - Technological: Zero cellular reception rural orchard operation (SQLite WAL + Wi-Fi/4G/5G gate)
+  - Legal/Operational: Strict single-grower field ownership preventing cross-tenant overwrites
 supersedes: null
 ---
 

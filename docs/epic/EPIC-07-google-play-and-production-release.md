@@ -1,9 +1,14 @@
 ---
 id: EPIC-07
 title: Google Play Compliance & Production Release
+moscow: Must # Core launch wrapper for Now scope (EP-01..EP-04)
+roadmap_horizon: Now
 status: In Progress
 priority: P0
-date: 2026-12-11
+required_adrs:
+  - ADR-002
+  - ADR-003
+date: 2026-12-14
 ---
 
 # EPIC-07: Google Play Compliance & Production Release
@@ -25,9 +30,10 @@ Prepare both mobile binaries (`com.walnutiq.analysis` on Google Play / iOS) and 
 - Automated OTA binary/model self-updating outside Play Store / App Store release channels (Tracked under `EPIC-08` / Phase 2 v2).
 - Custom telemetry / third-party ad networks inside the mobile app.
 
-## Dependencies, Security & Architectural Guardrails
-- **Dependencies**: Completion of `EPIC-03` weight export (`US-006`), Clerk/Convex production env vars, EAS credentials, Google Play Console Data Safety & account deletion verification.
-- **Guardrails**: Never commit `.env*`, signing keystores, or API keys to Git; verify UGC report/block and account-deletion recovery flows prior to Play review submission.
+## Dependencies, PESTEL Invariants & Architectural Guardrails
+- **Dependencies**: Completion of `Now` scope gating (`ADR-003`) or `EPIC-03` weight export (`US-006`), Clerk/Convex production env vars, EAS credentials, Google Play Console Data Safety & account deletion verification.
+- **PESTEL & Negative Scope Guardrails**: Never commit `.env*`, signing keystores, or API keys; Play Store listing copy (`docs/02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md`) must match only features actually enabled and verified in the `Now` binary (avoid advertising unready CV or blocked `Won't Have` commerce/IoT capabilities).
+- **Required ADR Boundaries**: `docs/adrs/ADR-002-free-maps-offline-tiles-and-shop-orders.md`, `docs/adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md`.
 
 ## Epic Acceptance Criteria
 - [ ] Both `canopy` and `ground` entries in `weights/manifest.json` reference verified `.tflite` artifacts with `ready: true` and `fallbackSimulation: false`.
