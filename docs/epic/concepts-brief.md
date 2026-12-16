@@ -65,7 +65,9 @@ Synthesized from fresh-context Goldfish audits across Contrarian/YAGNI (`egm-zoo
 
 ## 7. Pre-Launch Scope-Creep & Readiness Action Checklist
 
-1. **Gate/Reconcile Scope Creep (`ADR-003`)**: Disable or feature-gate premature `Won't Have` / `Later` surfaces before v1 release (`app/shop.tsx` hardware checkout, multi-currency `price_offer` marketplace negotiations, open `community.tsx` chat, `app/sensor-settings.tsx` Tuya slots, and external weather polling) unless promoted via a new ADR.
+Tracking details, unit economics, scored risks, and sprint slices live in [feasibility-study.md](./feasibility-study.md), [swot-risk-register.md](./swot-risk-register.md), and [delivery-plan.md](./delivery-plan.md):
+
+1. **Gate/Reconcile Scope Creep (`ADR-003`, `RSK-005`)**: Disable or feature-gate premature `Won't Have` / `Later` surfaces before v1 release (`app/shop.tsx` hardware checkout, multi-currency `price_offer` marketplace negotiations, open `community.tsx` chat, `app/sensor-settings.tsx` Tuya slots, and external weather polling) unless promoted via a new ADR.
 2. **Deliver Missing `Could Have` Item (`EP-05`)**: Add pure offline/local **Harvest Lot CSV Export** & keep buyer directory read-only for `Next`.
-3. **Production CV Gate (`EPIC-03` / `EPIC-07`)**: Keep `scanner.tsx` in explicit `CALIBRATION` preview (`Next`) until real trained `.tflite` weights (`weights/manifest.json` `ready: true`) and native TFLite binding exist.
-4. **Native Network Gate & Packaging (`EPIC-04` / `EPIC-07`)**: Install `@react-native-community/netinfo` for real cellular generation checks, add `eas.json` + missing app icons (`icon.png`, `adaptive-icon.png`), and set `targetSdkVersion: 35`.
+3. **Production CV Gate (`EPIC-03` / `EPIC-07`, `RSK-001`)**: Keep `scanner.tsx` in explicit `CALIBRATION` preview (`Next`) until real trained `.tflite` weights (`weights/manifest.json` `ready: true`) and native TFLite binding exist.
+4. **Native Network Gate & Packaging (`EPIC-04` / `EPIC-07`, `RSK-002` / `RSK-003`)**: Install `@react-native-community/netinfo` for real cellular generation checks, add `eas.json` + missing app icons (`icon.png`, `adaptive-icon.png`), and set `targetSdkVersion: 35`.

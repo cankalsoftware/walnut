@@ -46,6 +46,11 @@ Consolidated directly into `docs/epic/` and locked in [ADR-003](../adrs/ADR-003-
 | [EPIC-07](./EPIC-07-google-play-and-production-release.md) | Google Play Compliance & Production Release (`Now` Baseline) | Must | Now | In Progress | P0 | `ADR-002`, `ADR-003` | [US-013](./stories/US-013-google-play-compliance-ugc-safety-and-eas-build.md), [US-014](./stories/US-014-production-weights-readiness-and-web-portal-deployment.md) |
 | [EPIC-08](./EPIC-08-phase-2-v2-expansion.md) | Negative Scope Fence (`Won't Have`) & `Later` Horizon | Won't | Later | Deferred | P2 | `ADR-003` | [US-015](./stories/US-015-phase2-b2b-escrow-and-shared-orchard-teams.md), [US-016](./stories/US-016-phase2-tuya-valve-control-ota-models-and-i18n.md) |
 
+### Analysis & Delivery Planning Artefacts
+- [feasibility-study.md](./feasibility-study.md) — Technical spikes (`YOLO8/11/26` `.tflite`, SQLite WAL `v4` FIFO sync, free zero-key maps), `48dp` gloved UX / GDPR operational constraints, and Pilot-to-Scale unit economics (`£2.85/orchard` COGS cap).
+- [swot-risk-register.md](./swot-risk-register.md) — Codebase-aligned SWOT and ISO 31000 scored Risk Register (`RSK-001`–`RSK-010`) linking triggers, proactive mitigations, and fallbacks.
+- [delivery-plan.md](./delivery-plan.md) — Vertically sliced `S`/`M` work packages (`SL-01`–`SL-10`), PERT estimates, Monte Carlo critical-path percentiles, Mermaid dependency DAG, WIP-limited Kanban workflow, and Pre-Harvest Gantt schedule.
+
 ---
 
 ## 4. Scope-Creep Change Control Protocol
@@ -77,7 +82,7 @@ Copy `.env.example` → `.env.local` (and `web-app/.env.example` → `web-app/.e
 
 1. Read [AGENTS.md](../../AGENTS.md) and `.agents/rules/` for workspace rules, OWASP/DevSecOps gates, and typed Convex API requirements.
 2. Read [docs/adrs/README.md](../adrs/README.md) (`ADR-001`, `ADR-002`, `ADR-003` `## Agent Guardrails (Non-Negotiable)`) before altering offline sync, field ownership, free maps/tile caching, shop/marketplace flows, or YOLO export.
-3. Review [concepts-brief.md](./concepts-brief.md) (`§3` EGM Risk Matrix, `§4` PESTEL Invariants, `§5` MoSCoW & WSJF Roadmap, and `§7` Pre-Launch Blockers).
+3. Review [concepts-brief.md](./concepts-brief.md), [feasibility-study.md](./feasibility-study.md), [swot-risk-register.md](./swot-risk-register.md), and [delivery-plan.md](./delivery-plan.md) for EGM risks, PESTEL invariants, MoSCoW/WSJF sequencing, ISO 31000 mitigations, and pre-harvest milestones.
 4. Inspect [docs/project-log.md](../project-log.md) for chronological decisions, backlog referrals, and consolidated review history.
 5. Review `00_Running_processes.md` / `00-MASTER-PLAN.md` / `Trainnin_local_setup.md` / `02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md` locally when needed *(root `.gitignore` tracks `docs/adrs/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md`, while other local files under `docs/*` stay private)*.
 

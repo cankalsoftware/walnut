@@ -36,6 +36,9 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
         ├── concepts-brief.md
+        ├── feasibility-study.md
+        ├── swot-risk-register.md
+        ├── delivery-plan.md
         ├── EPIC-01 .. EPIC-08
         └── stories/US-001 .. US-016
 ```

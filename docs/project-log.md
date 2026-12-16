@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-16 — Feasibility Study, ISO 31000 SWOT Risk Register & Delivery Plan Added
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Created `docs/epic/feasibility-study.md` (`FEAS-WALNUTIQ-001`), `docs/epic/swot-risk-register.md` (`RISK-WALNUTIQ-001`), and `docs/epic/delivery-plan.md` (`PLAN-WALNUTIQ-001`), stripped book-specific stage/gate labels, and calibrated all YOLO architectures (`YOLOv8`/`YOLO11`/`YOLO26` `.tflite`), SQLite WAL v4 sequential FIFO sync (`ADR-001`), free offline map tiles (`ADR-002`), and `ADR-003` MoSCoW/WSJF scope gaps to WalnutIQ's live codebase.
+- **Outcome / Next Step**: Linked across `docs/epic/README.md`, `concepts-brief.md`, and `docs/ai-customizations-guide.md` to guide `Now` hardening (`@react-native-community/netinfo`, Launch-Ring gating, `eas.json`/icons) and `Next` validation (`EP-05` Harvest Lot CSV Export & `.tflite` field trials).
+- **Related**: `docs/epic/feasibility-study.md`, `docs/epic/swot-risk-register.md`, `docs/epic/delivery-plan.md`, `docs/epic/README.md`
+
 ### 2026-12-14 — Zero-Overlap Clean Target Architecture Pruning
 - **Type**: Decision
 - **Status**: Implemented
