@@ -7,7 +7,7 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
 3. **`.agents/skills/`** *(on-demand domain workflows)*: Repeatable domain workflows such as YOLO training/export (`walnutiq-yolo-export`); pre-release checks live in `.agents/rules/quality-and-security.md`, and PR/commit summaries use the global `github-deploy-summary` skill.
 4. **`docs/adrs/` & `docs/epic/`** *(architecture invariants & scope lock)*: Accepted ADRs (`ADR-001`, `ADR-002`, `ADR-003`) and feature scope (`EPIC-01`–`EPIC-08`) checked before touching domain files.
 5. **`docs/project-log.md`** *(canonical living ledger)*: Chronological key ideas, backlog items, implemented requests/decisions, consolidated historical review summaries, and external references.
-6. **Global config (`~/.gemini/config/`)**: Personal cross-project skills (`bootstrap-project-agents`, `github-deploy-summary`, `project-decision-log`, `code-standards`, `project-plan`, `architecture-diagrams-contracts`) that apply everywhere unless superseded by repo-specific `.agents/`.
+6. **Global config (`~/.gemini/config/`)**: Personal cross-project skills (`bootstrap-project-agents`, `github-deploy-summary`, `project-decision-log`, `code-standards`, `project-plan`, `personas`, `architecture-diagrams-contracts`) that apply everywhere unless superseded by repo-specific `.agents/`.
 
 ## 2. Global vs. Project-Level Rule Decision Guide
 - **Put in `.agents/`**: Rules, verification checklists, schemas, or domain workflows specific to WalnutIQ (`walnutiq-yolo-export`, `ADR-001`–`ADR-003` invariants, `.agents/rules/quality-and-security.md`).
@@ -36,6 +36,9 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     ├── architecture/                      (Git-tracked via .gitignore exception)
     │   ├── diagrams/                      (01..13 standalone .mmd suite + README.md)
     │   └── contracts/                     (openapi.yaml, asyncapi.yaml, walnut-ml-datasets.odcs.yaml + README.md)
+    ├── personas/                          (Git-tracked via .gitignore exception)
+    │   ├── README.md                      (Executive roster, 7-archetype coverage, Stage 4 diagram matrix)
+    │   └── personas.md                    (Detailed dossiers P-01..P-07)
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
         ├── concepts-brief.md

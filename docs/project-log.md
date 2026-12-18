@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-18 — Project Personas Registry (`docs/personas/`, `P-01`–`P-07`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Synthesized 7 grounded project personas (`P-01`–`P-07`) across the full 7-archetype coverage spectrum (Core Grower, Dual-Role Producer-Wholesaler, Wholesale Buyer, Gloved Dead-Zone Edge Orchardist, Platform & ML Admin / Solo Tech Lead, Store/Auth/Tile/Dataset/Crawler Ecosystem, and Cross-Tenant/UGC/Phase-1 Fence Adversarial Anti-Persona) in `docs/personas/README.md` and `docs/personas/personas.md`, traced to `docs/epic/`, `docs/adrs/ADR-001`–`003`, and Stage 4 architecture diagrams (`01`, `04`, `11`, `12`).
+- **Outcome / Next Step**: Registered `!docs/personas/` in `.gitignore`, `AGENTS.md`, `.agents/rules/governance-and-workflow.md`, `docs/epic/README.md`, and `docs/ai-customizations-guide.md`; optionally run `architecture-diagrams-contracts` to explicitly annotate `P-01`–`P-07` across the Stage 4 diagrams.
+- **Related**: `docs/personas/README.md`, `docs/personas/personas.md`, `.gitignore`, `.agents/rules/governance-and-workflow.md`, `docs/ai-customizations-guide.md`
+
 ### 2026-12-18 — Architecture Diagrams Suite (C4/UML/ERD/BPMN/DFD) & YAML Contracts
 - **Type**: Decision
 - **Status**: Implemented

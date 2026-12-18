@@ -84,7 +84,7 @@ Copy `.env.example` → `.env.local` (and `web-app/.env.example` → `web-app/.e
 2. Read [docs/adrs/README.md](../adrs/README.md) (`ADR-001`, `ADR-002`, `ADR-003` `## Agent Guardrails (Non-Negotiable)`) before altering offline sync, field ownership, free maps/tile caching, shop/marketplace flows, or YOLO export.
 3. Review [concepts-brief.md](./concepts-brief.md), [feasibility-study.md](./feasibility-study.md), [swot-risk-register.md](./swot-risk-register.md), and [delivery-plan.md](./delivery-plan.md) for EGM risks, PESTEL invariants, MoSCoW/WSJF sequencing, ISO 31000 mitigations, and pre-harvest milestones.
 4. Inspect [docs/project-log.md](../project-log.md) for chronological decisions, backlog referrals, and consolidated review history.
-5. Review `00_Running_processes.md` / `00-MASTER-PLAN.md` / `Trainnin_local_setup.md` / `02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md` locally when needed *(root `.gitignore` tracks `docs/adrs/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md`, while other local files under `docs/*` stay private)*.
+5. Inspect [Project Personas](../personas/README.md), [Architecture Diagrams](../architecture/diagrams/README.md), and [YAML Contracts](../architecture/contracts/README.md), and review `00_Running_processes.md` / `00-MASTER-PLAN.md` / `Trainnin_local_setup.md` / `02-GOOGLE-PLAY-STORE-LISTING-AND-REQUIREMENTS.md` locally when needed *(root `.gitignore` tracks `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md`, while other local files under `docs/*` stay private)*.
 
 ---
 
