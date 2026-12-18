@@ -1,0 +1,54 @@
+flowchart TD
+    subgraph MOBILE_TIER["Mobile App Tier (Expo 57 / React Native 0.86)"]
+        M_SCREENS["Expo Router UI (index / scanner / marketplace / care / settings)"]
+        M_SYNC["offlineSyncService + networkQualityService (1-by-1 FIFO + wifi/4g/5g Gate - ADR-001)"]
+        M_MAP["mapTileProviders + offlineMapCacheService (<= 18 Tiles/Field - ADR-002)"]
+        M_SQLITE[("Expo SQLite WAL v4 (offline_cache / offline_map_packs / marketplace_drafts)")]
+        M_VISION["expo-camera + On-Device YOLO .tflite Weights (CALIBRATION Preview - ADR-002)"]
+    end
+
+    subgraph CLOUD_TIER["Cloud Backend Tier (Convex + Clerk)"]
+        C_AUTH["Clerk JWT Auth Gate (convex/auth.config.ts)"]
+        C_SYNC["convex/sync.ts (syncSingleOfflineRecord + Single-Grower Lock - ADR-001)"]
+        C_DOMAIN["Domain Functions (orchardFields / careBroadcasts / marketplace / shop)"]
+        C_DB[("Convex Document DB & _storage")]
+    end
+
+    subgraph WEB_TIER["Web Admin & ML Studio (React 18 + Vite / pnpm)"]
+        W_PORTAL["Internal Admin Portal (noindex, nofollow)"]
+        W_TAB5["Dataset Curation Tabs 1-4 & Tab 5 Local Training (YOLO8 / 11 / 26)"]
+    end
+
+    subgraph PY_TIER["Python ML Worker (backend/)"]
+        P_API["FastAPI server.py (ADMIN_WORKER_TOKEN Middleware + CORS)"]
+        P_PIPE["Dataset Builder (1_scrape / 2_clip / 3_label / 4_import_walnutdata_hf)"]
+        P_TRAIN["YOLO Train & Fail-Hard Export (walnut_canopy / walnut_ground -> weights/manifest.json)"]
+    end
+
+    EXT_CLERK["Clerk Identity Provider"]
+    EXT_TILES["Free Map Tiles (Zero API Key - ADR-002)"]
+    EXT_HF["Hugging Face / Web Scrapers"]
+
+    M_SCREENS --> M_SYNC
+    M_SCREENS --> M_MAP
+    M_SCREENS --> M_VISION
+    M_SYNC <--> M_SQLITE
+    M_MAP <--> M_SQLITE
+
+    M_SCREENS <-->|"Sign In / Token"| EXT_CLERK
+    M_MAP -->|"Download Free Tiles"| EXT_TILES
+
+    M_SYNC -->|"1-by-1 Mutation + JWT"| C_AUTH
+    M_SCREENS <-->|"Queries / Mutations"| C_AUTH
+    C_AUTH -->|"JWKS Check"| EXT_CLERK
+    C_AUTH --> C_SYNC
+    C_AUTH --> C_DOMAIN
+    C_SYNC <--> C_DB
+    C_DOMAIN <--> C_DB
+
+    W_PORTAL <-->|"Admin Mutations & Queries"| C_AUTH
+    W_TAB5 -->|"REST Jobs + Worker Token"| P_API
+    P_API --> P_PIPE
+    P_API --> P_TRAIN
+    P_PIPE -->|"Download Images & Datasets"| EXT_HF
+    P_TRAIN -->|"Publish Exported .tflite + manifest.json"| M_VISION

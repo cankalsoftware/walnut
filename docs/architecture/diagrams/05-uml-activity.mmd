@@ -1,0 +1,26 @@
+flowchart TD
+    START(("Start")) --> CAPTURE["Capture HARVEST_BATCH / YOLO_SCAN / CARE_LOG Locally"]
+    CAPTURE --> WRITE_WAL["Insert Row Into SQLite WAL offline_cache (PENDING_UPLOAD + UUID localRecordId)"]
+    WRITE_WAL --> CHECK_SIG{"Signal Quality wifi / 4g / 5g? (ADR-001)"}
+    CHECK_SIG -->|"No (offline / 2g / 3g)"| HOLD["Keep PENDING_UPLOAD Rows Safe & Stop"]
+    HOLD --> END_NODE(("End"))
+
+    CHECK_SIG -->|"Yes"| RECOVER["Recover Stale IN_FLIGHT Leases (> 60s) & Pick Oldest PENDING_UPLOAD"]
+    RECOVER --> HAS_NEXT{"Pending Row Available?"}
+    HAS_NEXT -->|"No"| PURGE["Purge SYNCED Rows Older Than 14 Days Only (US-008)"]
+    PURGE --> END_NODE
+
+    HAS_NEXT -->|"Yes"| CLAIM["Atomically Mark Row IN_FLIGHT (syncAttemptId)"]
+    CLAIM --> SEND["Call convex/sync.ts syncSingleOfflineRecord(item)"]
+    SEND --> OUTCOME{"Server Response?"}
+
+    OUTCOME -->|"200 SYNCED ACK or Deduplicated"| MARK_SYNCED["Mark Row SYNCED + syncedAtMs in SQLite"]
+    MARK_SYNCED --> RECHECK_SIG{"Still Strong Signal?"}
+    RECHECK_SIG -->|"Yes"| RECOVER
+    RECHECK_SIG -->|"No (Dropped to 2g/3g/offline)"| HOLD
+
+    OUTCOME -->|"OWNERSHIP_REJECTED or PERMANENT_VALIDATION"| QUARANTINE["Mark Row NEEDS_REVIEW + lastError (Quarantine Bad Item)"]
+    QUARANTINE --> RECOVER
+
+    OUTCOME -->|"AUTH_EXPIRED or TRANSIENT_NETWORK"| REVERT["Reset Row to PENDING_UPLOAD (retryCount++) & Pause Loop"]
+    REVERT --> END_NODE

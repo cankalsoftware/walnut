@@ -1,0 +1,41 @@
+flowchart LR
+    subgraph NOW["Now Horizon (Committed - 55% Must + 25% Should)"]
+        E1["EPIC-01: Mobile Shell, Auth & Theme (Done)"]
+        E2["EPIC-02: Orchard Fields & Care Calendar (Done - Telemetry Drift)"]
+        E4["EPIC-04: Offline Harvest Queue & 1-by-1 Sync (Done)"]
+        E7["EPIC-07: Google Play Compliance & Release (In Progress)"]
+    end
+
+    subgraph NEXT["Next Horizon (20% Could Contingency)"]
+        E3["EPIC-03: AI Walnut Vision Prototyping (In Progress)"]
+        E5["EPIC-05: Buyer Directory & Lot CSV Export (Scope Creep Review)"]
+        E6["EPIC-06: Web Admin & Tab 5 ML Studio (Done)"]
+    end
+
+    subgraph LATER_FENCE["Later & Won't Have Negative Scope Fence (0% Phase 1)"]
+        E8["EPIC-08: Phase 2 Escrow, Shared Teams & Tuya Actuation (Deferred)"]
+        NF["Negative Scope Fence: No Custody / No IoT Drones / No Multi-Currency Auctions"]
+    end
+
+    subgraph ADRS["Accepted ADR Guardrails"]
+        ADR1["ADR-001: Single-Grower Lock & 1-by-1 FIFO Sync"]
+        ADR2["ADR-002: Free Maps, <= 18 Offline Tiles & Fail-Hard TFLite"]
+        ADR3["ADR-003: <= 60% Must Ceiling, WSJF & PESTEL Invariants"]
+    end
+
+    E1 --> E2
+    E2 --> E4
+    E4 --> E7
+    E6 --> E3
+    E4 --> E5
+    E3 --> E7
+    E5 --> E8
+
+    ADR1 -.->|"Enforces"| E2
+    ADR1 -.->|"Enforces"| E4
+    ADR2 -.->|"Enforces"| E2
+    ADR2 -.->|"Enforces"| E3
+    ADR2 -.->|"Enforces"| E6
+    ADR3 -.->|"Governs"| NOW
+    ADR3 -.->|"Governs"| NEXT
+    ADR3 -.->|"Blocks"| LATER_FENCE

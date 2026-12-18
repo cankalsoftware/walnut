@@ -1,0 +1,268 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: urn:walnutiq:ml-orchard:datasets-and-harvest-ledger
+name: walnutiq_ml_datasets_and_harvest_ledger
+version: 1.0.0
+status: active
+domain: walnut-orchard-cv-and-harvest
+description:
+  purpose: >-
+    Governs isolated YOLO training datasets (walnut_canopy / walnut_ground),
+    exported mobile weight manifests (weights/manifest.json), and grower-owned
+    offline-first harvest/scan ledgers across WalnutIQ.
+  limitations: >-
+    Excludes payment custody, escrow balances, drone/multispectral telemetry,
+    and external paid map keys in Phase 1 (ADR-002 / ADR-003). Training image
+    exports must strip EXIF GPS and grower PII under CRISP-ML(Q) gating.
+  usage: >-
+    Consumed by Tab 5 ML Studio (backend/server.py), Expo mobile vision runtime
+    (src/services/yoloService.ts), offline sync validation (convex/sync.ts),
+    and automated adversarial tests (tests/offlineSync.adr001.test.ts).
+
+context:
+  instructions: >
+    1. Enforce ADR-001 single-grower ownership (by_local_field_id) and compound
+       (userId, localRecordId) deduplication across harvestBatches and yoloScans.
+    2. Enforce ADR-002 fail-hard .tflite export: never mark weights/manifest.json
+       ready: true while fallbackSimulation: true or without non-empty .tflite
+       artifacts in weights/canopy/ or weights/ground/.
+    3. Keep walnut_canopy and walnut_ground datasets physically isolated and
+       redacted of EXIF coordinates and grower personal contact fields before
+       YOLO8/11/26 training (CRISP-ML(Q) Anonymisation Gate).
+    4. Keep Phase 1 EP-05 lot exports offline/read-only CSV and buyer directory
+       without multi-currency auctions or escrow per ADR-003.
+
+schema:
+  - name: weights_manifest_models
+    physicalType: json
+    description: Registry entry inside weights/manifest.json for canopy and ground models.
+    properties:
+      - name: id
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        required: true
+        unique: true
+        description: Unique exported model identifier (e.g. walnut_canopy_v1).
+      - name: displayName
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Human-readable model title displayed in scanner and Tab 5.
+      - name: ptFile
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Relative path to PyTorch checkpoint (.pt).
+      - name: mobileFile
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Relative path to exported mobile weights (.tflite).
+      - name: inputSize
+        logicalType: integer
+        physicalType: number
+        required: true
+        description: Square inference input dimension (e.g. 640).
+      - name: confidenceThreshold
+        logicalType: number
+        physicalType: number
+        required: true
+        description: Minimum detection confidence score (0.0 to 1.0).
+      - name: iouThreshold
+        logicalType: number
+        physicalType: number
+        required: true
+        description: Non-maximum suppression IoU threshold (0.0 to 1.0).
+      - name: ready
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: True only when real .tflite export succeeded cleanly (ADR-002).
+      - name: fallbackSimulation
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: True while scanner runs in explicit CALIBRATION preview mode.
+
+  - name: yolo_dataset_split_integrity
+    physicalType: file
+    description: Tab 5 pre-training integrity summary produced by /api/training/dataset-check.
+    properties:
+      - name: mode
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Isolated dataset mode (canopy, ground, or classify).
+      - name: status
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Gate verdict (PASS, WARN, or BLOCK).
+      - name: trainImages
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: valImages
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: testImages
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: totalImages
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: labeledImages
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: missingLabelsCount
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: orphanLabelsCount
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: corruptImagesCount
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: invalidLabelLinesCount
+        logicalType: integer
+        physicalType: number
+        required: true
+
+  - name: harvestBatches
+    physicalType: table
+    description: Single-grower offline-first harvest batch ledger in convex/schema.ts (parity with 07-uml-class.mmd and 10-erd.mmd).
+    properties:
+      - name: localRecordId
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        required: true
+        unique: true
+        description: Client UUID idempotency key.
+      - name: userId
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Clerk subject identifier of the single orchard owner.
+      - name: orchardFieldId
+        logicalType: string
+        physicalType: string
+        required: false
+        description: References orchardFields.localFieldId owned by userId.
+      - name: lotCode
+        logicalType: string
+        physicalType: string
+        required: true
+      - name: variety
+        logicalType: string
+        physicalType: string
+        required: true
+      - name: weightKg
+        logicalType: number
+        physicalType: number
+        required: true
+        description: Must be positive finite kilogram value (> 0).
+      - name: moisturePct
+        logicalType: number
+        physicalType: number
+        required: false
+      - name: hullSplitPct
+        logicalType: number
+        physicalType: number
+        required: false
+      - name: payloadHash
+        logicalType: string
+        physicalType: string
+        required: false
+        description: fnv1a fingerprint generated by computePayloadHash().
+      - name: capturedAtMs
+        logicalType: number
+        physicalType: number
+        required: true
+      - name: syncedAtMs
+        logicalType: number
+        physicalType: number
+        required: true
+
+  - name: yoloScans
+    physicalType: table
+    description: On-device or calibration walnut count scan records in convex/schema.ts (parity with 07-uml-class.mmd and 10-erd.mmd).
+    properties:
+      - name: localRecordId
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        required: true
+        unique: true
+      - name: userId
+        logicalType: string
+        physicalType: string
+        required: true
+      - name: treeId
+        logicalType: string
+        physicalType: string
+        required: true
+      - name: orchardFieldId
+        logicalType: string
+        physicalType: string
+        required: false
+      - name: mode
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Canopy, ground, or growth scan mode.
+      - name: detectedCount
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: hullSplitCount
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: estimatedTotalNuts
+        logicalType: integer
+        physicalType: number
+        required: true
+      - name: estimatedWeightKg
+        logicalType: number
+        physicalType: number
+        required: true
+      - name: avgDiameterMm
+        logicalType: number
+        physicalType: number
+        required: false
+      - name: capturedAtMs
+        logicalType: number
+        physicalType: number
+        required: true
+      - name: syncedAtMs
+        logicalType: number
+        physicalType: number
+        required: true
+
+quality:
+  - type: library
+    metric: nullValues
+    mustBe: 0
+    description: Primary keys (localRecordId, id) and required harvest/scan fields must never be null.
+  - type: library
+    metric: rowCount
+    mustBeGreaterThan: 0
+    description: Active models in weights/manifest.json must declare both canopy and ground entries.
+
+slaProperties:
+  - property: freshness
+    value: per_harvest_sync_or_model_export_cycle
+
+team:
+  members:
+    - username: walnutiq-maintainers
+      role: Contract Owner

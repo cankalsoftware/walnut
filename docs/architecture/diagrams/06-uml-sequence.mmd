@@ -1,0 +1,54 @@
+sequenceDiagram
+    autonumber
+    actor Grower
+    participant UI as "Expo Mobile App"
+    participant SQLite as "SQLite WAL v4"
+    participant NetGate as "networkQualityService"
+    participant SyncSvc as "offlineSyncService"
+    participant Convex as "convex/sync.ts (Clerk JWT)"
+    participant Maps as "Free Map Tiles (ADR-002)"
+
+    Note over Grower,Maps: 1. Offline Field Creation & Optional Map Pack (US-003 / ADR-002)
+    Grower->>UI: Create orchard block & GPS pins
+    UI->>SQLite: Save orchard field locally
+    opt Grower permits offline map pack download
+        UI->>Maps: Fetch up to 18 free tiles (z15 + z17)
+        alt Tiles reachable
+            Maps-->>UI: Return raster tile PNG/JPEG payloads
+            UI->>SQLite: Store serialized tiles in offline_map_packs
+        else Offline or timeout
+            Maps-->>UI: Abort gracefully (continue with local coordinates)
+        end
+    end
+
+    Note over Grower,SQLite: 2. Zero-Signal Harvest Batch Capture (US-007 / ADR-001)
+    Grower->>UI: Record HARVEST_BATCH (lotCode, variety, weightKg)
+    UI->>SQLite: Insert offline_cache row (PENDING_UPLOAD, UUID localRecordId, fnv1a payloadHash)
+    SQLite-->>UI: Confirm local durable write (WAL mode)
+
+    Note over NetGate,Convex: 3. Signal-Gated 1-by-1 Sequential FIFO Sync & 14-Day Purge (US-007 / US-008 / ADR-001)
+    SyncSvc->>NetGate: Check connection quality
+    alt Weak signal (offline / 2g / 3g)
+        NetGate-->>SyncSvc: Defer upload
+        SyncSvc-->>UI: Preserve all PENDING_UPLOAD rows locally
+    else Strong signal (wifi / 4g / 5g)
+        NetGate-->>SyncSvc: Strong signal granted
+        loop Process oldest PENDING_UPLOAD row one-by-one (60s IN_FLIGHT lease)
+            SyncSvc->>SQLite: Claim oldest PENDING_UPLOAD row as IN_FLIGHT
+            SyncSvc->>Convex: syncSingleOfflineRecord(item) + Clerk JWT
+            Convex->>Convex: Verify JWT, single-grower orchardFields ownership & idempotency
+            alt Valid JWT + Single-Grower Owner (or Duplicate Hit)
+                Convex-->>SyncSvc: Individual SYNCED ACK (serverRecordId)
+                SyncSvc->>SQLite: Mark row SYNCED with syncedAtMs
+                SyncSvc->>SQLite: Purge SYNCED rows older than 14 days only
+            else OWNERSHIP_REJECTED or PERMANENT_VALIDATION
+                Convex-->>SyncSvc: Structured rejection error
+                SyncSvc->>SQLite: Mark row NEEDS_REVIEW (preserve local payload)
+                SyncSvc-->>UI: Alert grower to resolve conflict
+            else AUTH_EXPIRED or TRANSIENT_NETWORK
+                Convex-->>SyncSvc: Session/network error
+                SyncSvc->>SQLite: Reset IN_FLIGHT to PENDING_UPLOAD (retryCount++)
+                SyncSvc-->>UI: Pause remaining queue until next strong signal
+            end
+        end
+    end

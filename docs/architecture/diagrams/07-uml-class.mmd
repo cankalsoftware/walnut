@@ -1,0 +1,201 @@
+classDiagram
+    class User {
+        +string clerkId
+        +string role
+        +string accountType
+        +string displayName
+        +string region
+        +string themePreference
+        +number createdAtMs
+    }
+
+    class OrchardField {
+        +string localFieldId
+        +string userId
+        +string name
+        +string variety
+        +number treeCount
+        +number areaHectares
+        +string canopyDensity
+        +number seasonYear
+        +json quadrants
+        +number updatedAtMs
+    }
+
+    class Tree {
+        +string localTreeId
+        +string userId
+        +string name
+        +string variety
+        +number plantedYear
+        +string canopyDensity
+        +number estimatedWeightKg
+    }
+
+    class HarvestBatch {
+        +string localRecordId
+        +string userId
+        +string orchardFieldId
+        +string lotCode
+        +string variety
+        +number weightKg
+        +number moisturePct
+        +number hullSplitPct
+        +string payloadHash
+        +number capturedAtMs
+        +number syncedAtMs
+    }
+
+    class YoloScan {
+        +string localRecordId
+        +string userId
+        +string treeId
+        +string orchardFieldId
+        +string mode
+        +number detectedCount
+        +number hullSplitCount
+        +number estimatedTotalNuts
+        +number estimatedWeightKg
+        +number avgDiameterMm
+        +number capturedAtMs
+        +number syncedAtMs
+    }
+
+    class CareLog {
+        +string localRecordId
+        +string userId
+        +string orchardFieldId
+        +string category
+        +string title
+        +boolean completed
+        +number loggedAtMs
+        +number syncedAtMs
+    }
+
+    class TuyaSensorSnapshot {
+        +string localRecordId
+        +string userId
+        +string orchardFieldId
+        +string sensorNodeId
+        +string category
+        +string valueDisplay
+        +number recordedAtMs
+        +number syncedAtMs
+    }
+
+    class CareDefault {
+        +string key
+        +number irrigationIntervalDays
+        +number targetSoilMoisturePct
+        +number chillHoursTarget
+        +string mapProvider
+        +number updatedByAdminAtMs
+    }
+
+    class MarketplaceListing {
+        +string userId
+        +string orchardFieldLocalId
+        +string title
+        +string variety
+        +string lotStage
+        +number availableKg
+        +number pricePerKg
+        +string currency
+        +string status
+    }
+
+    class WholesalerProfile {
+        +string userId
+        +string companyName
+        +string contactName
+        +string region
+        +boolean isProfileComplete
+    }
+
+    class MarketplaceThread {
+        +string listingId
+        +string buyRequestId
+        +string producerUserId
+        +string wholesalerUserId
+        +string subjectTitle
+        +number lastMessageAtMs
+    }
+
+    class ShopOrder {
+        +string userId
+        +string orderRef
+        +string paymentMode
+        +json items
+        +number totalUsd
+        +string status
+        +number createdAtMs
+    }
+
+    class LocalCachedRecord {
+        +string id
+        +string recordType
+        +string title
+        +number sizeKb
+        +number createdAtMs
+        +string syncStatus
+        +number syncedAtMs
+        +string orchardFieldId
+        +json payloadJson
+        +string payloadHash
+        +number retryCount
+        +string lastError
+        +string syncAttemptId
+        +number attemptStartedAtMs
+    }
+
+    class OfflineMapPackRecord {
+        +string fieldId
+        +string locationName
+        +string provider
+        +number centerLat
+        +number centerLng
+        +number tileCount
+        +json tilesJson
+        +number downloadedAtMs
+    }
+
+    class MarketplaceDraftRecord {
+        +string localDraftId
+        +string title
+        +string variety
+        +number availableKg
+        +json payloadJson
+        +json photoSlotsLocalJson
+        +string draftState
+        +number updatedAtMs
+    }
+
+    class OfflineSyncService {
+        +generateOfflineRecordId(prefix string) string
+        +computePayloadHash(payloadJson string) string
+        +isStrongConnectionForSync(quality string) boolean
+    }
+
+    class YoloService {
+        +isProductionModelReady(mode string) boolean
+        +calculateTreeYieldEstimate(quadrantCounts json, canopyDensity string) json
+    }
+
+    User "1" --> "0..*" OrchardField : owns_ADR001
+    User "1" --> "0..*" Tree : tracks
+    User "1" --> "0..*" HarvestBatch : logs
+    User "1" --> "0..*" YoloScan : captures
+    User "1" --> "0..*" CareLog : records
+    User "1" --> "0..*" TuyaSensorSnapshot : collects
+    User "1" --> "0..*" MarketplaceListing : publishes
+    User "1" --> "0..1" WholesalerProfile : maintains
+    User "1" --> "0..*" ShopOrder : places
+
+    OrchardField "1" --> "0..*" HarvestBatch : attributes
+    OrchardField "1" --> "0..*" YoloScan : samples
+    OrchardField "1" --> "0..*" CareLog : logs
+    OrchardField "1" --> "0..1" OfflineMapPackRecord : caches_ADR002
+    MarketplaceListing "1" --> "0..*" MarketplaceThread : opens
+    LocalCachedRecord "*" --> "1" OfflineSyncService : processed_by
+    MarketplaceDraftRecord "*" --> "0..1" MarketplaceListing : publishes_to
+    YoloScan "*" --> "1" YoloService : estimated_by

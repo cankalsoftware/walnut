@@ -1,0 +1,33 @@
+flowchart TD
+    subgraph MOBILE_CONTAINER["C4 L3: Mobile Offline & Vision Runtime (app/ + src/)"]
+        UI_ROUTES["Expo Router Screens (index / scanner / marketplace / care / settings / shop)"]
+        PROV["ConvexClerkProvider (Auth + Auto-Sync Loop + 14-Day Purge Trigger)"]
+        NET_GATE["networkQualityService (wifi / 5g / 4g Signal Gate - ADR-001)"]
+        SYNC_SM["offlineSyncService (FIFO Picker, 60s IN_FLIGHT Lease, FNV-1a Hash, Error Classifier)"]
+        SQLITE_DAO["sqliteCache (WAL v4: offline_cache, offline_map_packs, marketplace_drafts)"]
+        MAP_PROV["mapTileProviders (esri_satellite / openfreemap / osm_standard / opentopomap)"]
+        MAP_CACHE["offlineMapCacheService (Permissioned <= 18 Tiles/Field z15+z17)"]
+        YOLO_SVC["yoloService (calculateTreeYieldEstimate, CALIBRATION vs Ready Gate)"]
+        MANIFEST["weights/manifest.json (canopy / ground .tflite metadata & ready flag)"]
+    end
+
+    EXT_CONVEX_SYNC["convex/sync.ts (syncSingleOfflineRecord + by_user_and_local_record_id)"]
+    EXT_CONVEX_FIELDS["convex/orchardFields.ts + convex/careBroadcasts.ts"]
+    EXT_TILES["Free Map Tile Providers (Zero API Key - ADR-002)"]
+    EXT_PY["backend/server.py (FastAPI Export -> weights/manifest.json)"]
+
+    UI_ROUTES --> PROV
+    UI_ROUTES --> MAP_CACHE
+    UI_ROUTES --> YOLO_SVC
+    PROV --> NET_GATE
+    PROV --> SYNC_SM
+    NET_GATE -->|"wifi/4g/5g Allowed"| SYNC_SM
+    SYNC_SM <-->|"Atomic Claim / Ack / Quarantine / Purge"| SQLITE_DAO
+    MAP_CACHE --> MAP_PROV
+    MAP_CACHE <--> SQLITE_DAO
+    YOLO_SVC --> MANIFEST
+
+    SYNC_SM -->|"1-by-1 Mutation + JWT"| EXT_CONVEX_SYNC
+    PROV <-->|"Queries & Field Mutations"| EXT_CONVEX_FIELDS
+    MAP_CACHE -->|"Fetch Free Tiles"| EXT_TILES
+    EXT_PY -.->|"Updates Weights & Manifest"| MANIFEST

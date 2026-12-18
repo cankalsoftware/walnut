@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-18 — Architecture Diagrams Suite (C4/UML/ERD/BPMN/DFD) & YAML Contracts
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Migrated legacy `docs/diagram/` into `docs/architecture/diagrams/` (completing the full 13-diagram standalone `.mmd` suite across C4 Levels 1–3, UML Core Six, ERD, BPMN 2.0 swimlanes, DFD Trust Boundaries + CRISP-ML(Q) anonymisation gate, and Epic dependency roadmap) paired with OpenAPI `3.1.0` (`openapi.yaml`), AsyncAPI `3.1.0` (`asyncapi.yaml`), and ODCS `v3.2.0` (`walnut-ml-datasets.odcs.yaml`) contracts under `docs/architecture/contracts/`.
+- **Outcome / Next Step**: Registered `!docs/architecture/` in `.gitignore`, `.agents/rules/governance-and-workflow.md`, `AGENTS.md`, and `docs/ai-customizations-guide.md` with strict field-for-field parity across `07-uml-class.mmd`, `10-erd.mmd`, `convex/schema.ts`, `sqliteCache.ts`, and `docs/architecture/contracts/*.yaml`.
+- **Related**: `docs/architecture/diagrams/README.md`, `docs/architecture/contracts/README.md`, `.gitignore`, `.agents/rules/governance-and-workflow.md`
+
 ### 2026-12-16 — Feasibility Study, ISO 31000 SWOT Risk Register & Delivery Plan Added
 - **Type**: Decision
 - **Status**: Implemented

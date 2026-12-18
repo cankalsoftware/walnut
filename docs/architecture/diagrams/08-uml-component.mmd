@@ -1,0 +1,17 @@
+flowchart LR
+    C_MOBILE["<<component>>\nExpo Mobile App\n(app/ + src/)"]
+    C_SQLITE["<<component>>\nSQLite WAL v4 Store\n(sqliteCache.ts)"]
+    C_CONVEX["<<component>>\nConvex Cloud Backend\n(convex/)"]
+    C_WEB["<<component>>\nWeb Admin & ML Studio\n(web-app/src/)"]
+    C_WORKER["<<component>>\nFastAPI + YOLO Worker\n(backend/)"]
+    C_WEIGHTS["<<component>>\nExported Weights Bundle\n(weights/manifest.json)"]
+    C_MAPS["<<component>>\nFree Tile CDNs\n(Esri / OSM / OpenFreeMap)"]
+
+    C_MOBILE -->|"ILocalCache (WAL v4)"| C_SQLITE
+    C_MOBILE -->|"IOfflineSyncOutbox (asyncapi.yaml)"| C_CONVEX
+    C_MOBILE -->|"IFreeMapTiles (ADR-002)"| C_MAPS
+    C_MOBILE -->|"ICVModelManifest (walnut-ml-datasets.odcs.yaml)"| C_WEIGHTS
+
+    C_WEB -->|"IAdminMutations (Clerk JWT)"| C_CONVEX
+    C_WEB -->|"IAdminMlWorkerApi (openapi.yaml)"| C_WORKER
+    C_WORKER -->|"IMlDatasetAndExport (walnut-ml-datasets.odcs.yaml)"| C_WEIGHTS

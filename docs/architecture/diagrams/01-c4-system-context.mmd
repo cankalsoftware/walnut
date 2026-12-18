@@ -1,0 +1,32 @@
+flowchart LR
+    U_GROWER["Walnut Grower / Producer (Mobile App)"] -->|"Map Fields, Care Logs, Harvest Batches"| MOBILE
+    U_BUYER["Wholesale Walnut Buyer (Directory / B2B)"] -->|"Browse Lots, Send Quotes & Direct Inquiry"| MOBILE
+    U_ADMIN["Platform & ML Admin (Web Portal)"] -->|"Manage Care Broadcasts, Datasets & YOLO Training"| WEB_ADMIN
+
+    subgraph SYS["WalnutIQ 4-Tier Platform"]
+        MOBILE["Expo Mobile App (Offline-First SQLite WAL + Camera)"]
+        CONVEX["Convex Real-Time Cloud Backend"]
+        WEB_ADMIN["Web Admin & ML Studio (walnut.pinarlik.com)"]
+        ML_WORKER["Python FastAPI + Ultralytics YOLO Worker"]
+    end
+
+    MOBILE <-->|"Sequential 1-by-1 Sync & Real-Time Queries"| CONVEX
+    WEB_ADMIN <-->|"Admin Mutations & Moderation"| CONVEX
+    WEB_ADMIN <-->|"HTTP API + ADMIN_WORKER_TOKEN"| ML_WORKER
+    ML_WORKER -->|"Exported .tflite Weights + manifest.json"| MOBILE
+
+    MOBILE <-->|"JWT Auth (Google / Email / Phone)"| EXT_CLERK["Clerk Authentication (JWT / OAuth / Email)"]
+    CONVEX -->|"JWT Verification (auth.config.ts)"| EXT_CLERK
+    WEB_ADMIN <-->|"Admin Session Auth"| EXT_CLERK
+
+    MOBILE -->|"Tile Requests & Offline Packs (<= 18 Tiles/Field)"| EXT_MAPS["Free Map Tiles (Esri / OSM / OpenFreeMap / OpenTopoMap - ADR-002)"]
+    ML_WORKER -->|"Scrape & Dataset Import"| EXT_HF["Hugging Face & Web Image Sources (WalnutData / Scraper)"]
+    MOBILE -->|"Closed Testing & Distribution"| EXT_PLAY["Google Play Store (Closed Testing / Distribution)"]
+
+    subgraph FENCE["Won't Have - Phase 1 Negative Scope Fence (ADR-003)"]
+        NF_PAY["No In-App Payment Escrow / Funds Custody"]
+        NF_IOT["No Live Drone / Multispectral / IoT Valve Actuation"]
+        NF_AUCTION["No Multi-Currency Wholesale Auction Engine"]
+    end
+
+    SYS -.->|"Blocked in Phase 1"| FENCE

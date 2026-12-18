@@ -1,0 +1,709 @@
+openapi: 3.1.0
+info:
+  title: WalnutIQ Background ML & Dataset Admin API
+  version: 1.1.0
+  description: >-
+    Synchronous HTTP interface exposed by backend/server.py for the Web Admin &
+    ML Studio (walnut.pinarlik.com), governing web scraping, zero-shot CLIP
+    curation, labeling split setup, Hugging Face WalnutData import, YOLO8/11/26
+    training, and fail-hard mobile .tflite export (ADR-002 / ADR-003).
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local ML worker (loopback)
+  - url: http://localhost:8000
+    description: Local ML worker (localhost)
+security:
+  - AdminHeaderToken: []
+  - WorkerHeaderToken: []
+  - BearerAuth: []
+components:
+  securitySchemes:
+    AdminHeaderToken:
+      type: apiKey
+      in: header
+      name: x-admin-token
+    WorkerHeaderToken:
+      type: apiKey
+      in: header
+      name: x-worker-token
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    UnauthorizedError:
+      type: object
+      additionalProperties: false
+      required: [detail]
+      properties:
+        detail:
+          type: string
+    StartedJobResponse:
+      type: object
+      additionalProperties: false
+      required: [started]
+      properties:
+        started:
+          type: boolean
+        outputDir:
+          type: string
+    StopJobResponse:
+      type: object
+      additionalProperties: false
+      required: [stopped]
+      properties:
+        stopped:
+          type: boolean
+        message:
+          type: string
+    ScrapeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        target:
+          type: string
+          default: all
+        engine:
+          type: string
+          default: all
+        max_per_query:
+          type: integer
+          minimum: 1
+          default: 40
+        max_total:
+          type: integer
+          minimum: 1
+          default: 40
+        output_dir:
+          type: string
+          default: ""
+        selected_queries:
+          type:
+            - array
+            - "null"
+          items:
+            type: string
+    ClipFilterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        target:
+          type: string
+          enum: [all, ground, canopy]
+          default: all
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.28
+        export_yolo_cls:
+          type: boolean
+          default: false
+        input_dir:
+          type:
+            - string
+            - "null"
+    LabelingActionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum: [setup_classes, finalize_splits, launch_labelimg]
+          default: setup_classes
+        target_folder:
+          type: string
+          enum: [all, ground, canopy]
+          default: all
+        train_ratio:
+          type: number
+          minimum: 0.5
+          maximum: 0.95
+          default: 0.80
+        val_ratio:
+          type: number
+          minimum: 0.05
+          maximum: 0.5
+          default: 0.15
+        test_ratio:
+          type: number
+          minimum: 0.0
+          maximum: 0.5
+          default: 0.05
+        seed:
+          type: integer
+          default: 42
+    ImportWalnutDataRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        source_path:
+          type: string
+          default: ""
+        download_hf:
+          type: boolean
+          default: false
+        remap_mode:
+          type: string
+          default: unified
+        max_samples:
+          type: integer
+          minimum: 1
+          default: 3000
+    TrainYoloRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum: [canopy, ground, classify]
+          default: canopy
+        arch:
+          type: string
+          enum: [yolov8, yolo11, yolo26]
+          default: yolo11
+        size:
+          oneOf:
+            - type: string
+              enum: [n, s, m]
+            - type: "null"
+        weights:
+          type:
+            - string
+            - "null"
+        data_yaml:
+          type:
+            - string
+            - "null"
+        epochs:
+          type: integer
+          minimum: 1
+          default: 50
+        patience:
+          type: integer
+          minimum: 1
+          default: 20
+        batch:
+          type: integer
+          minimum: 1
+          default: 16
+        nbs:
+          type: integer
+          minimum: 1
+          default: 64
+        imgsz:
+          type: integer
+          minimum: 64
+          default: 640
+        freeze:
+          type: integer
+          minimum: 0
+          default: 0
+        device:
+          type: string
+          default: auto
+        workers:
+          type: integer
+          minimum: 0
+          default: 4
+        optimizer:
+          type: string
+          default: auto
+        lr0:
+          type:
+            - number
+            - "null"
+        amp:
+          type: boolean
+          default: true
+        cache:
+          type: string
+          enum: [false, ram, disk]
+          default: "false"
+        augment_preset:
+          type: string
+          default: orchard_default
+        smoke_test:
+          type: boolean
+          default: false
+    ExportWeightsRequest:
+      type: object
+      additionalProperties: false
+      required: [weights]
+      properties:
+        mode:
+          type: string
+          enum: [canopy, ground]
+          default: canopy
+        weights:
+          type: string
+          minLength: 1
+        format:
+          type: string
+          enum: [tflite, onnx, pt_only]
+          default: tflite
+        imgsz:
+          type: integer
+          minimum: 64
+          default: 640
+    DatasetCheckResponse:
+      type: object
+      required: [mode, status, dataYaml, datasetPath, splits, integrity, classBalance, messages]
+      properties:
+        mode:
+          type: string
+          enum: [canopy, ground, classify]
+        status:
+          type: string
+          enum: [PASS, WARN, BLOCK]
+        dataYaml:
+          type: string
+        datasetPath:
+          type: string
+        splits:
+          type: object
+          required: [trainImages, valImages, testImages, trainPct, valPct, testPct]
+          properties:
+            trainImages:
+              type: integer
+            valImages:
+              type: integer
+            testImages:
+              type: integer
+            trainPct:
+              type: number
+            valPct:
+              type: number
+            testPct:
+              type: number
+        integrity:
+          type: object
+          required:
+            - totalImages
+            - labeledImages
+            - backgroundImages
+            - backgroundPct
+            - missingLabelsCount
+            - orphanLabelsCount
+            - corruptImagesCount
+            - invalidLabelLinesCount
+          properties:
+            totalImages:
+              type: integer
+            labeledImages:
+              type: integer
+            backgroundImages:
+              type: integer
+            backgroundPct:
+              type: number
+            missingLabelsCount:
+              type: integer
+            orphanLabelsCount:
+              type: integer
+            corruptImagesCount:
+              type: integer
+            corruptImages:
+              type: array
+              items:
+                type: string
+            invalidLabelLinesCount:
+              type: integer
+            invalidLabelLines:
+              type: array
+              items:
+                type: string
+        classBalance:
+          type: array
+          items:
+            type: object
+            required: [classId, name, boxes]
+            properties:
+              classId:
+                type: integer
+              name:
+                type: string
+              boxes:
+                type: integer
+        messages:
+          type: array
+          items:
+            type: object
+            required: [level, text]
+            properties:
+              level:
+                type: string
+              text:
+                type: string
+    PipelineStatusResponse:
+      type: object
+      required: [job, counts, defaultDownloadsDir, activeScrapeDir, weightsManifest]
+      properties:
+        job:
+          type: object
+          required: [activeJob, status, startedAt, finishedAt, lastBestWeights, logs]
+          properties:
+            activeJob:
+              type:
+                - string
+                - "null"
+            status:
+              type: string
+              enum: [IDLE, RUNNING, COMPLETED, FAILED, STOPPED]
+            startedAt:
+              type:
+                - string
+                - "null"
+            finishedAt:
+              type:
+                - string
+                - "null"
+            lastBestWeights:
+              type:
+                - string
+                - "null"
+            logs:
+              type: array
+              items:
+                type: string
+        counts:
+          type: object
+        defaultDownloadsDir:
+          type: string
+        activeScrapeDir:
+          type: string
+        weightsManifest:
+          type: object
+    SystemCapabilitiesResponse:
+      type: object
+      required: [os, pythonVersion, cpu, memory, disk, accelerator, packages, machineTier, recommendedDefaults]
+      properties:
+        os:
+          type: string
+        pythonVersion:
+          type: string
+        cpu:
+          type: object
+        memory:
+          type: object
+        disk:
+          type: object
+        accelerator:
+          type: object
+        packages:
+          type: object
+        machineTier:
+          type: string
+          enum: [high_gpu, mid_gpu, entry_gpu_or_mps, cpu_only]
+        recommendedDefaults:
+          type: object
+    DirectoryListResponse:
+      type: object
+      required: [currentPath, parentPath, dirs, shortcuts]
+      properties:
+        currentPath:
+          type: string
+        parentPath:
+          type:
+            - string
+            - "null"
+        dirs:
+          type: array
+          items:
+            type: object
+            required: [name, path]
+            properties:
+              name:
+                type: string
+              path:
+                type: string
+        shortcuts:
+          type: array
+          items:
+            type: object
+            required: [label, path]
+            properties:
+              label:
+                type: string
+              path:
+                type: string
+paths:
+  /api/status:
+    get:
+      summary: Get active ML pipeline job state, folder counts, and weights manifest
+      responses:
+        "200":
+          description: Current worker job status, dataset counts, and weights/manifest.json snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineStatusResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/system/capabilities:
+    get:
+      summary: Inspect local CPU, RAM, GPU/CUDA/MPS, and supported YOLO architectures
+      parameters:
+        - name: refresh
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Machine tier and recommended Tab 5 training defaults
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemCapabilitiesResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/training/dataset-check:
+    get:
+      summary: Validate YOLO dataset splits, corrupt images, label integrity, and class balance
+      parameters:
+        - name: mode
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [canopy, ground, classify]
+            default: canopy
+        - name: data_yaml
+          in: query
+          required: false
+          schema:
+            type: string
+            default: ""
+      responses:
+        "200":
+          description: Dataset validation report (PASS / WARN / BLOCK)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetCheckResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/stop:
+    post:
+      summary: Terminate the currently running background Python ML process
+      responses:
+        "200":
+          description: Stop request outcome
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StopJobResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/scrape:
+    post:
+      summary: Launch Tab 1 multi-engine orchard image scraping job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScrapeRequest"
+      responses:
+        "200":
+          description: Scrape background job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/clip-filter:
+    post:
+      summary: Launch Tab 2 zero-shot CLIP filtering and walnut classification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClipFilterRequest"
+      responses:
+        "200":
+          description: CLIP filter job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/labeling:
+    post:
+      summary: Setup YOLO classes.txt, launch labelImg, or finalize train/val/test splits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelingActionRequest"
+      responses:
+        "200":
+          description: Labeling action job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "400":
+          description: Invalid split ratios (must sum to 1.0 with train >= 0.50 and val >= 0.05)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "500":
+          description: labelImg binary not installed on local workstation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/import-walnutdata:
+    post:
+      summary: Import and remap 1wuming/WalnutData dataset from Hugging Face or local folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportWalnutDataRequest"
+      responses:
+        "200":
+          description: WalnutData import job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/train:
+    post:
+      summary: Launch Tab 5 local YOLO training (YOLOv8, YOLO11, or YOLO26) or smoke test
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrainYoloRequest"
+      responses:
+        "200":
+          description: Training job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/train-yolo11:
+    post:
+      deprecated: true
+      summary: Legacy alias for /api/jobs/train
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrainYoloRequest"
+      responses:
+        "200":
+          description: Training job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/jobs/export-weights:
+    post:
+      summary: Fail-hard export of trained canopy or ground weights (.tflite / .onnx) and weights/manifest.json update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportWeightsRequest"
+      responses:
+        "200":
+          description: Export job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJobResponse"
+        "400":
+          description: Invalid mode (must be canopy or ground)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+  /api/fs/list:
+    get:
+      summary: Browse local filesystem folders for scrape output and dataset import paths
+      parameters:
+        - name: path
+          in: query
+          required: false
+          schema:
+            type: string
+            default: ""
+      responses:
+        "200":
+          description: Directory children and platform shortcuts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryListResponse"
+        "401":
+          description: Missing or invalid ADMIN_WORKER_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"

@@ -1,0 +1,41 @@
+flowchart TD
+    subgraph PHONE_NODE["<<device>> Rural Android / iOS Field Phone"]
+        APP_EXPO["WalnutIQ Mobile App (Expo 57 / React Native 0.86)"]
+        DB_SQLITE["Local SQLite WAL v4 + TFLite Weights Asset Bundle"]
+    end
+
+    subgraph VERCEL_NODE["<<executionEnvironment>> Web Hosting (walnut.pinarlik.com)"]
+        WEB_VITE["React 18 + Vite Admin & ML Studio SPA"]
+    end
+
+    subgraph CONVEX_NODE["<<executionEnvironment>> Convex Managed Cloud"]
+        CONVEX_FN["Queries & Mutations (sync.ts / orchardFields.ts / careBroadcasts.ts)"]
+        CONVEX_DB["Document DB + _storage Media Blobs"]
+    end
+
+    subgraph WORKER_NODE["<<device>> Admin Local GPU / Colab Training Host"]
+        FASTAPI["FastAPI Worker (backend/server.py :8000)"]
+        YOLO_RUN["Ultralytics YOLO8/11/26 + CLIP + Dataset Storage"]
+    end
+
+    subgraph EXT_NODE["<<external>> Managed Auth, Tile & Dataset Providers"]
+        CLERK_SVC["Clerk Auth JWKS & Session Provider"]
+        TILE_CDN["Free Tile Providers (Esri / OSM / OpenFreeMap / OpenTopoMap)"]
+        HF_REPO["Hugging Face (1wuming/WalnutData) & Web Image Sources"]
+    end
+
+    APP_EXPO <-->|"Local IPC"| DB_SQLITE
+    APP_EXPO -->|"HTTPS / TLS + Clerk JWT (1-by-1 Sync)"| CONVEX_FN
+    APP_EXPO <-->|"HTTPS OAuth / Email / JWT"| CLERK_SVC
+    APP_EXPO -->|"HTTPS Tile Requests (Zero API Key)"| TILE_CDN
+
+    WEB_VITE <-->|"HTTPS + Clerk JWT"| CONVEX_FN
+    WEB_VITE <-->|"HTTPS + ADMIN_WORKER_TOKEN"| FASTAPI
+    WEB_VITE <-->|"HTTPS Admin Session"| CLERK_SVC
+
+    CONVEX_FN <--> CONVEX_DB
+    CONVEX_FN -->|"JWKS Verification"| CLERK_SVC
+
+    FASTAPI --> YOLO_RUN
+    YOLO_RUN -->|"HTTPS Dataset Pull"| HF_REPO
+    YOLO_RUN -.->|"Git / Build Bundle .tflite + manifest.json"| DB_SQLITE

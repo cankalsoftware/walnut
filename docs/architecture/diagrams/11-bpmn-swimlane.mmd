@@ -1,0 +1,29 @@
+flowchart LR
+    subgraph LANE_GROWER["Lane 1: Walnut Grower (Field / Offline)"]
+        G_START(("Start")) --> G_FIELD["Create Orchard Field & Cache Free Map Pack"]
+        G_FIELD --> G_HARV["Log Harvest Batch or Scan Walnut Canopy"]
+        G_HARV --> G_REVIEW["Resolve Quarantined Row if Flagged"]
+    end
+
+    subgraph LANE_CLOUD["Lane 2: Mobile Queue & Convex Cloud (ADR-001)"]
+        C_WAL["Store PENDING_UPLOAD in SQLite WAL"] --> C_GATE{"wifi / 4g / 5g?"}
+        C_GATE -->|"Yes"| C_SYNC["syncSingleOfflineRecord 1-by-1 FIFO + Ownership Check"]
+        C_SYNC --> C_ACK{"Valid Owner?"}
+        C_ACK -->|"Yes"| C_DONE["Mark SYNCED + Purge >14d Later"]
+        C_ACK -->|"OWNERSHIP_REJECTED"| C_FAIL["Quarantine NEEDS_REVIEW"]
+    end
+
+    subgraph LANE_ADMIN["Lane 3: Platform & ML Admin (Web Studio + FastAPI)"]
+        A_PREP["Scrape / CLIP Filter / Label / Import WalnutData"] --> A_CHECK["GET /api/training/dataset-check (PASS / WARN)"]
+        A_CHECK --> A_TRAIN["POST /api/jobs/train (YOLO8/11/26)"]
+        A_TRAIN --> A_EXP["POST /api/jobs/export-weights (.tflite + manifest.json)"]
+    end
+
+    subgraph LANE_BUYER["Lane 4: Wholesale Buyer (Directory & Inquiry)"]
+        B_DIR["Browse Verified Opt-In Grower Lots (EP-05)"] --> B_INQ["Send Direct Contact / Sample Inquiry"]
+    end
+
+    G_HARV --> C_WAL
+    C_FAIL --> G_REVIEW
+    C_DONE -->|"Published Opt-In Lot"| B_DIR
+    A_EXP -.->|"Ships Verified .tflite Bundle"| G_HARV

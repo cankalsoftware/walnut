@@ -1,0 +1,36 @@
+flowchart TD
+    subgraph EXT_ZONE["Trust Boundary 0: Untrusted External & Field Device Zone"]
+        E_GROWER["Field Grower Device & Offline Camera"]
+        E_BUYER["Wholesale Buyer Client"]
+        E_WEB["Web Scraper / Hugging Face Sources"]
+    end
+
+    subgraph EDGE_ZONE["Trust Boundary 1: Auth, Signal Gate & Worker Token Zone"]
+        B1_CLERK["Clerk JWT Verification (convex/auth.config.ts)"]
+        B1_NET["networkQualityService Gate (wifi / 4g / 5g)"]
+        B1_WORKER["FastAPI ADMIN_WORKER_TOKEN Middleware + CORS"]
+    end
+
+    subgraph PII_ZONE["Trust Boundary 2: PII & Single-Grower Tenant Isolation Zone"]
+        D_USERS[("users & wholesalerProfiles (Opt-In Contact Flags, UK GDPR Erasure)")]
+        D_FIELDS[("orchardFields + harvestBatches (by_local_field_id Single-Grower Lock - ADR-001)")]
+        D_SHOP[("shopOrders (Server SKU Pricing + Zero Card Custody - ADR-002 / ADR-003)")]
+    end
+
+    subgraph ML_GATE["Trust Boundary 3: CRISP-ML(Q) Anonymisation & Dataset Isolation Gate"]
+        P_REDACT["Strip Grower PII / EXIF GPS & Run 2_clip_filter_and_classify.py"]
+        P_CHK["GET /api/training/dataset-check Integrity & Class Balance Check"]
+        D_ML[("Isolated walnut_canopy / walnut_ground Datasets + weights/manifest.json")]
+    end
+
+    E_GROWER -->|"1. Harvest Batch + Field Data (TLS)"| B1_NET
+    B1_NET -->|"2. Strong Signal Only"| B1_CLERK
+    E_BUYER -->|"3. Read-Only Buyer Query (TLS)"| B1_CLERK
+    B1_CLERK -->|"4. Authenticated Tenant Write"| D_FIELDS
+    B1_CLERK -->|"5. Opt-In Contact Filtering"| D_USERS
+    B1_CLERK -->|"6. Server-Validated Order"| D_SHOP
+    E_WEB -->|"7. Raw Public Images"| B1_WORKER
+    B1_WORKER -->|"8. Authorized Admin Pipeline"| P_REDACT
+    D_FIELDS -.->|"9. Non-PII Yield Calibration Metrics Only"| P_REDACT
+    P_REDACT --> P_CHK
+    P_CHK -->|"10. PASS Clean Split (walnut-ml-datasets.odcs.yaml)"| D_ML

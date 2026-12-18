@@ -1,0 +1,192 @@
+erDiagram
+    USERS {
+        string clerkId PK
+        string role
+        string accountType
+        string displayName
+        string region
+        string themePreference
+        number createdAtMs
+    }
+
+    ORCHARD_FIELDS {
+        string localFieldId PK
+        string userId FK
+        string name
+        string variety
+        number treeCount
+        number areaHectares
+        string canopyDensity
+        number seasonYear
+        json quadrants
+        number updatedAtMs
+    }
+
+    TREES {
+        string localTreeId PK
+        string userId FK
+        string name
+        string variety
+        number plantedYear
+        string canopyDensity
+        number estimatedWeightKg
+    }
+
+    HARVEST_BATCHES {
+        string localRecordId PK
+        string userId FK
+        string orchardFieldId FK
+        string lotCode
+        string variety
+        number weightKg
+        number moisturePct
+        number hullSplitPct
+        string payloadHash
+        number capturedAtMs
+        number syncedAtMs
+    }
+
+    YOLO_SCANS {
+        string localRecordId PK
+        string userId FK
+        string treeId
+        string orchardFieldId FK
+        string mode
+        number detectedCount
+        number hullSplitCount
+        number estimatedTotalNuts
+        number estimatedWeightKg
+        number avgDiameterMm
+        number capturedAtMs
+        number syncedAtMs
+    }
+
+    CARE_LOGS {
+        string localRecordId PK
+        string userId FK
+        string orchardFieldId FK
+        string category
+        string title
+        boolean completed
+        number loggedAtMs
+        number syncedAtMs
+    }
+
+    TUYA_SENSOR_SNAPSHOTS {
+        string localRecordId PK
+        string userId FK
+        string orchardFieldId FK
+        string sensorNodeId
+        string category
+        string valueDisplay
+        number recordedAtMs
+        number syncedAtMs
+    }
+
+    CARE_DEFAULTS {
+        string key PK
+        number irrigationIntervalDays
+        number targetSoilMoisturePct
+        number chillHoursTarget
+        string mapProvider
+        number updatedByAdminAtMs
+    }
+
+    MARKETPLACE_LISTINGS {
+        string userId FK
+        string orchardFieldLocalId FK
+        string title
+        string variety
+        string lotStage
+        number availableKg
+        number pricePerKg
+        string currency
+        string status
+    }
+
+    WHOLESALER_PROFILES {
+        string userId FK
+        string companyName
+        string contactName
+        string region
+        boolean isProfileComplete
+    }
+
+    MARKETPLACE_THREADS {
+        string listingId FK
+        string buyRequestId FK
+        string producerUserId FK
+        string wholesalerUserId FK
+        string subjectTitle
+        number lastMessageAtMs
+    }
+
+    SHOP_ORDERS {
+        string userId FK
+        string orderRef
+        string paymentMode
+        json items
+        number totalUsd
+        string status
+        number createdAtMs
+    }
+
+    SQLITE_OFFLINE_CACHE {
+        string id PK
+        string recordType
+        string title
+        number sizeKb
+        number createdAtMs
+        string syncStatus
+        number syncedAtMs
+        string orchardFieldId
+        json payloadJson
+        string payloadHash
+        number retryCount
+        string lastError
+        string syncAttemptId
+        number attemptStartedAtMs
+    }
+
+    SQLITE_OFFLINE_MAP_PACKS {
+        string fieldId PK
+        string locationName
+        string provider
+        number centerLat
+        number centerLng
+        number tileCount
+        json tilesJson
+        number downloadedAtMs
+    }
+
+    SQLITE_MARKETPLACE_DRAFTS {
+        string localDraftId PK
+        string title
+        string variety
+        number availableKg
+        json payloadJson
+        json photoSlotsLocalJson
+        string draftState
+        number updatedAtMs
+    }
+
+    USERS ||--o{ ORCHARD_FIELDS : "single_grower_owns_ADR001"
+    USERS ||--o{ TREES : "tracks"
+    USERS ||--o{ HARVEST_BATCHES : "logs"
+    USERS ||--o{ YOLO_SCANS : "captures"
+    USERS ||--o{ CARE_LOGS : "records"
+    USERS ||--o{ TUYA_SENSOR_SNAPSHOTS : "collects"
+    USERS ||--o{ MARKETPLACE_LISTINGS : "publishes"
+    USERS ||--o| WHOLESALER_PROFILES : "maintains"
+    USERS ||--o{ SHOP_ORDERS : "places"
+
+    ORCHARD_FIELDS ||--o{ HARVEST_BATCHES : "attributes_yield"
+    ORCHARD_FIELDS ||--o{ YOLO_SCANS : "samples_canopy_ground"
+    ORCHARD_FIELDS ||--o{ CARE_LOGS : "schedules_care"
+    ORCHARD_FIELDS ||--o| SQLITE_OFFLINE_MAP_PACKS : "caches_tiles_ADR002"
+
+    MARKETPLACE_LISTINGS ||--o{ MARKETPLACE_THREADS : "opens_inquiry"
+    SQLITE_OFFLINE_CACHE }o--|| HARVEST_BATCHES : "syncs_1by1_FIFO"
+    SQLITE_OFFLINE_CACHE }o--|| YOLO_SCANS : "syncs_1by1_FIFO"
+    SQLITE_OFFLINE_CACHE }o--|| CARE_LOGS : "syncs_1by1_FIFO"
+    SQLITE_MARKETPLACE_DRAFTS }o--|| MARKETPLACE_LISTINGS : "publishes_to"

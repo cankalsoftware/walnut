@@ -1,0 +1,30 @@
+flowchart LR
+    ACT_GROWER(["Walnut Grower / Producer"])
+    ACT_BUYER(["Wholesale Walnut Buyer"])
+    ACT_ADMIN(["Platform & ML Admin"])
+
+    subgraph SYS_UC["WalnutIQ Use Case Boundary (EPIC-01 to EPIC-07)"]
+        UC01(("UC-01: Map Orchard Field & Download Free Offline Tile Pack (US-003)"))
+        UC02(("UC-02: Log Seasonal Care & View Care Broadcasts (US-004)"))
+        UC03(("UC-03: Capture Harvest Batch & YOLO Scans Offline (US-007)"))
+        UC04(("UC-04: Enforce Strong-Signal 1-by-1 FIFO Sync & Ownership Lock (US-007 / US-008)"))
+        UC05(("UC-05: Calibration Camera & On-Device TFLite Walnut Count (US-005)"))
+        UC06(("UC-06: Read-Only Buyer Directory & Lot Inquiry (US-009 / EP-05)"))
+        UC07(("UC-07: Curate Datasets, Run Local YOLO8/11/26 & Export TFLite (US-006 / US-011)"))
+        UC08(("UC-08: Moderate UGC & Manage Care Defaults / Shop Catalog (US-012 / US-013)"))
+    end
+
+    ACT_GROWER --- UC01
+    ACT_GROWER --- UC02
+    ACT_GROWER --- UC03
+    ACT_GROWER --- UC05
+    ACT_GROWER --- UC06
+
+    ACT_BUYER --- UC06
+
+    ACT_ADMIN --- UC07
+    ACT_ADMIN --- UC08
+
+    UC03 -.->|"include"| UC04
+    UC05 -.->|"extend"| UC03
+    UC07 -.->|"extend"| UC05
