@@ -1,0 +1,576 @@
+{
+  "$description": "WalnutIQ: Tree Care & AI Count W3C Design Tokens mirroring src/theme/colors.ts (LightColors & DarkColors) verbatim for cross-platform parity between Expo mobile and Web Admin/Portal.",
+  "color": {
+    "light": {
+      "walnutGreen": {
+        "50": {
+          "$value": "#F4F8F1",
+          "$type": "color",
+          "$description": "Orchard Mist main light canvas background reducing midday sunlight glare.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.50" }
+        },
+        "100": {
+          "$value": "#E6F0E0",
+          "$type": "color",
+          "$description": "Soft Husk elevated surface and subtle card header fill.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.100" }
+        },
+        "200": {
+          "$value": "#CFE3C4",
+          "$type": "color",
+          "$description": "Signature Light Walnut Green tint for active pills, badges, and tab bar borders.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.200" }
+        },
+        "300": {
+          "$value": "#A8CC96",
+          "$type": "color",
+          "$description": "Spring Leaf border and subtle divider tone.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.300" }
+        },
+        "400": {
+          "$value": "#88B574",
+          "$type": "color",
+          "$description": "Mid Husk supporting green accent.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.400" }
+        },
+        "500": {
+          "$value": "#6B9E58",
+          "$type": "color",
+          "$description": "Primary Walnut Canopy action color for buttons, active tabs, and progress rings.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.500" }
+        },
+        "600": {
+          "$value": "#538442",
+          "$type": "color",
+          "$description": "Pressed/hover primary green accent.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.600" }
+        },
+        "700": {
+          "$value": "#3E6B30",
+          "$type": "color",
+          "$description": "Deep Grove high-contrast badge and active tab tint.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.700" }
+        },
+        "800": {
+          "$value": "#294A1F",
+          "$type": "color",
+          "$description": "Canopy Shadow dark interactive and focus ring tone on light surfaces.",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.800" }
+        },
+        "900": {
+          "$value": "#1A2616",
+          "$type": "color",
+          "$description": "Deep Bark Charcoal primary text (WCAG AAA on Orchard Mist).",
+          "$extensions": { "tsPath": "LightColors.walnutGreen.900" }
+        }
+      },
+      "walnutShell": {
+        "50": {
+          "$value": "#FBF7F2",
+          "$type": "color",
+          "$description": "Subtle warm shell card canvas.",
+          "$extensions": { "tsPath": "LightColors.walnutShell.50" }
+        },
+        "100": {
+          "$value": "#F5EBE0",
+          "$type": "color",
+          "$description": "Warm Kernel Parchment tint for harvest and winter cards.",
+          "$extensions": { "tsPath": "LightColors.walnutShell.100" }
+        },
+        "200": {
+          "$value": "#E6D0B8",
+          "$type": "color",
+          "$description": "Warm shell border tone.",
+          "$extensions": { "tsPath": "LightColors.walnutShell.200" }
+        },
+        "500": {
+          "$value": "#8C5A32",
+          "$type": "color",
+          "$description": "Roasted Walnut Shell secondary brand accent.",
+          "$extensions": { "tsPath": "LightColors.walnutShell.500" }
+        },
+        "700": {
+          "$value": "#5C381B",
+          "$type": "color",
+          "$description": "Heartwood high-contrast text on warm shell surfaces.",
+          "$extensions": { "tsPath": "LightColors.walnutShell.700" }
+        }
+      },
+      "visionHud": {
+        "glassBg": {
+          "$value": "rgba(17, 24, 15, 0.80)",
+          "$type": "color",
+          "$description": "Translucent dark backdrop for camera HUD overlays.",
+          "$extensions": { "tsPath": "LightColors.visionHud.glassBg" }
+        },
+        "glassBorder": {
+          "$value": "rgba(207, 227, 196, 0.28)",
+          "$type": "color",
+          "$description": "Subtle light walnut green HUD glass border.",
+          "$extensions": { "tsPath": "LightColors.visionHud.glassBorder" }
+        },
+        "canopyHealthy": {
+          "$value": "#00E676",
+          "$type": "color",
+          "$description": "Electric Emerald bounding box for healthy green canopy walnuts.",
+          "$extensions": { "tsPath": "LightColors.visionHud.canopyHealthy" }
+        },
+        "canopyHullSplit": {
+          "$value": "#FFAB00",
+          "$type": "color",
+          "$description": "Amber Gold bounding box for split-hull harvest-ready walnuts and low-confidence alerts.",
+          "$extensions": { "tsPath": "LightColors.visionHud.canopyHullSplit" }
+        },
+        "canopyBlight": {
+          "$value": "#FF5252",
+          "$type": "color",
+          "$description": "Coral Red bounding box for blighted or damaged nuts.",
+          "$extensions": { "tsPath": "LightColors.visionHud.canopyBlight" }
+        },
+        "groundClean": {
+          "$value": "#CCFF00",
+          "$type": "color",
+          "$description": "High-visibility Harvest Lime for fallen walnuts on brown leaves/soil and dark focus rings.",
+          "$extensions": { "tsPath": "LightColors.visionHud.groundClean" }
+        },
+        "groundInHull": {
+          "$value": "#FFD600",
+          "$type": "color",
+          "$description": "Bright Gold for fallen walnuts still inside hulls.",
+          "$extensions": { "tsPath": "LightColors.visionHud.groundInHull" }
+        }
+      },
+      "careCategory": {
+        "pruning": {
+          "$value": "#8C5A32",
+          "$type": "color",
+          "$description": "Walnut Wood Brown semantic color for pruning tasks.",
+          "$extensions": { "tsPath": "LightColors.careCategory.pruning" }
+        },
+        "watering": {
+          "$value": "#0288D1",
+          "$type": "color",
+          "$description": "Irrigation Blue semantic color for watering tasks.",
+          "$extensions": { "tsPath": "LightColors.careCategory.watering" }
+        },
+        "feeding": {
+          "$value": "#558B2F",
+          "$type": "color",
+          "$description": "Nutrient Green semantic color for fertilization tasks.",
+          "$extensions": { "tsPath": "LightColors.careCategory.feeding" }
+        },
+        "harvest": {
+          "$value": "#E65100",
+          "$type": "color",
+          "$description": "Autumn Amber semantic color for harvest tasks and offline/low-confidence warnings.",
+          "$extensions": { "tsPath": "LightColors.careCategory.harvest" }
+        },
+        "winter": {
+          "$value": "#455A64",
+          "$type": "color",
+          "$description": "Frost Slate semantic color for winter dormancy care.",
+          "$extensions": { "tsPath": "LightColors.careCategory.winter" }
+        }
+      },
+      "surface": {
+        "canvas": {
+          "$value": "#F4F8F1",
+          "$type": "color",
+          "$description": "Primary light mode screen canvas.",
+          "$extensions": { "tsPath": "LightColors.surface.canvas" }
+        },
+        "card": {
+          "$value": "#FFFFFF",
+          "$type": "color",
+          "$description": "Primary elevated light mode card surface.",
+          "$extensions": { "tsPath": "LightColors.surface.card" }
+        },
+        "cardTinted": {
+          "$value": "#EBF3E6",
+          "$type": "color",
+          "$description": "Tinted light mode callout card surface.",
+          "$extensions": { "tsPath": "LightColors.surface.cardTinted" }
+        },
+        "border": {
+          "$value": "#D5E5CC",
+          "$type": "color",
+          "$description": "Default light mode hairline border.",
+          "$extensions": { "tsPath": "LightColors.surface.border" }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#1A2616",
+          "$type": "color",
+          "$description": "Primary high-contrast light mode text.",
+          "$extensions": { "tsPath": "LightColors.text.primary" }
+        },
+        "secondary": {
+          "$value": "#4E6147",
+          "$type": "color",
+          "$description": "Secondary supporting light mode text.",
+          "$extensions": { "tsPath": "LightColors.text.secondary" }
+        },
+        "muted": {
+          "$value": "#76896F",
+          "$type": "color",
+          "$description": "Muted caption and inactive icon text (light mode).",
+          "$extensions": { "tsPath": "LightColors.text.muted" }
+        },
+        "onPrimary": {
+          "$value": "#FFFFFF",
+          "$type": "color",
+          "$description": "Foreground text on solid primary green action controls.",
+          "$extensions": { "tsPath": "LightColors.text.onPrimary" }
+        }
+      },
+      "status": {
+        "success": {
+          "$value": "#2E7D32",
+          "$type": "color",
+          "$description": "Light mode SYNCED / healthy semantic status.",
+          "$extensions": { "tsPath": "LightColors.status.success" }
+        },
+        "warning": {
+          "$value": "#EF6C00",
+          "$type": "color",
+          "$description": "Light mode PENDING / low-confidence amber semantic status.",
+          "$extensions": { "tsPath": "LightColors.status.warning" }
+        },
+        "danger": {
+          "$value": "#C62828",
+          "$type": "color",
+          "$description": "Light mode NEEDS_REVIEW / OWNERSHIP_REJECTED danger status.",
+          "$extensions": { "tsPath": "LightColors.status.danger" }
+        },
+        "info": {
+          "$value": "#1565C0",
+          "$type": "color",
+          "$description": "Light mode IN_FLIGHT sync / informational status.",
+          "$extensions": { "tsPath": "LightColors.status.info" }
+        }
+      }
+    },
+    "dark": {
+      "walnutGreen": {
+        "50": {
+          "$value": "#0E1510",
+          "$type": "color",
+          "$description": "Deep orchard canopy dark mode main canvas.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.50" }
+        },
+        "100": {
+          "$value": "#172219",
+          "$type": "color",
+          "$description": "Dark mode elevated tinted surface and card header.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.100" }
+        },
+        "200": {
+          "$value": "#223325",
+          "$type": "color",
+          "$description": "Dark mode active pills, bubbles, and dividers.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.200" }
+        },
+        "300": {
+          "$value": "#334D38",
+          "$type": "color",
+          "$description": "Dark mode border tone.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.300" }
+        },
+        "400": {
+          "$value": "#496E50",
+          "$type": "color",
+          "$description": "Dark mode accent border tone.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.400" }
+        },
+        "500": {
+          "$value": "#5C984C",
+          "$type": "color",
+          "$description": "Dark mode primary brand action.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.500" }
+        },
+        "600": {
+          "$value": "#4E8740",
+          "$type": "color",
+          "$description": "Dark mode pressed/hover primary action button.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.600" }
+        },
+        "700": {
+          "$value": "#589749",
+          "$type": "color",
+          "$description": "Dark mode high-contrast badges, buttons, and active tab tint.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.700" }
+        },
+        "800": {
+          "$value": "#A6D698",
+          "$type": "color",
+          "$description": "Dark mode icons and subheadings on dark cards.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.800" }
+        },
+        "900": {
+          "$value": "#EDF5EA",
+          "$type": "color",
+          "$description": "Dark mode primary high-contrast text.",
+          "$extensions": { "tsPath": "DarkColors.walnutGreen.900" }
+        }
+      },
+      "walnutShell": {
+        "50": {
+          "$value": "#1B1815",
+          "$type": "color",
+          "$description": "Dark mode subtle warm shell canvas.",
+          "$extensions": { "tsPath": "DarkColors.walnutShell.50" }
+        },
+        "100": {
+          "$value": "#27211B",
+          "$type": "color",
+          "$description": "Dark mode warm shell card surface.",
+          "$extensions": { "tsPath": "DarkColors.walnutShell.100" }
+        },
+        "200": {
+          "$value": "#44372A",
+          "$type": "color",
+          "$description": "Dark mode warm shell border.",
+          "$extensions": { "tsPath": "DarkColors.walnutShell.200" }
+        },
+        "500": {
+          "$value": "#A66D3E",
+          "$type": "color",
+          "$description": "Dark mode roasted walnut shell accent.",
+          "$extensions": { "tsPath": "DarkColors.walnutShell.500" }
+        },
+        "700": {
+          "$value": "#D9A77A",
+          "$type": "color",
+          "$description": "Dark mode high-contrast warm shell label text.",
+          "$extensions": { "tsPath": "DarkColors.walnutShell.700" }
+        }
+      },
+      "visionHud": {
+        "glassBg": {
+          "$value": "rgba(17, 24, 15, 0.80)",
+          "$type": "color",
+          "$description": "Translucent dark backdrop for camera HUD overlays.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.glassBg" }
+        },
+        "glassBorder": {
+          "$value": "rgba(207, 227, 196, 0.28)",
+          "$type": "color",
+          "$description": "Subtle light walnut green HUD glass border.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.glassBorder" }
+        },
+        "canopyHealthy": {
+          "$value": "#00E676",
+          "$type": "color",
+          "$description": "Electric Emerald bounding box for healthy green canopy walnuts.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.canopyHealthy" }
+        },
+        "canopyHullSplit": {
+          "$value": "#FFAB00",
+          "$type": "color",
+          "$description": "Amber Gold bounding box for split-hull harvest-ready walnuts.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.canopyHullSplit" }
+        },
+        "canopyBlight": {
+          "$value": "#FF5252",
+          "$type": "color",
+          "$description": "Coral Red bounding box for blighted or damaged nuts.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.canopyBlight" }
+        },
+        "groundClean": {
+          "$value": "#CCFF00",
+          "$type": "color",
+          "$description": "High-visibility Harvest Lime for fallen walnuts on brown leaves/soil.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.groundClean" }
+        },
+        "groundInHull": {
+          "$value": "#FFD600",
+          "$type": "color",
+          "$description": "Bright Gold for fallen walnuts still inside hulls.",
+          "$extensions": { "tsPath": "DarkColors.visionHud.groundInHull" }
+        }
+      },
+      "careCategory": {
+        "pruning": {
+          "$value": "#C68B59",
+          "$type": "color",
+          "$description": "Brightened dark mode pruning category color.",
+          "$extensions": { "tsPath": "DarkColors.careCategory.pruning" }
+        },
+        "watering": {
+          "$value": "#38BDF8",
+          "$type": "color",
+          "$description": "Brightened dark mode irrigation category color.",
+          "$extensions": { "tsPath": "DarkColors.careCategory.watering" }
+        },
+        "feeding": {
+          "$value": "#86EFAC",
+          "$type": "color",
+          "$description": "Brightened dark mode nutrient category color.",
+          "$extensions": { "tsPath": "DarkColors.careCategory.feeding" }
+        },
+        "harvest": {
+          "$value": "#FB923C",
+          "$type": "color",
+          "$description": "Brightened dark mode harvest category color.",
+          "$extensions": { "tsPath": "DarkColors.careCategory.harvest" }
+        },
+        "winter": {
+          "$value": "#94A3B8",
+          "$type": "color",
+          "$description": "Brightened dark mode winter care category color.",
+          "$extensions": { "tsPath": "DarkColors.careCategory.winter" }
+        }
+      },
+      "surface": {
+        "canvas": {
+          "$value": "#0E1510",
+          "$type": "color",
+          "$description": "Primary dark mode screen canvas.",
+          "$extensions": { "tsPath": "DarkColors.surface.canvas" }
+        },
+        "card": {
+          "$value": "#162018",
+          "$type": "color",
+          "$description": "Primary elevated dark mode card surface.",
+          "$extensions": { "tsPath": "DarkColors.surface.card" }
+        },
+        "cardTinted": {
+          "$value": "#1C291F",
+          "$type": "color",
+          "$description": "Tinted dark mode callout card surface.",
+          "$extensions": { "tsPath": "DarkColors.surface.cardTinted" }
+        },
+        "border": {
+          "$value": "#2B3D2F",
+          "$type": "color",
+          "$description": "Default dark mode hairline border.",
+          "$extensions": { "tsPath": "DarkColors.surface.border" }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#EDF5EA",
+          "$type": "color",
+          "$description": "Primary high-contrast dark mode text.",
+          "$extensions": { "tsPath": "DarkColors.text.primary" }
+        },
+        "secondary": {
+          "$value": "#B5C7B0",
+          "$type": "color",
+          "$description": "Secondary supporting dark mode text.",
+          "$extensions": { "tsPath": "DarkColors.text.secondary" }
+        },
+        "muted": {
+          "$value": "#859C80",
+          "$type": "color",
+          "$description": "Muted caption and inactive icon text (dark mode).",
+          "$extensions": { "tsPath": "DarkColors.text.muted" }
+        },
+        "onPrimary": {
+          "$value": "#FFFFFF",
+          "$type": "color",
+          "$description": "Foreground text on solid primary green action controls.",
+          "$extensions": { "tsPath": "DarkColors.text.onPrimary" }
+        }
+      },
+      "status": {
+        "success": {
+          "$value": "#4ADE80",
+          "$type": "color",
+          "$description": "Dark mode SYNCED / healthy semantic status.",
+          "$extensions": { "tsPath": "DarkColors.status.success" }
+        },
+        "warning": {
+          "$value": "#FBBF24",
+          "$type": "color",
+          "$description": "Dark mode PENDING / low-confidence amber semantic status.",
+          "$extensions": { "tsPath": "DarkColors.status.warning" }
+        },
+        "danger": {
+          "$value": "#F87171",
+          "$type": "color",
+          "$description": "Dark mode NEEDS_REVIEW / OWNERSHIP_REJECTED danger status.",
+          "$extensions": { "tsPath": "DarkColors.status.danger" }
+        },
+        "info": {
+          "$value": "#60A5FA",
+          "$type": "color",
+          "$description": "Dark mode IN_FLIGHT sync / informational status.",
+          "$extensions": { "tsPath": "DarkColors.status.info" }
+        }
+      }
+    }
+  },
+  "typography": {
+    "fontSans": {
+      "$value": "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "$type": "fontFamily",
+      "$description": "Primary cross-platform UI and body sans-serif font stack."
+    },
+    "numericVariant": {
+      "$value": "tabular-nums",
+      "$type": "string",
+      "$description": "Fixed-width numeric glyphs so live yield/YOLO counters never jitter."
+    },
+    "lineHeightBody": {
+      "$value": 1.45,
+      "$type": "number",
+      "$description": "Outdoor-legible body line height for ergonomic reading under sunlight."
+    }
+  },
+  "spacing": {
+    "xs": { "$value": "4px", "$type": "dimension", "$description": "Tight icon/label gap." },
+    "sm": { "$value": "8px", "$type": "dimension", "$description": "Compact element spacing." },
+    "md": { "$value": "12px", "$type": "dimension", "$description": "Control padding and row gap." },
+    "lg": { "$value": "16px", "$type": "dimension", "$description": "Standard mobile gutter and card padding." },
+    "xl": { "$value": "24px", "$type": "dimension", "$description": "Section gap and desktop panel padding." },
+    "2xl": { "$value": "32px", "$type": "dimension", "$description": "Major desktop layout separation." }
+  },
+  "radius": {
+    "sm": { "$value": "8px", "$type": "dimension", "$description": "Inputs, chips, and compact badges." },
+    "md": { "$value": "12px", "$type": "dimension", "$description": "Primary buttons and nested cards." },
+    "lg": { "$value": "16px", "$type": "dimension", "$description": "Main orchard/verification cards." },
+    "xl": { "$value": "24px", "$type": "dimension", "$description": "Modals, drawers, and bottom sheets." },
+    "full": { "$value": "9999px", "$type": "dimension", "$description": "Sync pills, mode pills, and circular camera button." }
+  },
+  "breakpoints": {
+    "compactMobileMin": { "$value": "360px", "$type": "dimension", "$description": "Minimum compact phone viewport width." },
+    "compactMobileMax": { "$value": "430px", "$type": "dimension", "$description": "Maximum compact phone viewport width." },
+    "mediumTabletMin": { "$value": "768px", "$type": "dimension", "$description": "Medium tablet breakpoint lower bound." },
+    "mediumTabletMax": { "$value": "1024px", "$type": "dimension", "$description": "Medium tablet breakpoint upper bound." },
+    "expandedDesktopMin": { "$value": "1280px", "$type": "dimension", "$description": "Expanded desktop Wholesaler/Admin Portal breakpoint." }
+  },
+  "accessibility": {
+    "minTouchTarget": {
+      "$value": "48px",
+      "$type": "dimension",
+      "$description": "Minimum interactive touch target size for field/gloved use (NFR-008)."
+    },
+    "glovedTouchTarget": {
+      "$value": "56px",
+      "$type": "dimension",
+      "$description": "Stage 5 primary harvest CTA and amber override stepper target size."
+    },
+    "focusRingLight": {
+      "$value": "#294A1F",
+      "$type": "color",
+      "$description": "High-contrast :focus-visible outline color on light surfaces."
+    },
+    "focusRingDark": {
+      "$value": "#CCFF00",
+      "$type": "color",
+      "$description": "High-contrast :focus-visible outline color on dark surfaces."
+    },
+    "focusRingWidth": {
+      "$value": "2px",
+      "$type": "dimension",
+      "$description": "Global :focus-visible outline stroke width."
+    },
+    "cvLowConfidenceAmberThreshold": {
+      "$value": 0.75,
+      "$type": "number",
+      "$description": "Confidence threshold below which the Harvest Verification Card triggers the amber manual override stepper (e.g., 68%)."
+    }
+  }
+}

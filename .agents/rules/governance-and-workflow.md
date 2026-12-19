@@ -9,12 +9,12 @@
   - `backend/` — Local Python FastAPI ML worker (`server.py`) & YOLO scripts (`backend/yolo/`)
   - `weights/` — Exported `.pt` / `.tflite` artifacts & `manifest.json`
 - **Tests**:
-  - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`)
+  - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`, `tests/designTokens.test.ts`)
 - **Shared Version-Controlled Specs & Decisions (Tracked via `.gitignore` exceptions)**:
   - `docs/adrs/` — Accepted Architecture Decision Records & guardrails (`ADR-001`, `ADR-002`, `ADR-003`, ...)
   - `docs/architecture/` — 13 standalone Mermaid diagrams (`diagrams/01`–`13` + `README.md`) and OpenAPI `3.1.0` / AsyncAPI `3.1.0` / ODCS `v3.2.0` contracts (`contracts/`)
   - `docs/personas/` — Grounded audience, operator, ecosystem, and adversarial personas (`P-01`–`P-07`, `README.md` + `personas.md`) consumed by Stage 4 architecture diagrams
-  - `docs/ux/` — Stage 5 UX/UI blueprints (`user-journeys.md`, `ia-and-page-anatomy.md`, `persona-device-matrix.md`, `wireframes/*.drawio.svg`)
+  - `docs/ux/` — Stage 5 UX/UI blueprints (`user-journeys.md`, `ia-and-page-anatomy.md`, `persona-device-matrix.md`, `design-tokens.json`, `usability-test-plan.md`, `wireframes/*.drawio.svg`)
   - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`
   - `docs/project-log.md` — Canonical chronological log of key ideas, backlog, implemented requests/decisions, and consolidated review history
   - `docs/ai-customizations-guide.md` — Workspace & global customization loading priority and directory tree

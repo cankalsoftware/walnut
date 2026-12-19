@@ -37,6 +37,20 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-19 — Stage 5 Usability Test Plan & Gate 3 Protocol (`docs/ux/usability-test-plan.md`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Completed WalnutIQ's Stage 5 UX/UI suite with `docs/ux/usability-test-plan.md`: moderated 5-grower outdoor daylight gloved think-aloud field protocol (`G-01`–`G-03`, targets `>= 90%` completion, `< 45s` capture, `SUS >= 75` per Brooke 1996 / Nielsen 2000), 3-wholesaler desktop keyboard-only 5-batch triage benchmark (`< 60s`, `0` focus traps, `:focus-visible` roving-`tabindex`), and explicit synthetic persona boundary (Gemini 4 Neon pre-study `H1`–`H10` dry run only; forbidden as Gate 3 human evidence).
+- **Outcome / Next Step**: Recruit real human growers (`G-P1`–`G-P5`) and wholesale testers (`W-P1`–`W-P3`) for Gate 3 sign-off prior to public release.
+- **Related**: `docs/ux/usability-test-plan.md`, `docs/ux/README.md`, `docs/ux/design-tokens.json`
+
+### 2026-12-19 — W3C DTCG Design Tokens & Bidirectional Parity Test (`docs/ux/design-tokens.json`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Added `docs/ux/design-tokens.json` mirroring all 78 live runtime color tokens in `src/theme/colors.ts` (`LightColors` & `DarkColors`, 39 each via `$extensions.tsPath`) alongside `typography`, `spacing`, `radius`, `breakpoints`, and `accessibility` invariants (`48px` floor, `56px` gloved target, `0.75` CV amber override threshold), paired with zero-dependency parity suite `tests/designTokens.test.ts` wired into `npm test`.
+- **Outcome / Next Step**: Keeps Expo mobile and Web Admin/Portal themes strictly synchronized on every `npm test` run.
+- **Related**: `docs/ux/design-tokens.json`, `tests/designTokens.test.ts`, `src/theme/colors.ts`, `package.json`
+
 ### 2026-12-19 — Stage 5 UX/UI Blueprints & Five-State Wireframes (`docs/ux/`)
 - **Type**: Decision
 - **Status**: Implemented

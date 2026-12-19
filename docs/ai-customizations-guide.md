@@ -44,6 +44,8 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     │   ├── user-journeys.md               (4 journeys w/ emotional friction & Nielsen H1-H10)
     │   ├── ia-and-page-anatomy.md         (Mermaid topology, landmarks, mobile 4-zone, roving tabindex)
     │   ├── persona-device-matrix.md       (360px / 768px / 1280px+ matrix & pruning ledger)
+    │   ├── design-tokens.json             (W3C DTCG tokens mirroring src/theme/colors.ts)
+    │   ├── usability-test-plan.md         (Gate 3 5-grower field & 3-wholesaler keyboard protocol)
     │   └── wireframes/                    (3 five-state .drawio.svg wireframes + README.md)
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
