@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 780" width="1360" height="780" font-family="Segoe UI, Inter, Arial, sans-serif">
+  <rect width="1360" height="780" fill="#F4F8F1"/>
+  <!-- Title Banner -->
+  <rect x="0" y="0" width="1360" height="70" fill="#1A2616"/>
+  <text x="28" y="33" fill="#FFFFFF" font-size="20" font-weight="700">03 — WalnutIQ Adaptive Multi-Device View &amp; Wholesaler/Admin Batch Portal (5 States)</text>
+  <text x="28" y="54" fill="#CFE3C4" font-size="12">Side-by-Side Proof: 360px Mobile Grower (Pruned, 56dp, 68% Amber Stepper, Daylight) vs. 1280px Desktop Portal (Sidebar, Breadcrumbs, Audit Grid, :focus-visible Roving Tabindex)</text>
+
+  <!-- STATE 1 (TOP LEFT): 360px Compact Mobile Grower Screen -->
+  <g transform="translate(24,90)">
+    <rect width="276" height="456" rx="18" fill="#FFFFFF" stroke="#1A2616" stroke-width="3"/>
+    <rect width="276" height="30" rx="16" fill="#294A1F"/>
+    <rect y="16" width="276" height="14" fill="#294A1F"/>
+    <text x="14" y="20" fill="#FFFFFF" font-size="10.5" font-weight="700">State 1: 360px Mobile Grower</text>
+
+    <!-- Offline Sync Pill -->
+    <rect x="14" y="40" width="248" height="28" rx="14" fill="#FFF3E0" stroke="#E65100" stroke-width="1.8"/>
+    <circle cx="30" cy="54" r="5" fill="#E65100"/>
+    <text x="42" y="58" fill="#1A2616" font-size="10.5" font-weight="700">3 queued locally</text>
+    <text x="184" y="58" fill="#E65100" font-size="9" font-weight="700">Offline</text>
+
+    <!-- Daylight High-Contrast Mode Badge -->
+    <rect x="14" y="75" width="160" height="20" rx="10" fill="#1A2616"/>
+    <text x="24" y="89" fill="#CCFF00" font-size="8.5" font-weight="700">DAYLIGHT HIGH-CONTRAST</text>
+    <rect x="182" y="75" width="80" height="20" rx="10" fill="#FFAB00"/>
+    <text x="191" y="89" fill="#1A2616" font-size="8" font-weight="700">CALIBRATION</text>
+
+    <!-- Pruned Harvest Verification Card -->
+    <rect x="14" y="104" width="248" height="184" rx="12" fill="#FFF8E1" stroke="#E65100" stroke-width="2"/>
+    <text x="26" y="126" fill="#1A2616" font-size="11.5" font-weight="700">Harvest Verification Card</text>
+    <text x="26" y="143" fill="#4E6147" font-size="9">Lot N-04 • Chandler (audit fields pruned)</text>
+    <!-- 68% amber badge -->
+    <rect x="26" y="151" width="164" height="22" rx="6" fill="#FFAB00"/>
+    <text x="34" y="166" fill="#1A2616" font-size="9.5" font-weight="700">Low Confidence: 68% Amber</text>
+    <!-- Override stepper 56dp -->
+    <text x="26" y="191" fill="#1A2616" font-size="9.5" font-weight="700">Override Count (56dp gloved)</text>
+    <rect x="26" y="199" width="56" height="56" rx="10" fill="#1A2616"/>
+    <text x="48" y="235" fill="#FFFFFF" font-size="24" font-weight="700">-</text>
+    <rect x="92" y="199" width="90" height="56" rx="10" fill="#FFFFFF" stroke="#E65100" stroke-width="2.5"/>
+    <text x="115" y="235" fill="#1A2616" font-size="21" font-weight="700">248</text>
+    <rect x="192" y="199" width="56" height="56" rx="10" fill="#1A2616"/>
+    <text x="212" y="235" fill="#FFFFFF" font-size="24" font-weight="700">+</text>
+    <text x="26" y="276" fill="#5C381B" font-size="9" font-weight="600">Est. 3.1 kg • Verify before queue write</text>
+
+    <!-- 56dp Primary Action Buttons -->
+    <rect x="14" y="298" width="248" height="46" rx="10" fill="#294A1F" stroke="#1A2616" stroke-width="1.5"/>
+    <text x="46" y="325" fill="#FFFFFF" font-size="11.5" font-weight="700">Confirm &amp; Save Offline (56dp)</text>
+    <rect x="14" y="350" width="248" height="42" rx="10" fill="#FFFFFF" stroke="#1A2616" stroke-width="1.8"/>
+    <text x="64" y="375" fill="#1A2616" font-size="11" font-weight="700">Retake Frame (56dp)</text>
+
+    <!-- 4-item Bottom Tab Bar -->
+    <rect x="2" y="400" width="272" height="54" fill="#FFFFFF"/>
+    <line x1="2" y1="400" x2="274" y2="400" stroke="#1A2616" stroke-width="2"/>
+    <text x="18" y="431" fill="#3E6B30" font-size="10.5" font-weight="700">Orchard</text>
+    <text x="86" y="431" fill="#4E6147" font-size="10.5" font-weight="600">Care</text>
+    <rect x="134" y="408" width="52" height="36" rx="18" fill="#3E6B30"/>
+    <text x="145" y="430" fill="#FFFFFF" font-size="10" font-weight="700">Cam</text>
+    <text x="210" y="431" fill="#4E6147" font-size="10.5" font-weight="600">Lots</text>
+  </g>
+
+  <!-- Adaptive arrow between 360px & 1280px -->
+  <text x="308" y="300" fill="#294A1F" font-size="11" font-weight="700">Adapts</text>
+  <line x1="306" y1="310" x2="346" y2="310" stroke="#294A1F" stroke-width="2.5"/>
+  <polygon points="346,304 358,310 346,316" fill="#294A1F"/>
+
+  <!-- STATE 2 (TOP RIGHT): 1280px Expanded Desktop Wholesaler/Admin Portal -->
+  <g transform="translate(364,90)">
+    <rect width="972" height="456" rx="12" fill="#FFFFFF" stroke="#1A2616" stroke-width="2.5"/>
+    <!-- Top header -->
+    <rect width="972" height="44" rx="12" fill="#1A2616"/>
+    <rect y="28" width="972" height="16" fill="#1A2616"/>
+    <text x="18" y="27" fill="#FFFFFF" font-size="12" font-weight="700">State 2: 1280px Desktop Wholesaler / Admin Portal — Batch Triage Grid (role=&quot;grid&quot;)</text>
+    <rect x="752" y="10" width="118" height="24" rx="12" fill="#294A1F" stroke="#CFE3C4"/>
+    <text x="764" y="26" fill="#CFE3C4" font-size="9.5" font-weight="700">noindex, nofollow</text>
+    <rect x="880" y="10" width="76" height="24" rx="6" fill="#6B9E58"/>
+    <text x="896" y="26" fill="#FFFFFF" font-size="9.5" font-weight="700">? Help</text>
+
+    <!-- Left <nav> sidebar -->
+    <rect x="2" y="46" width="176" height="408" fill="#E6F0E0"/>
+    <line x1="178" y1="46" x2="178" y2="454" stroke="#A8CC96" stroke-width="1.5"/>
+    <text x="16" y="72" fill="#4E6147" font-size="9" font-weight="700">&lt;nav&gt; SIDEBAR</text>
+    <rect x="12" y="84" width="154" height="32" rx="6" fill="#3E6B30"/>
+    <text x="24" y="104" fill="#FFFFFF" font-size="10.5" font-weight="700">Batch Triage</text>
+    <text x="24" y="138" fill="#1A2616" font-size="10.5">Care Broadcasts</text>
+    <text x="24" y="168" fill="#1A2616" font-size="10.5">Tab 5 ML Studio</text>
+    <text x="24" y="198" fill="#1A2616" font-size="10.5">UGC Disputes</text>
+    <text x="24" y="228" fill="#76896F" font-size="10">Shop (ADR-003 gated)</text>
+    <text x="24" y="258" fill="#1A2616" font-size="10.5">Legal &amp; Deletion</text>
+    <rect x="14" y="392" width="150" height="46" rx="8" fill="#FFFFFF" stroke="#8C5A32"/>
+    <text x="22" y="411" fill="#5C381B" font-size="8.5" font-weight="700">Keyboard First</text>
+    <text x="22" y="426" fill="#4E6147" font-size="8">Tab once -&gt; Arrows -&gt; Enter</text>
+
+    <!-- Main Content Area -->
+    <!-- Breadcrumbs -->
+    <text x="198" y="74" fill="#4E6147" font-size="10">&lt;nav aria-label=&quot;Breadcrumb&quot;&gt;:  Portal  &gt;  Harvest Batches  &gt;  </text>
+    <text x="488" y="74" fill="#1A2616" font-size="10" font-weight="700">2026 Season</text>
+    <!-- Filter & CSV toolbar -->
+    <rect x="198" y="88" width="220" height="32" rx="6" fill="#F4F8F1" stroke="#A8CC96"/>
+    <text x="210" y="108" fill="#76896F" font-size="10">Filter variety, field, lot...</text>
+    <rect x="428" y="88" width="110" height="32" rx="6" fill="#FFF8E1" stroke="#FFAB00"/>
+    <text x="440" y="108" fill="#1A2616" font-size="9.5" font-weight="700">Status: All (4)</text>
+    <rect x="812" y="88" width="142" height="32" rx="6" fill="#294A1F"/>
+    <text x="826" y="108" fill="#FFFFFF" font-size="10" font-weight="700">Export CSV (EP-05)</text>
+
+    <!-- Batch Triage Table with FULL AUDIT COLUMNS -->
+    <rect x="198" y="134" width="756" height="270" rx="8" fill="#FFFFFF" stroke="#A8CC96" stroke-width="1.5"/>
+    <!-- Table Header -->
+    <rect x="198" y="134" width="756" height="34" rx="8" fill="#E6F0E0"/>
+    <rect x="198" y="156" width="756" height="12" fill="#E6F0E0"/>
+    <text x="208" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Lot</text>
+    <text x="276" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Variety</text>
+    <text x="346" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Field</text>
+    <text x="430" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Weight</text>
+    <text x="488" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Moist%</text>
+    <text x="542" y="155" fill="#1A2616" font-size="9.5" font-weight="700">CV Conf</text>
+    <text x="610" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Sync Status</text>
+    <text x="712" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Payload Hash</text>
+    <text x="802" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Owner Lock</text>
+    <text x="888" y="155" fill="#1A2616" font-size="9.5" font-weight="700">Action</text>
+
+    <!-- Row 1 (tabindex=-1) -->
+    <line x1="198" y1="214" x2="954" y2="214" stroke="#E6F0E0"/>
+    <text x="208" y="194" fill="#1A2616" font-size="9.5">LOT-N01</text>
+    <text x="276" y="194" fill="#1A2616" font-size="9.5">Chandler</text>
+    <text x="346" y="194" fill="#4E6147" font-size="9">North Blk</text>
+    <text x="430" y="194" fill="#1A2616" font-size="9.5">42.0 kg</text>
+    <text x="488" y="194" fill="#1A2616" font-size="9.5">7.4%</text>
+    <text x="542" y="194" fill="#294A1F" font-size="9.5" font-weight="700">92%</text>
+    <text x="610" y="194" fill="#294A1F" font-size="9" font-weight="700">SYNCED</text>
+    <text x="712" y="194" fill="#76896F" font-size="8.5">sha256:9a4f...</text>
+    <text x="802" y="194" fill="#4E6147" font-size="8.5">grower_01</text>
+    <text x="888" y="194" fill="#3E6B30" font-size="9" font-weight="700">Inspect</text>
+
+    <!-- Row 2 ACTIVE (:focus-visible roving-tabindex highlight!) -->
+    <rect x="201" y="218" width="750" height="46" rx="6" fill="#FFF8E1" stroke="#0288D1" stroke-width="3"/>
+    <rect x="536" y="226" width="62" height="28" rx="5" fill="#FFAB00" stroke="#1A2616" stroke-width="2" stroke-dasharray="3,2"/>
+    <text x="208" y="244" fill="#1A2616" font-size="9.5" font-weight="700">LOT-N04</text>
+    <text x="276" y="244" fill="#1A2616" font-size="9.5" font-weight="700">Chandler</text>
+    <text x="346" y="244" fill="#1A2616" font-size="9">North Blk</text>
+    <text x="430" y="244" fill="#1A2616" font-size="9.5" font-weight="700">3.1 kg</text>
+    <text x="488" y="244" fill="#1A2616" font-size="9.5">7.8%</text>
+    <text x="543" y="244" fill="#1A2616" font-size="9.5" font-weight="700">68% !</text>
+    <text x="610" y="244" fill="#E65100" font-size="9" font-weight="700">PENDING</text>
+    <text x="712" y="244" fill="#1A2616" font-size="8.5" font-weight="600">sha256:c18e...</text>
+    <text x="802" y="244" fill="#1A2616" font-size="8.5">grower_01</text>
+    <text x="888" y="244" fill="#0288D1" font-size="9" font-weight="700">Enter -&gt;</text>
+
+    <!-- Focus-visible callout badge -->
+    <rect x="444" y="270" width="290" height="22" rx="4" fill="#0288D1"/>
+    <text x="454" y="285" fill="#FFFFFF" font-size="8.5" font-weight="700">:focus-visible roving tabindex=&quot;0&quot; (Arrows ↑↓←→)</text>
+
+    <!-- Row 3 -->
+    <line x1="198" y1="300" x2="954" y2="300" stroke="#E6F0E0"/>
+    <text x="208" y="324" fill="#1A2616" font-size="9.5">LOT-S02</text>
+    <text x="276" y="324" fill="#1A2616" font-size="9.5">Howard</text>
+    <text x="346" y="324" fill="#4E6147" font-size="9">South Blk</text>
+    <text x="430" y="324" fill="#1A2616" font-size="9.5">38.5 kg</text>
+    <text x="488" y="324" fill="#1A2616" font-size="9.5">7.1%</text>
+    <text x="542" y="324" fill="#294A1F" font-size="9.5" font-weight="700">89%</text>
+    <text x="610" y="324" fill="#294A1F" font-size="9" font-weight="700">SYNCED</text>
+    <text x="712" y="324" fill="#76896F" font-size="8.5">sha256:41bd...</text>
+    <text x="802" y="324" fill="#4E6147" font-size="8.5">grower_01</text>
+    <text x="888" y="324" fill="#3E6B30" font-size="9" font-weight="700">Inspect</text>
+
+    <!-- Row 4 Quarantined -->
+    <rect x="201" y="344" width="750" height="44" fill="#FFEBEE"/>
+    <text x="208" y="370" fill="#B71C1C" font-size="9.5" font-weight="700">LOT-X99</text>
+    <text x="276" y="370" fill="#B71C1C" font-size="9.5">Hartley</text>
+    <text x="346" y="370" fill="#B71C1C" font-size="9">Conflict</text>
+    <text x="430" y="370" fill="#B71C1C" font-size="9.5">19.0 kg</text>
+    <text x="488" y="370" fill="#B71C1C" font-size="9.5">--</text>
+    <text x="542" y="370" fill="#B71C1C" font-size="9.5">--</text>
+    <text x="610" y="370" fill="#B71C1C" font-size="8.5" font-weight="700">NEEDS_REVIEW</text>
+    <text x="712" y="370" fill="#B71C1C" font-size="8.5">OWNERSHIP_ERR</text>
+    <text x="802" y="370" fill="#B71C1C" font-size="8.5">Mismatch</text>
+    <text x="888" y="370" fill="#B71C1C" font-size="9" font-weight="700">Resolve</text>
+
+    <text x="198" y="432" fill="#4E6147" font-size="9">All Stage 4 audit columns disclosed on &gt;=1280px | Inactive cells tabindex=&quot;-1&quot; | ADR-003: Zero in-app escrow or auctions</text>
+  </g>
+
+  <!-- Bottom Row: States 3, 4, 5 -->
+  <g transform="translate(24,568)">
+    <rect width="424" height="172" rx="12" fill="#FFFFFF" stroke="#3E6B30" stroke-width="1.8"/>
+    <rect width="424" height="28" rx="12" fill="#3E6B30"/>
+    <rect y="16" width="424" height="12" fill="#3E6B30"/>
+    <text x="14" y="19" fill="#FFFFFF" font-size="11" font-weight="700">State 3: Batch Audit &amp; 5-Slot Photo Drawer (Escape)</text>
+    <rect x="14" y="40" width="70" height="48" rx="6" fill="#E6F0E0" stroke="#6B9E58"/>
+    <text x="32" y="68" fill="#1A2616" font-size="9">pile</text>
+    <rect x="92" y="40" width="70" height="48" rx="6" fill="#E6F0E0" stroke="#6B9E58"/>
+    <text x="106" y="68" fill="#1A2616" font-size="9">caliber</text>
+    <rect x="170" y="40" width="70" height="48" rx="6" fill="#E6F0E0" stroke="#6B9E58"/>
+    <text x="179" y="68" fill="#1A2616" font-size="8.5">crack_test</text>
+    <rect x="248" y="40" width="74" height="48" rx="6" fill="#E6F0E0" stroke="#6B9E58"/>
+    <text x="255" y="68" fill="#1A2616" font-size="8.5">kernel_color</text>
+    <rect x="330" y="40" width="78" height="48" rx="6" fill="#E6F0E0" stroke="#6B9E58"/>
+    <text x="348" y="68" fill="#1A2616" font-size="9">storage</text>
+    <text x="14" y="112" fill="#1A2616" font-size="9.5">Full audit payloadHash, syncAttemptId &amp; lease timing</text>
+    <text x="14" y="132" fill="#4E6147" font-size="9">Press Escape to close drawer &amp; restore row focus</text>
+    <text x="14" y="154" fill="#3E6B30" font-size="8.5" font-weight="700">Traced: EPIC-05 (US-009) | 5 structured photo slots</text>
+  </g>
+
+  <g transform="translate(468,568)">
+    <rect width="424" height="172" rx="12" fill="#FFFFFF" stroke="#294A1F" stroke-width="1.8"/>
+    <rect width="424" height="28" rx="12" fill="#294A1F"/>
+    <rect y="16" width="424" height="12" fill="#294A1F"/>
+    <text x="14" y="19" fill="#FFFFFF" font-size="11" font-weight="700">State 4: Direct Opt-In Enquiry &amp; EP-05 CSV Export</text>
+    <rect x="14" y="44" width="186" height="40" rx="8" fill="#3E6B30"/>
+    <text x="32" y="68" fill="#FFFFFF" font-size="10.5" font-weight="700">Export Lot CSV (Next)</text>
+    <rect x="214" y="44" width="194" height="40" rx="8" fill="#FFFFFF" stroke="#294A1F" stroke-width="1.5"/>
+    <text x="234" y="68" fill="#1A2616" font-size="10.5" font-weight="700">Contact Opt-In Grower</text>
+    <text x="14" y="108" fill="#1A2616" font-size="9.5">Respects showPhone / showWhatsapp / showEmail flags</text>
+    <rect x="14" y="122" width="394" height="36" rx="6" fill="#FBF7F2" stroke="#8C5A32"/>
+    <text x="24" y="144" fill="#5C381B" font-size="9" font-weight="700">ADR-003 Fence: No in-app escrow, custody, or multi-currency bids</text>
+  </g>
+
+  <g transform="translate(912,568)">
+    <rect width="424" height="172" rx="12" fill="#FFFFFF" stroke="#D32F2F" stroke-width="1.8"/>
+    <rect width="424" height="28" rx="12" fill="#D32F2F"/>
+    <rect y="16" width="424" height="12" fill="#D32F2F"/>
+    <text x="14" y="19" fill="#FFFFFF" font-size="11" font-weight="700">State 5: UGC Safety / Block &amp; Empty Filter Recovery</text>
+    <text x="14" y="54" fill="#B71C1C" font-size="10" font-weight="700">P-07 Adversarial Defense:</text>
+    <text x="14" y="74" fill="#4E6147" font-size="9.5">• Report / Block (marketplaceReports, userBlocks)</text>
+    <text x="14" y="92" fill="#4E6147" font-size="9.5">• hidden_by_admin + reDisputeLocked moderation</text>
+    <rect x="14" y="108" width="394" height="48" rx="8" fill="#F4F8F1" stroke="#A8CC96"/>
+    <text x="26" y="128" fill="#1A2616" font-size="9.5" font-weight="700">Empty Filter State: &quot;No batches match current filters&quot;</text>
+    <text x="26" y="145" fill="#3E6B30" font-size="9" font-weight="700">[Clear Filters] restores full triage list cleanly</text>
+  </g>
+
+  <text x="24" y="762" fill="#4E6147" font-size="10.5">Tool-agnostic .drawio.svg blueprint — editable in draw.io / Penpot | Side-by-side book figure proof for WalnutIQ adaptive UX/UI</text>
+</svg>

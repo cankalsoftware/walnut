@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 740" width="1320" height="740" font-family="Segoe UI, Inter, Arial, sans-serif">
+  <rect width="1320" height="740" fill="#F4F8F1"/>
+  <!-- Title Banner -->
+  <rect x="0" y="0" width="1320" height="72" fill="#1A2616"/>
+  <text x="28" y="34" fill="#FFFFFF" font-size="20" font-weight="700">02 — WalnutIQ Sequential FIFO Offline Sync Queue &amp; Conflict Resolution (5 States)</text>
+  <text x="28" y="56" fill="#CFE3C4" font-size="12">Traced: EPIC-04 (US-007, US-008) | Contract: asyncapi.yaml | ADR-001: wifi/4g/5g gate, 1-by-1 FIFO, OWNERSHIP_REJECTED, 14-day SYNCED-only purge</text>
+
+  <!-- State 1: 2G/3G Paused -->
+  <g transform="translate(24,96)">
+    <rect width="408" height="292" rx="12" fill="#FFFFFF" stroke="#E65100" stroke-width="2"/>
+    <rect width="408" height="32" rx="12" fill="#E65100"/>
+    <rect y="18" width="408" height="14" fill="#E65100"/>
+    <text x="14" y="21" fill="#FFFFFF" font-size="11.5" font-weight="700">State 1: Offline / 2G-3G Signal Gate Paused</text>
+    <rect x="16" y="46" width="376" height="32" rx="16" fill="#FFF3E0" stroke="#E65100"/>
+    <text x="32" y="66" fill="#1A2616" font-size="10.5" font-weight="700">3 queued locally • Signal: 2G (Paused to prevent stalls)</text>
+    <rect x="16" y="92" width="376" height="44" rx="8" fill="#F4F8F1" stroke="#D5E5CC"/>
+    <text x="28" y="112" fill="#1A2616" font-size="10" font-weight="700">1. LOT-N01 • 42.0 kg • PENDING_UPLOAD</text>
+    <text x="28" y="128" fill="#4E6147" font-size="8.5">Waiting for wifi / 4g / 5g (isStrongConnectionForSync)</text>
+    <rect x="16" y="144" width="376" height="44" rx="8" fill="#F4F8F1" stroke="#D5E5CC"/>
+    <text x="28" y="164" fill="#1A2616" font-size="10" font-weight="700">2. LOT-N02 • 38.5 kg • PENDING_UPLOAD</text>
+    <text x="28" y="180" fill="#4E6147" font-size="8.5">Order strictly preserved (createdAtMs ASC)</text>
+    <rect x="16" y="196" width="376" height="44" rx="8" fill="#F4F8F1" stroke="#D5E5CC"/>
+    <text x="28" y="216" fill="#1A2616" font-size="10" font-weight="700">3. SCAN-N04 • 248 nuts • PENDING_UPLOAD</text>
+    <text x="28" y="232" fill="#4E6147" font-size="8.5">Pre-Play gate: wire @react-native-community/netinfo (RSK-002)</text>
+    <text x="16" y="272" fill="#76896F" font-size="9">No background retry storms • Zero data loss</text>
+  </g>
+
+  <!-- State 2: Wi-Fi 1-by-1 FIFO Active -->
+  <g transform="translate(456,96)">
+    <rect width="408" height="292" rx="12" fill="#FFFFFF" stroke="#0288D1" stroke-width="2"/>
+    <rect width="408" height="32" rx="12" fill="#0288D1"/>
+    <rect y="18" width="408" height="14" fill="#0288D1"/>
+    <text x="14" y="21" fill="#FFFFFF" font-size="11.5" font-weight="700">State 2: Wi-Fi Active — 1-by-1 FIFO Drain</text>
+    <rect x="16" y="46" width="376" height="32" rx="16" fill="#E1F5FE" stroke="#0288D1"/>
+    <text x="32" y="66" fill="#01579B" font-size="10.5" font-weight="700">Syncing 1 of 3 • Wi-Fi Strong • Lease: 60s max</text>
+    <rect x="16" y="92" width="376" height="52" rx="8" fill="#E1F5FE" stroke="#0288D1" stroke-width="1.8"/>
+    <text x="28" y="113" fill="#01579B" font-size="10.5" font-weight="700">1. LOT-N01 • IN_FLIGHT (syncSingleOfflineRecord)</text>
+    <text x="28" y="131" fill="#4E6147" font-size="8.5">Must commit SQLite SYNCED ACK before #2 starts</text>
+    <rect x="16" y="152" width="376" height="40" rx="8" fill="#F4F8F1" stroke="#D5E5CC"/>
+    <text x="28" y="176" fill="#4E6147" font-size="10">2. LOT-N02 • Waiting for #1 ACK...</text>
+    <rect x="16" y="200" width="376" height="40" rx="8" fill="#F4F8F1" stroke="#D5E5CC"/>
+    <text x="28" y="224" fill="#4E6147" font-size="10">3. SCAN-N04 • Waiting for #2 ACK...</text>
+    <text x="16" y="272" fill="#01579B" font-size="9">Progress bar: 1/3 • No bulk batch uploads (ADR-001)</text>
+  </g>
+
+  <!-- State 3: Auth Expired & Mid-ACK Replay -->
+  <g transform="translate(888,96)">
+    <rect width="408" height="292" rx="12" fill="#FFFFFF" stroke="#8C5A32" stroke-width="2"/>
+    <rect width="408" height="32" rx="12" fill="#8C5A32"/>
+    <rect y="18" width="408" height="14" fill="#8C5A32"/>
+    <text x="14" y="21" fill="#FFFFFF" font-size="11.5" font-weight="700">State 3: AUTH_EXPIRED &amp; Mid-ACK Replay</text>
+    <rect x="16" y="46" width="376" height="58" rx="8" fill="#FBF7F2" stroke="#8C5A32"/>
+    <text x="28" y="68" fill="#5C381B" font-size="10.5" font-weight="700">Session Expired (AUTH_EXPIRED)</text>
+    <text x="28" y="88" fill="#4E6147" font-size="9">Queue paused cleanly • Rows remain PENDING_UPLOAD</text>
+    <rect x="16" y="116" width="376" height="58" rx="8" fill="#E6F0E0" stroke="#6B9E58"/>
+    <text x="28" y="138" fill="#294A1F" font-size="10.5" font-weight="700">Mid-ACK Drop Safe Replay</text>
+    <text x="28" y="158" fill="#4E6147" font-size="9">Compound key (userId, localRecordId) prevents dupes</text>
+    <rect x="16" y="186" width="180" height="44" rx="10" fill="#3E6B30"/>
+    <text x="48" y="213" fill="#FFFFFF" font-size="11" font-weight="700">Sign In &amp; Resume</text>
+    <rect x="212" y="186" width="180" height="44" rx="10" fill="#FFFFFF" stroke="#8C5A32"/>
+    <text x="242" y="213" fill="#5C381B" font-size="11" font-weight="700">Keep Queued</text>
+    <text x="16" y="272" fill="#76896F" font-size="9">Stale IN_FLIGHT leases (&gt;60s) recover automatically</text>
+  </g>
+
+  <!-- State 4: OWNERSHIP_REJECTED Quarantine -->
+  <g transform="translate(24,412)">
+    <rect width="624" height="278" rx="12" fill="#FFFFFF" stroke="#D32F2F" stroke-width="2"/>
+    <rect width="624" height="32" rx="12" fill="#D32F2F"/>
+    <rect y="18" width="624" height="14" fill="#D32F2F"/>
+    <text x="16" y="21" fill="#FFFFFF" font-size="11.5" font-weight="700">State 4: Conflict Quarantine — OWNERSHIP_REJECTED / NEEDS_REVIEW (Non-Blocking)</text>
+    <rect x="16" y="48" width="592" height="58" rx="8" fill="#FFEBEE" stroke="#D32F2F" stroke-width="1.5"/>
+    <text x="28" y="70" fill="#B71C1C" font-size="11" font-weight="700">1. LOT-N01 • NEEDS_REVIEW — OWNERSHIP_REJECTED (by_local_field_id)</text>
+    <text x="28" y="89" fill="#4E6147" font-size="9">Field belongs to another grower account (P-07 guard) • Isolated without blocking queue</text>
+    <rect x="16" y="118" width="592" height="44" rx="8" fill="#E6F0E0" stroke="#3E6B30"/>
+    <text x="28" y="144" fill="#294A1F" font-size="10.5" font-weight="700">2. LOT-N02 • 38.5 kg • SYNCED (Queue continued past quarantined item)</text>
+    <rect x="16" y="170" width="592" height="44" rx="8" fill="#E6F0E0" stroke="#3E6B30"/>
+    <text x="28" y="196" fill="#294A1F" font-size="10.5" font-weight="700">3. SCAN-N04 • 248 nuts • SYNCED (Verified ACK committed locally)</text>
+    <rect x="16" y="226" width="184" height="36" rx="8" fill="#1A2616"/>
+    <text x="36" y="248" fill="#FFFFFF" font-size="10" font-weight="700">Inspect Quarantined Row</text>
+    <rect x="212" y="226" width="170" height="36" rx="8" fill="#FFFFFF" stroke="#D32F2F"/>
+    <text x="234" y="248" fill="#B71C1C" font-size="10" font-weight="700">Export Copy / Contact</text>
+    <text x="404" y="248" fill="#76896F" font-size="9">Never silently overwritten</text>
+  </g>
+
+  <!-- State 5: All Synced & 14-Day Auto-Purge -->
+  <g transform="translate(672,412)">
+    <rect width="624" height="278" rx="12" fill="#FFFFFF" stroke="#3E6B30" stroke-width="2"/>
+    <rect width="624" height="32" rx="12" fill="#3E6B30"/>
+    <rect y="18" width="624" height="14" fill="#3E6B30"/>
+    <text x="16" y="21" fill="#FFFFFF" font-size="11.5" font-weight="700">State 5: All SYNCED &amp; 14-Day Local Auto-Purge Ledger</text>
+    <rect x="16" y="48" width="592" height="40" rx="20" fill="#E6F0E0" stroke="#3E6B30"/>
+    <text x="36" y="72" fill="#294A1F" font-size="11" font-weight="700">0 queued locally • All valid records backed up in Convex Cloud</text>
+    <rect x="16" y="102" width="286" height="114" rx="10" fill="#F4F8F1" stroke="#6B9E58"/>
+    <text x="28" y="124" fill="#294A1F" font-size="10.5" font-weight="700">Purged (&gt;14d post-sync)</text>
+    <text x="28" y="146" fill="#4E6147" font-size="9">• Tree #02 Ground Scan (15d ago)</text>
+    <text x="28" y="164" fill="#4E6147" font-size="9">• Row B Sanitation Log (17d ago)</text>
+    <text x="28" y="190" fill="#3E6B30" font-size="9.5" font-weight="700">Freed: 3.26 MB on phone storage</text>
+    <rect x="320" y="102" width="288" height="114" rx="10" fill="#FFF8E1" stroke="#FFAB00"/>
+    <text x="332" y="124" fill="#E65100" font-size="10.5" font-weight="700">Strictly Retained (Never Purged)</text>
+    <text x="332" y="146" fill="#1A2616" font-size="9">• Any PENDING_UPLOAD (even &gt;14d)</text>
+    <text x="332" y="164" fill="#1A2616" font-size="9">• Any IN_FLIGHT lease row</text>
+    <text x="332" y="182" fill="#1A2616" font-size="9">• Any NEEDS_REVIEW conflict row</text>
+    <text x="16" y="250" fill="#4E6147" font-size="9.5">Verified by 6/6 adversarial unit tests in tests/offlineSync.adr001.test.ts</text>
+  </g>
+
+  <text x="24" y="718" fill="#4E6147" font-size="10.5">Tool-agnostic .drawio.svg blueprint — editable in draw.io / Penpot | Strict ADR-001 state machine parity with asyncapi.yaml</text>
+</svg>

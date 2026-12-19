@@ -22,7 +22,7 @@ WalnutIQ is a 4-tier walnut orchard platform sharing a single Convex + Clerk clo
 
 ## 3. Shell & Environment Gotchas
 - On Windows PowerShell 5.1, chain commands with `;` and check `$LASTEXITCODE` — do **not** use `&&` or `||`.
-- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions; all other files in `docs/` remain local-only.
+- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions; all other files in `docs/` remain local-only.
 - Copy `.env.example` -> `.env.local` and `web-app/.env.example` -> `web-app/.env.local`; never commit real keys or local machine paths.
 
 ## 4. Governance & Project Knowledge

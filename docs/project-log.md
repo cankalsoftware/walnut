@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-19 — Stage 5 UX/UI Blueprints & Five-State Wireframes (`docs/ux/`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Created WalnutIQ's Stage 5 UX/UI specification under `docs/ux/` (`README.md`, `user-journeys.md`, `ia-and-page-anatomy.md`, `persona-device-matrix.md`) plus three Git-tracked five-state `.drawio.svg` wireframes (`01-grower-capture-5states.drawio.svg`, `02-offline-sync-queue.drawio.svg`, `03-wholesaler-batch-portal.drawio.svg`), including the side-by-side `360px` Mobile Grower (`"3 queued locally"`, `68%` amber override stepper, `56dp` buttons, Daylight High-Contrast, 4-item bottom tab bar) vs. `1280px` Desktop Wholesaler/Admin Portal (`<nav>` sidebar, breadcrumbs, full audit columns, `:focus-visible` roving-`tabindex` highlight).
+- **Outcome / Next Step**: Registered `!docs/ux/` in `.gitignore`, `AGENTS.md`, `.agents/rules/governance-and-workflow.md`, `docs/epic/README.md`, and `docs/ai-customizations-guide.md`; use these blueprints to guide Stage 6 adaptive polish and `EP-05` Harvest Lot CSV Export.
+- **Related**: `docs/ux/README.md`, `docs/ux/wireframes/README.md`, `.gitignore`, `.agents/rules/governance-and-workflow.md`
+
 ### 2026-12-18 — Project Personas Registry (`docs/personas/`, `P-01`–`P-07`)
 - **Type**: Decision
 - **Status**: Implemented
