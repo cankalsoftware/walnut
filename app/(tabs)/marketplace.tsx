@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { AppColorPalette } from '../../src/theme/colors';
 import { useAppTheme } from '../../src/providers/ThemeProvider';
 import { HelpButton } from '../../src/components/HelpModal';
+import { parseOptionalHarvestMoistureInput } from '../../src/domain/contracts/moisture';
 import {
   BuyRequestInput,
   PublishCropListingInput,
@@ -405,7 +406,7 @@ export default function MarketplaceScreen() {
       minOrderKg: Number(cropMinOrderKg) || undefined,
       avgDiameterMm: Number(cropDiameterMm) || undefined,
       kernelGrade: cropKernelGrade,
-      moisturePct: Number(cropMoisturePct) || undefined,
+      moisturePct: parseOptionalHarvestMoistureInput(cropMoisturePct).value,
       packagingType: cropPackaging,
       dryingMethod: cropDrying,
       loadingLogistics: cropLoading,
@@ -486,6 +487,10 @@ export default function MarketplaceScreen() {
     const kg = Number(cropAvailableKg);
     if (!Number.isFinite(kg) || kg < 50) {
       errs.availableKg = 'Enter at least 50 kg available.';
+    }
+    const moistureCheck = parseOptionalHarvestMoistureInput(cropMoisturePct);
+    if (moistureCheck.error) {
+      errs.moisturePct = moistureCheck.error;
     }
     if (cropPricingMode === 'fixed_per_kg') {
       const p = Number(cropPricePerKg);

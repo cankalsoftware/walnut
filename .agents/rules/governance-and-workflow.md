@@ -3,13 +3,14 @@
 ## 1. Directory Ownership Map
 - **Application Code**:
   - `app/` — Expo Router screens & tabs (mobile UI)
-  - `src/` — Mobile providers, services (`sqliteCache.ts`, `offlineSyncService.ts`, `offlineMapCacheService.ts`, `yoloService.ts`), theme, components
-  - `convex/` — Real-time schema, auth guards, sync, marketplace, orchard fields, broadcasts, shop
-  - `web-app/src/` — Internal Admin & ML Studio React/Vite application
-  - `backend/` — Local Python FastAPI ML worker (`server.py`) & YOLO scripts (`backend/yolo/`)
+  - `src/` — Mobile providers, pure domain (`src/domain/contracts/moisture.ts`, `src/domain/vision/`), DIP vision adapter (`src/adapters/vision/YieldInferenceAdapter.ts`), services (`sqliteCache.ts`, `offlineSyncService.ts`, `offlineMapCacheService.ts`, `yoloService.ts` facade), theme, components
+  - `convex/` — Real-time schema, auth guards, sync, marketplace, orchard fields, broadcasts, shop (imports pure `src/domain/contracts/` only)
+  - `../walnutIQ-Web-app/` — Separated standalone sibling Vite/React internal Admin & ML Studio portal (`pnpm`), including the Python FastAPI ML worker & YOLO training pipeline (`backend/server.py`, `backend/yolo/`)
+  - `backend/` — Pure Python domain contracts (`backend/domain/contracts.py`) and `backend/importlinter.toml`
   - `weights/` — Exported `.pt` / `.tflite` artifacts & `manifest.json`
+  - `scripts/.dependency-cruiser.mjs` — Deterministic JS/TS module-boundary fitness functions (`npm run arch:check` / `arch:graph`)
 - **Tests**:
-  - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`, `tests/designTokens.test.ts`)
+  - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`, `tests/designTokens.test.ts`, `tests/moistureContract.test.ts`, `tests/yieldInference.test.ts`)
 - **Shared Version-Controlled Specs & Decisions (Tracked via `.gitignore` exceptions)**:
   - `docs/adrs/` — Accepted Architecture Decision Records & guardrails (`ADR-001`, `ADR-002`, `ADR-003`, ...)
   - `docs/architecture/` — 13 standalone Mermaid diagrams (`diagrams/01`–`13` + `README.md`) and OpenAPI `3.1.0` / AsyncAPI `3.1.0` / ODCS `v3.2.0` contracts (`contracts/`)

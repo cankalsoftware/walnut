@@ -1,5 +1,6 @@
 import { mutation, MutationCtx } from './_generated/server';
 import { v } from 'convex/values';
+import { assertValidOptionalHarvestMoisturePct } from '../src/domain/contracts/moisture';
 
 export type OfflineSyncRecordType =
   | 'YOLO_SCAN'
@@ -137,6 +138,11 @@ async function syncOneRecordForUser(
       );
     }
 
+    const moisturePct = assertValidOptionalHarvestMoisturePct(
+      payload?.moisturePct,
+      'PERMANENT_VALIDATION'
+    );
+
     const insertedId = await ctx.db.insert('harvestBatches', {
       userId,
       localRecordId: item.localRecordId,
@@ -144,8 +150,7 @@ async function syncOneRecordForUser(
       lotCode,
       variety,
       weightKg,
-      moisturePct:
-        typeof payload?.moisturePct === 'number' ? payload.moisturePct : undefined,
+      moisturePct,
       hullSplitPct:
         typeof payload?.hullSplitPct === 'number'
           ? payload.hullSplitPct

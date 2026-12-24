@@ -2,7 +2,7 @@
 
 ## 1. Loading Priority & How Customizations Work Together
 This repository organizes AI guidance hierarchically so context stays sharp and modular:
-1. **`AGENTS.md`** *(always-on repo baseline)*: Tech stack, package managers (`npm` root / `pnpm` in `web-app/`), verification commands, Windows PowerShell gotchas, and governance entry points.
+1. **`AGENTS.md`** *(always-on repo baseline)*: Tech stack, package managers (`npm` root / `pnpm` in `../walnutIQ-Web-app/`), verification commands, Windows PowerShell gotchas, and governance entry points.
 2. **`.agents/rules/`** *(always-on modular guardrails)*: Architecture conventions, Agile/XP & DevSecOps security rules, directory ownership/ADR governance, and verified `lessons-learned.md`.
 3. **`.agents/skills/`** *(on-demand domain workflows)*: Repeatable domain workflows such as YOLO training/export (`walnutiq-yolo-export`); pre-release checks live in `.agents/rules/quality-and-security.md`, and PR/commit summaries use the global `github-deploy-summary` skill.
 4. **`docs/adrs/` & `docs/epic/`** *(architecture invariants & scope lock)*: Accepted ADRs (`ADR-001`, `ADR-002`, `ADR-003`) and feature scope (`EPIC-01`–`EPIC-08`) checked before touching domain files.
@@ -16,6 +16,8 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
 ## 3. Repository AI & Spec Directory Tree
 ```text
 ├── AGENTS.md
+├── scripts/.dependency-cruiser.mjs        (TS/JS fitness functions: npm run arch:check)
+├── backend/importlinter.toml              (Python import-linter boundary rules for backend/domain)
 ├── .agents/
 │   ├── rules/
 │   │   ├── architecture-and-conventions.md

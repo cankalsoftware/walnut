@@ -10,6 +10,7 @@ import {
   requireSignedIn,
   snapApproxCoords,
 } from './lib/auth';
+import { assertValidOptionalHarvestMoisturePct } from '../src/domain/contracts/moisture';
 
 const PHOTO_SLOT_VALIDATOR = v.object({
   slotKey: v.union(
@@ -575,6 +576,10 @@ export const createOrUpdateListing = mutation({
     }
 
     const now = Date.now();
+    const validatedMoisturePct = assertValidOptionalHarvestMoisturePct(
+      args.moisturePct,
+      'VALIDATION_ERROR'
+    );
     const recordFields = {
       userId: identity.subject,
       ...(args.localDraftId ? { localDraftId: args.localDraftId } : {}),
@@ -590,7 +595,7 @@ export const createOrUpdateListing = mutation({
       minOrderKg: args.minOrderKg,
       avgDiameterMm: args.avgDiameterMm,
       kernelGrade: args.kernelGrade,
-      moisturePct: args.moisturePct,
+      moisturePct: validatedMoisturePct,
       packagingType: args.packagingType,
       dryingMethod: args.dryingMethod,
       loadingLogistics: args.loadingLogistics,

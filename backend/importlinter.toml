@@ -1,0 +1,18 @@
+[importlinter]
+root_package = "backend"
+
+[[importlinter:contract]]
+name = "Backend domain must not import vision runtimes or FastAPI"
+type = "forbidden"
+source_modules = [
+    "backend.domain",
+]
+forbidden_modules = [
+    "fastapi",
+    "ultralytics",
+    "torch",
+    "onnxruntime",
+    "cv2",
+    "PIL",
+    "backend.server",
+]

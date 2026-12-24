@@ -37,6 +37,20 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-24 — ML Worker Relocation to `walnutIQ-Web-app/backend/` & `scripts/.dependency-cruiser.mjs`
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Relocated the Python FastAPI ML worker and Ultralytics YOLO training pipeline (`backend/server.py`, `backend/yolo/`, `backend/Dockerfile`, `backend/docker-compose.yml`, `backend/.dockerignore`, `backend/README.md`) into sibling `../walnutIQ-Web-app/backend/` so scraping, CLIP filtering, labeling, and training live cleanly with the Web Admin & ML Studio. Retained `backend/__init__.py`, `backend/domain/`, and `backend/importlinter.toml` in `WalnutIQ`. Added `WALNUTIQ_WEIGHTS_DIR` -> sibling `../WalnutIQ/weights` -> local `weights` resolution in `server.py` and `export_weights.py`, updated `walnutIQ-Web-app/package.json` (`bg-worker`) and `.gitignore` (datasets/runs/`.pt`/cache), and moved `.dependency-cruiser.mjs` into `scripts/.dependency-cruiser.mjs`.
+- **Outcome / Next Step**: `WalnutIQ` stays focused on Expo mobile, Convex, and pure domain/contract checks; run `pnpm run bg-worker` inside `../walnutIQ-Web-app/`.
+- **Related**: `scripts/.dependency-cruiser.mjs`, `backend/importlinter.toml`, `backend/domain/contracts.py`, `package.json`, `AGENTS.md`, `.agents/skills/walnutiq-yolo-export/SKILL.md`
+
+### 2026-12-24 — Sibling Web Portal Split, DRY `src/domain/`, DIP Vision Adapter & Fitness Functions
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Separated standalone Vite `web-app/` (`pnpm`) into sibling directory `walnutIQ-Web-app` (eliminating `pnpm-workspace.yaml` / React 18-vs-19 hoisting conflicts); created pure DRY `src/domain/contracts/moisture.ts` (wired into `convex/sync.ts`, `convex/marketplace.ts`, and `app/(tabs)/marketplace.tsx`); split vision into DIP `src/domain/vision/YieldInferencePort.ts` + `yieldMath.ts` + `src/adapters/vision/YieldInferenceAdapter.ts` with thin `yoloService.ts` facade; added `.dependency-cruiser.mjs` (`arch:check` / `arch:graph`), `backend/domain/contracts.py`, `backend/importlinter.toml`, and unit tests (`tests/moistureContract.test.ts`, `tests/yieldInference.test.ts`).
+- **Outcome / Next Step**: Re-point Vercel to a standalone Git repo for `walnutIQ-Web-app` before pushing the `web-app/` deletion from `WalnutIQ`.
+- **Related**: `.dependency-cruiser.mjs`, `backend/importlinter.toml`, `src/domain/`, `src/adapters/vision/YieldInferenceAdapter.ts`, `src/services/yoloService.ts`, `tests/moistureContract.test.ts`, `tests/yieldInference.test.ts`
+
 ### 2026-12-19 — Stage 5 Usability Test Plan & Gate 3 Protocol (`docs/ux/usability-test-plan.md`)
 - **Type**: Decision
 - **Status**: Implemented
