@@ -1,39 +1,39 @@
 # WalnutIQ: Tree Care & AI Count
 
-**WalnutIQ: Tree Care & AI Count** (*Walnut Tree Care & AI Counter*) is an intelligent orchard companion app and web platform built for walnut growers, home orchardists, and agricultural researchers.
+**WalnutIQ: Tree Care & AI Count** (*Walnut Tree Care & AI Counter*) is an offline-first mobile orchard companion app built with **Expo / React Native** and **Convex** for walnut growers, home orchardists, and wholesale buyers.
 
-Designed with a high-contrast, sunlight-readable **Light Walnut Green** interface, WalnutIQ combines year-round agronomic tree care with on-device computer vision and smart orchard sensor telemetry.
+Designed with a high-contrast, sunlight-readable **Light Walnut Green** interface, WalnutIQ combines year-round agronomic tree care, local-first harvest queueing, free offline orchard mapping, and assisted on-device computer-vision prototyping.
+
+> **Development Status**: This repository contains the **WalnutIQ Mobile App** (`Android` & `iOS`) only. On-device AI `.tflite` walnut detection and Expo production store packaging (`eas.json`, store icons) are **currently in active development** — `weights/manifest.json` runs in explicit **`CALIBRATION` preview** mode (`ready: false`, `fallbackSimulation: true`) until trained `.tflite` weights are verified on-device.
 
 ---
 
 ## Key Features
 
-### 1. AI Walnut Canopy Counter & Yield Estimator
-- Point your phone camera at the tree canopy across 4 quadrants (North, East, South, West) to automatically detect and count developing walnuts in the leaves.
-- Calculates whole-tree yield estimates (total nut count and estimated harvest weight in `kg`) adjusted for canopy density and leaf occlusion.
+### 1. Assisted AI Walnut Canopy Counter & Ground Finder *(In Development — `CALIBRATION` Preview)*
+- Live camera workflow (`expo-camera`) structured across 4 canopy quadrants (North, East, South, West) and post-harvest ground sweeping.
+- Calculates whole-tree yield estimates adjusted for canopy density and leaf occlusion behind a replaceable `YieldInferencePort` / `YieldInferenceAdapter` boundary.
+- Displays explicit `CALIBRATION` preview labeling and `< 75%` amber override controls while production `.tflite` weights remain pending (`ADR-002`).
 
-### 2. Post-Harvest Ground Walnut Finder
-- Sweep your camera over soil, tall grass, and fallen autumn leaves after shaking the tree.
-- Highlights camouflaged fallen walnuts (both clean **in-shell** walnuts and nuts still inside **splitting green/dark hulls**) with high-visibility AR bounding boxes so no harvest is left behind.
-
-### 3. Year-Round Walnut Care Calendar & Cycle Countdowns
+### 2. Year-Round Walnut Care Calendar & Cycle Countdowns
 - Guided annual care plans covering **Pruning, Watering, NPK & Micronutrient (Zinc/Boron) Feeding, Blight & Husk Fly Prevention, Harvesting, and Winter Dormancy Care**.
-- Interactive **Daily & Weekly Guidance Popups** with live countdown timers for irrigation intervals, fertilizer windows, hull-split readiness, and winter chill hours (`< 7°C`).
+- Interactive daily & weekly guidance popups with countdown timers for irrigation intervals, fertilizer windows, hull-split readiness, and winter chill hours (`< 7°C`).
 
-### 4. Tuya Smart Orchard Sensor Integration
-- Live front-screen telemetry and threshold alerts for **Soil Moisture, Soil & Air Temperature, Weather & Rain Forecast, Sunlight / UV Intensity (Lux), and Frost Watch**.
+### 3. Free-Only Orchard Mapping & Offline Field Tile Packs
+- Zero-key map providers (`esri_satellite`, `openfreemap`, `osm_standard`, `opentopomap`) with bounded per-field offline tile caching (`<= 18` tiles/field) stored locally in SQLite (`ADR-002`).
 
-### 5. Offline-First Field Reliability + Cloud Sync
-- Works **100% offline** in remote walnut groves with zero cellular reception.
-- Automatically syncs tree scans, sensor snapshots, and care logs to the cloud when back online, allowing seamless access across mobile devices and the companion web portal (**walnut.pinarlik.com**).
-- Built-in **14-day local storage auto-purge** removes old cached scan files from the phone once they are safely backed up to the cloud.
+### 4. Offline-First Field Reliability + Cloud Sync (`ADR-001`)
+- Works offline in remote walnut groves using SQLite WAL persistence (`walnutiq_cache.db`).
+- Uploads queued records strictly 1-by-1 in FIFO order to Convex when strong connectivity (`Wi-Fi`, `4G`, or `5G`) returns, with single-grower ownership protection (`OWNERSHIP_REJECTED`) and idempotent replay.
+- Built-in **14-day local storage auto-purge** removes expired records **only** after cloud `SYNCED` confirmation.
 
-### 6. Grower Community & Shareable Tree Scan Cards
-- Real-time channels for walnut growers to discuss pruning training systems, irrigation schedules, pest diagnostics, and share interactive **Tree Scan & Yield Cards**.
+### 5. Grower Community & B2B Directory / Harvest Lot Flows
+- Role-gated tabs for growers and wholesale buyers backed by Clerk authentication and Convex real-time sync.
 
 ---
 
-## Platforms
+## Platform & Verification
 
-- **Mobile App**: Android & iOS (built with React Native & Expo)
-- **Web Portal**: [https://walnut.pinarlik.com](https://walnut.pinarlik.com)
+- **Mobile App**: Android & iOS (`Expo 57`, `React Native 0.86`, `TypeScript`)
+- **Cloud Backend**: Convex + Clerk JWT auth (`convex/`)
+- **Testing & Quality**: `npm run test:all` (TypeScript, Convex, `5×` determinism across `35` Node tests including `fast-check`, real `node:sqlite` WAL & YAML contracts, `4` Python domain tests, `dependency-cruiser` `arch:check`); Stage 6/7 docs live in [docs/testing/README.md](./docs/testing/README.md).

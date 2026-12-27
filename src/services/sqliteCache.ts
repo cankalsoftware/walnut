@@ -119,7 +119,7 @@ function getNativeDb(): SQLite.SQLiteDatabase {
         syncAttemptId TEXT,
         attemptStartedAtMs INTEGER
       );
-      CREATE TABLE IF NOT EXISTS sqlite_meta (
+      CREATE TABLE IF NOT EXISTS walnutiq_meta (
         key TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
       );
@@ -216,7 +216,7 @@ export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
 
     if (rows.length === 0) {
       const meta = db.getFirstSync<{ value: string }>(
-        `SELECT value FROM sqlite_meta WHERE key = 'initialized'`
+        `SELECT value FROM walnutiq_meta WHERE key = 'initialized'`
       );
       if (meta?.value === '1') {
         return [];
@@ -224,7 +224,7 @@ export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
 
       db.withTransactionSync(() => {
         db.runSync(
-          `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
+          `INSERT OR REPLACE INTO walnutiq_meta (key, value) VALUES ('initialized', '1')`
         );
         for (const seed of INITIAL_LOCAL_CACHE) {
           db.runSync(
@@ -275,7 +275,7 @@ export function insertOfflineRecordToSqlite(record: LocalCachedRecord): boolean 
     let inserted = false;
     db.withTransactionSync(() => {
       db.runSync(
-        `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
+        `INSERT OR REPLACE INTO walnutiq_meta (key, value) VALUES ('initialized', '1')`
       );
       const result = db.runSync(
         `INSERT OR IGNORE INTO offline_cache
@@ -641,7 +641,7 @@ export function clearAllSqliteCache(): void {
     const db = getNativeDb();
     db.withTransactionSync(() => {
       db.runSync(
-        `INSERT OR REPLACE INTO sqlite_meta (key, value) VALUES ('initialized', '1')`
+        `INSERT OR REPLACE INTO walnutiq_meta (key, value) VALUES ('initialized', '1')`
       );
       db.execSync(`DELETE FROM offline_cache`);
       db.execSync(`DELETE FROM marketplace_drafts`);

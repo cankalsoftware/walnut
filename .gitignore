@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-web-app/node_modules/
 
 # Expo (Mobile App)
 .expo/
@@ -8,17 +7,10 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Web App (walnut.pinarlik.com Vercel build)
-web-app/dist/
-web-app/.vercel/
-
 # Environment variables & secrets
 .env
 .env.local
 .env.*.local
-web-app/.env
-web-app/.env.local
-web-app/.env.*.local
 
 # Internal licenses, local docs & research paper PDFs (share only approved docs/ files)
 .licenses/
@@ -32,6 +24,7 @@ docs/*
 !docs/architecture/
 !docs/personas/
 !docs/ux/
+!docs/testing/
 
 # Native mobile build outputs
 android/
@@ -40,18 +33,8 @@ ios/
 *.aab
 *.ipa
 
-# Background Backend YOLO raw datasets & training artifacts (keep exported mobile weights in /weights)
-backend/yolo/datasets/
-backend/yolo/runs/
-backend/yolo/.ultralytics/
-backend/yolo/dataset_builder/raw_scraped/
-backend/yolo/dataset_builder/curated/
-backend/yolo/dataset_builder/CLIP_Curated/
-backend/yolo/dataset_builder/rejected_by_clip/
-backend/yolo/dataset_builder/walnutdata_hf_raw/
+# Exported ML model checkpoints & Python cache
 *.pt
-
-# Python cache & OS files
 __pycache__/
 *.pyc
 npm-debug.*
@@ -59,3 +42,8 @@ yarn-debug.*
 yarn-error.*
 .DS_Store
 Thumbs.db
+
+# Test reports & mutation temp directories
+test-results/
+.stryker-tmp/
+reports/

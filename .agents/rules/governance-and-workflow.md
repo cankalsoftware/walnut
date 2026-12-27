@@ -5,7 +5,6 @@
   - `app/` — Expo Router screens & tabs (mobile UI)
   - `src/` — Mobile providers, pure domain (`src/domain/contracts/moisture.ts`, `src/domain/vision/`), DIP vision adapter (`src/adapters/vision/YieldInferenceAdapter.ts`), services (`sqliteCache.ts`, `offlineSyncService.ts`, `offlineMapCacheService.ts`, `yoloService.ts` facade), theme, components
   - `convex/` — Real-time schema, auth guards, sync, marketplace, orchard fields, broadcasts, shop (imports pure `src/domain/contracts/` only)
-  - `../walnutIQ-Web-app/` — Separated standalone sibling Vite/React internal Admin & ML Studio portal (`pnpm`), including the Python FastAPI ML worker & YOLO training pipeline (`backend/server.py`, `backend/yolo/`)
   - `backend/` — Pure Python domain contracts (`backend/domain/contracts.py`) and `backend/importlinter.toml`
   - `weights/` — Exported `.pt` / `.tflite` artifacts & `manifest.json`
   - `scripts/.dependency-cruiser.mjs` — Deterministic JS/TS module-boundary fitness functions (`npm run arch:check` / `arch:graph`)
@@ -16,6 +15,7 @@
   - `docs/architecture/` — 13 standalone Mermaid diagrams (`diagrams/01`–`13` + `README.md`) and OpenAPI `3.1.0` / AsyncAPI `3.1.0` / ODCS `v3.2.0` contracts (`contracts/`)
   - `docs/personas/` — Grounded audience, operator, ecosystem, and adversarial personas (`P-01`–`P-07`, `README.md` + `personas.md`) consumed by Stage 4 architecture diagrams
   - `docs/ux/` — Stage 5 UX/UI blueprints (`user-journeys.md`, `ia-and-page-anatomy.md`, `persona-device-matrix.md`, `design-tokens.json`, `usability-test-plan.md`, `wireframes/*.drawio.svg`)
+  - `docs/testing/` — Stage 6 ISTQB test strategy & 19-process matrix, ISO/IEC 25010:2023 quality audit, mobile field exploratory charters, and Gate 5 quality readiness sign-off
   - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`
   - `docs/project-log.md` — Canonical chronological log of key ideas, backlog, implemented requests/decisions, and consolidated review history
   - `docs/ai-customizations-guide.md` — Workspace & global customization loading priority and directory tree

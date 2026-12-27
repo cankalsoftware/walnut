@@ -1,0 +1,13 @@
+appId: com.walnutiq.analysis
+name: "Smoke 01 - Cold Launch & Core Tabs"
+tags:
+  - smoke
+  - epic-01
+---
+- launchApp:
+    clearState: false
+- assertVisible: "Orchard"
+- assertVisible:
+    text: "Care Plan.*"
+- assertVisible:
+    text: "Market.*"

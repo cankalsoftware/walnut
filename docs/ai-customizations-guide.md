@@ -2,7 +2,7 @@
 
 ## 1. Loading Priority & How Customizations Work Together
 This repository organizes AI guidance hierarchically so context stays sharp and modular:
-1. **`AGENTS.md`** *(always-on repo baseline)*: Tech stack, package managers (`npm` root / `pnpm` in `../walnutIQ-Web-app/`), verification commands, Windows PowerShell gotchas, and governance entry points.
+1. **`AGENTS.md`** *(always-on repo baseline)*: Tech stack, package manager (`npm`), verification commands, Windows PowerShell gotchas, and governance entry points.
 2. **`.agents/rules/`** *(always-on modular guardrails)*: Architecture conventions, Agile/XP & DevSecOps security rules, directory ownership/ADR governance, and verified `lessons-learned.md`.
 3. **`.agents/skills/`** *(on-demand domain workflows)*: Repeatable domain workflows such as YOLO training/export (`walnutiq-yolo-export`); pre-release checks live in `.agents/rules/quality-and-security.md`, and PR/commit summaries use the global `github-deploy-summary` skill.
 4. **`docs/adrs/` & `docs/epic/`** *(architecture invariants & scope lock)*: Accepted ADRs (`ADR-001`, `ADR-002`, `ADR-003`) and feature scope (`EPIC-01`–`EPIC-08`) checked before touching domain files.
@@ -17,6 +17,10 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
 ```text
 ├── AGENTS.md
 ├── scripts/.dependency-cruiser.mjs        (TS/JS fitness functions: npm run arch:check)
+├── scripts/run-determinism-loop.mjs       (5x determinism test loop: npm run test:determinism)
+├── scripts/run-all-tests.mjs              (Unified Stage 7 runner -> test-results/latest-results.md)
+├── tests/config/stryker.config.mjs        (Targeted StrykerJS mutation config: npm run test:mutation)
+├── .maestro/                              (Android/iOS mobile E2E YAML flows — Pending Device Run)
 ├── backend/importlinter.toml              (Python import-linter boundary rules for backend/domain)
 ├── .agents/
 │   ├── rules/
@@ -49,6 +53,12 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     │   ├── design-tokens.json             (W3C DTCG tokens mirroring src/theme/colors.ts)
     │   ├── usability-test-plan.md         (Gate 3 5-grower field & 3-wholesaler keyboard protocol)
     │   └── wireframes/                    (3 five-state .drawio.svg wireframes + README.md)
+    ├── testing/                           (Git-tracked via .gitignore exception)
+    │   ├── README.md                      (Stage 6 testing index & book-alignment delta)
+    │   ├── test-strategy-and-matrix.md    (ISTQB v4 19-process matrix & mobile-only boundary)
+    │   ├── iso-25010-audit.md             (9-pillar ISO/IEC 25010:2023 audit & fix map)
+    │   ├── mobile-field-test-charter.md   (SBTM Android/iOS exploratory field charters)
+    │   └── gate-05-quality-readiness-signoff.md (Gate 5 HOLD record & open P0/P1 blockers)
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
         ├── concepts-brief.md

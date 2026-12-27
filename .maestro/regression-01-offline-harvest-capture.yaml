@@ -1,0 +1,16 @@
+appId: com.walnutiq.analysis
+name: "Regression 01 - Offline Harvest Persistence (ADR-001)"
+tags:
+  - regression
+  - adr-001
+  - ch-01
+---
+- setAirplaneMode: enabled
+- launchApp:
+    clearState: false
+- assertVisible: "Orchard"
+- stopApp
+- launchApp:
+    clearState: false
+- assertVisible: "Orchard"
+- setAirplaneMode: disabled

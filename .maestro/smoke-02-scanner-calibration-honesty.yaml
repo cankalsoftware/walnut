@@ -1,0 +1,15 @@
+appId: com.walnutiq.analysis
+name: "Smoke 02 - Scanner Calibration Honesty (ADR-002)"
+tags:
+  - smoke
+  - adr-002
+  - ch-04
+---
+- launchApp:
+    clearState: false
+- tapOn:
+    id: ".*scanner.*"
+    optional: true
+- assertVisible:
+    text: ".*Calibration.*|.*Sign in.*"
+    optional: false

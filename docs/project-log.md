@@ -37,6 +37,27 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-27 — Safe `npm audit fix` (`13` -> `7`, `0` Critical) & Pure Mobile-App Cleanup
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Executed non-breaking `npm audit fix` (without `--force`, keeping `expo@57.0.33`, `expo-router@57.0.32`, `expo-linking@57.0.14`), clearing `cross-spawn` (critical), `ws`/`convex`/`viem` (high), `terser` (moderate), and `node-forge` (low). Documented explicit Gate 5 Expo SDK 57 waivers for remaining `minimatch` (build-time CLI only, `4` moderate) and `decode-uri-component` (`3` high deep-link DoS inside `expo-router@57`). Removed stale `web-app` / ML-worker references from `README.md`, `.gitignore`, `AGENTS.md`, `.agents/rules/`, `.agents/skills/walnutiq-yolo-export/SKILL.md`, and `docs/ai-customizations-guide.md` so `WalnutIQ` stays purely the mobile app repo. Note: `viem` is transitive via `@clerk/expo` -> `@clerk/clerk-js`, not from the removed web app.
+- **Outcome / Next Step**: `npm run test:all` passed (`22s`, `35/35` Node `5/5`, `4/4` Python, `0` arch violations). Gate 5 stays `HOLD` until `BLK-01`–`BLK-06` close.
+- **Related**: `package-lock.json`, `README.md`, `AGENTS.md`, `.gitignore`, `.agents/rules/`, `docs/testing/gate-05-quality-readiness-signoff.md`, `docs/testing/iso-25010-audit.md`
+
+### 2026-12-27 — Stage 7 Open-Source Testing Implementation (`fast-check`, `node:sqlite`, `StrykerJS`, YAML Contracts, Maestro) & `sqlite_meta` Bug Fix
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Implemented the mobile-grounded 7-layer global `test` skill across `WalnutIQ`: installed `fast-check`, `@stryker-mutator/core`, and `yaml`; added `tests/propertyAndBoundary.test.ts` (3-value BVA, `fast-check` properties, Unicode/CRLF fuzzing, non-monotonic clock safety), `tests/sqliteWal.integration.test.ts` (real `node:sqlite` WAL `BEGIN IMMEDIATE`, migration, purge, zero-PII log spy), `tests/contractsValidation.test.ts` (`asyncapi.yaml`, `openapi.yaml`, `walnut-ml-datasets.odcs.yaml`, `weights/manifest.json` safety gate), `tests/test_backend_domain.py` (`unittest` BVA + AST import-boundary check), `scripts/run-determinism-loop.mjs` (`5/5`), `tests/config/stryker.config.mjs` (`89.12%` mutation score), `scripts/run-all-tests.mjs`, and `.maestro/` flows. Real SQLite WAL testing caught and fixed a latent production crash: renamed reserved table name `sqlite_meta` to `walnutiq_meta` in `src/services/sqliteCache.ts`.
+- **Outcome / Next Step**: `npm run test:all` passes cleanly (`35/35` Node tests `5/5`, `4/4` Python, `0` arch violations, `89.12%` StrykerJS). Gate 5 remains `HOLD` on `BLK-01`–`BLK-08` (including `13` `npm audit --omit=dev` advisories).
+- **Related**: `tests/`, `tests/config/stryker.config.mjs`, `scripts/run-all-tests.mjs`, `.maestro/`, `src/services/sqliteCache.ts`, `docs/testing/`
+
+### 2026-12-27 — Stage 6 Testing & Quality Readiness Suite (`docs/testing/`, Mobile-Only)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Created `docs/testing/` grounded strictly in the `WalnutIQ` Expo mobile + Convex repository (`README.md`, `test-strategy-and-matrix.md` covering 19 ISTQB v4 testing processes, `iso-25010-audit.md` 9-pillar ISO/IEC 25010:2023 audit, `mobile-field-test-charter.md` SBTM charters `CH-01`–`CH-07`, and `gate-05-quality-readiness-signoff.md` with honest `HOLD` status and `BLK-01`–`BLK-08`). Intentionally omitted `web-test-charter.md` in favor of `mobile-field-test-charter.md` because the web portal lives in a separate repository; deduplicated the Gate 5 sign-off entry; registered `!docs/testing/` in `.gitignore` and governance docs.
+- **Outcome / Next Step**: Close `P0` blockers (`BLK-01`–`BLK-06`) before flipping Gate 5 from `HOLD` to `APPROVE`, and align the companion book to reference `mobile-field-test-charter.md`.
+- **Related**: `docs/testing/README.md`, `docs/testing/test-strategy-and-matrix.md`, `docs/testing/iso-25010-audit.md`, `docs/testing/mobile-field-test-charter.md`, `docs/testing/gate-05-quality-readiness-signoff.md`, `.gitignore`
+
 ### 2026-12-24 — ML Worker Relocation to `walnutIQ-Web-app/backend/` & `scripts/.dependency-cruiser.mjs`
 - **Type**: Decision
 - **Status**: Implemented
