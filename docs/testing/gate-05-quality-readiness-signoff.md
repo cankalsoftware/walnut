@@ -22,6 +22,7 @@
 | Production dependency audit (post-`npm audit fix`) | `npm audit --omit=dev --audit-level=low` | **`7` advisories (`0` critical)** | Down from `13` (`1 low, 5 moderate, 6 high, 1 critical`). Cleared `cross-spawn` (critical), `ws`/`convex`/`viem` (high), `terser` (moderate), `node-forge` (low). Remaining `7` (`4 moderate, 3 high`) are upstream Expo SDK 57 pins waived below. |
 | Python `import-linter` CLI | `lint-imports --config backend/importlinter.toml` | **Not Run** | `import-linter` CLI not installed; AST check runs in `npm run test:python` |
 | Security audit (`owasp-security`) | `"Check OWASP"` (`2026-12-29`) | **Completed & Hardened** | `OWASP-01`–`05`, `07`–`09` fixed; `OWASP-06` waived below; report in gitignored `security-results/latest-results.md` |
+| Formal DAST (OWASP ZAP baseline) | `zap-baseline.py` (`:8081` Metro `dev=true`) | **Completed (`PASS: 57`, `FAIL-NEW: 0`, `WARN-NEW: 11`)** | Exit `2` (warnings only): `5` Metro dev-bundle artifacts, `5` missing dev-server HTTP headers (N/A native), `1` SPA info notice; intentionally unpatched for learners |
 | Maestro mobile E2E & native profiling | `.maestro/`, cold-start / FPS / battery | **Pending Device Run** | Requires `eas.json` and Android emulator / physical device |
 
 > **Defect Caught & Resolved During Gate 5 Prep**: `tests/sqliteWal.integration.test.ts` caught a real latent crash in `src/services/sqliteCache.ts` (reserved table name `sqlite_meta` rejected by SQLite 3.x). Renamed to `walnutiq_meta` across all 5 occurrences.

@@ -41,7 +41,7 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 - **Type**: Decision
 - **Status**: Implemented
 - **Summary**: Created Git-tracked `docs/security/` suite using the `owasp-security` skill convention (`README.md` with CIA Triad, DFD drift & ASVS v5.0.0 `L2` overview; `dpia-walnutiq.md` engineering DPIA draft covering UK GDPR / PECR, Türkiye KVKK `6698` IP-geo consent & `LINDDUN-lite`; `licence-ip-register.md` verified direct/transitive SPDX inventory + Open-Meteo / YOLO commercial terms; `walnutiq-threat-dragon.json` OWASP Threat Dragon `v2.2.0` STRIDE model with `11` grounded threats derived from `12-dfd-level-0-and-1.mmd`). Registered `!docs/security/` in `.gitignore` and governance docs.
-- **Outcome / Next Step**: Complete legal/DPO review of `dpia-walnutiq.md`, confirm Open-Meteo / future YOLO commercial licensing, and address the 4 remaining open Threat Dragon items (`TD-01`, `TD-07`, `TD-09`, `TD-11`).
+- **Outcome / Next Step**: Complete legal/DPO review of `dpia-walnutiq.md`, confirm Open-Meteo / future YOLO commercial licensing, and address the 4 remaining open Threat Dragon items (`TD-01`, `TD-07`, `TD-09`, `TD-11`). Local OWASP ZAP baseline on Expo Metro `dev=true` (`:8081`) recorded `PASS: 57`, `FAIL-NEW: 0`, `WARN-NEW: 11` (all dev-server/header artifacts, intentionally left unchanged for learners).
 - **Related**: `docs/security/README.md`, `docs/security/dpia-walnutiq.md`, `docs/security/licence-ip-register.md`, `docs/security/walnutiq-threat-dragon.json`, `.gitignore`
 
 ### 2026-12-29 — OWASP 2025/2026 Security Hardening & IP-Geo KVKK / UK GDPR Consent

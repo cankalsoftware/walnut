@@ -43,7 +43,7 @@ Our Stage 4 DFD [12-dfd-level-0-and-1.mmd](../architecture/diagrams/12-dfd-level
 | Verification Layer | Status | Evidence |
 | :--- | :---: | :--- |
 | **SAST** (Semgrep OSS) | `Not Run` | Not installed locally; TypeScript `strict` + `dependency-cruiser` + Python AST check pass |
-| **DAST** (OWASP ZAP) | `Not Run` | Mobile-only Expo + Convex repo (no local HTTP server); optional Expo Web commands in local `security-results/latest-results.md` |
+| **DAST** (OWASP ZAP) | **Completed** *(local baseline)* | Local Expo Web Metro `dev=true` (`:8081`): **`PASS: 57`**, **`FAIL-NEW: 0`**, **`WARN-NEW: 11`** (all dev-server/header artifacts; intentionally left unchanged for learner analysis) |
 | **SCA** (CVEs & Licenses) | **Completed** | Safe `npm audit fix` reduced prod `13` -> **`7`** (`0` critical, waived Expo SDK 57 upstream pins); license register in [licence-ip-register.md](./licence-ip-register.md) |
 | **OWASP Top 10:2025** | **Hardened** | `OWASP-01`–`05`, `07`–`09` fixed `2026-12-29`; `OWASP-06` waived in Gate 5 |
 | **OWASP `pytm`** | `Not Run` | Optional companion; Visual Threat Dragon JSON is committed at [walnutiq-threat-dragon.json](./walnutiq-threat-dragon.json) |

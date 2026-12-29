@@ -9,6 +9,7 @@
 
 ## 2. DevSecOps & Secret Hygiene
 - **Zero Committed Secrets**: Never place API keys (`STRIPE_SECRET_KEY`, `AIza...`, `sk_live_`, Clerk secrets, Tuya secrets), passwords, PII, personal emails, or local workstation paths/usernames (`C:\Users\...`) into source files, `AGENTS.md`, `.agents/`, `docs/adrs/`, `docs/epic/`, or `docs/project-log.md`.
+- **Agent File-Read Boundary**: Terminal sandboxing alone does **not** block built-in `read_file`. Configure explicit workspace **Deny rules** for `.env*` (excluding `.env.example`), `*.keystore`, `*.jks`, and `*.pem`, and never inspect `.env.local`.
 - **Client vs. Server Env Vars**: Only non-secret client keys may use `EXPO_PUBLIC_` or `VITE_` prefixes. Never query server/admin secrets from unauthenticated public Convex queries.
 - **Authoritative Server Computation**: Mutations creating financial/commerce records (`convex/shop.ts` `createOrder`), marketplace offers, or moderation actions (`convex/marketplace.ts`) MUST derive prices and check auth/ownership server-side.
 
