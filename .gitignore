@@ -25,6 +25,7 @@ docs/*
 !docs/personas/
 !docs/ux/
 !docs/testing/
+!docs/security/
 
 # Native mobile build outputs
 android/
@@ -43,7 +44,8 @@ yarn-error.*
 .DS_Store
 Thumbs.db
 
-# Test reports & mutation temp directories
+# Test & local security audit reports (dev only)
 test-results/
+security-results/
 .stryker-tmp/
 reports/

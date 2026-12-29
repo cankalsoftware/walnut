@@ -16,6 +16,7 @@
   - `docs/personas/` — Grounded audience, operator, ecosystem, and adversarial personas (`P-01`–`P-07`, `README.md` + `personas.md`) consumed by Stage 4 architecture diagrams
   - `docs/ux/` — Stage 5 UX/UI blueprints (`user-journeys.md`, `ia-and-page-anatomy.md`, `persona-device-matrix.md`, `design-tokens.json`, `usability-test-plan.md`, `wireframes/*.drawio.svg`)
   - `docs/testing/` — Stage 6 ISTQB test strategy & 19-process matrix, ISO/IEC 25010:2023 quality audit, mobile field exploratory charters, and Gate 5 quality readiness sign-off
+  - `docs/security/` — OWASP Threat Dragon threat model (`walnutiq-threat-dragon.json`), UK GDPR / KVKK DPIA draft (`dpia-walnutiq.md`), commercial license & IP register (`licence-ip-register.md`), and CIA/STRIDE/ASVS summary
   - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`
   - `docs/project-log.md` — Canonical chronological log of key ideas, backlog, implemented requests/decisions, and consolidated review history
   - `docs/ai-customizations-guide.md` — Workspace & global customization loading priority and directory tree

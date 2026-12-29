@@ -24,7 +24,7 @@ WalnutIQ is a mobile-first walnut orchard app (Android & iOS) backed by Convex +
 
 ## 3. Shell & Environment Gotchas
 - On Windows PowerShell 5.1, chain commands with `;` and check `$LASTEXITCODE` — do **not** use `&&` or `||`.
-- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/testing/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions; all other files in `docs/` remain local-only.
+- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/testing/`, `docs/security/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions; all other files in `docs/` remain local-only.
 - Copy `.env.example` -> `.env.local`; never commit real keys or local machine paths.
 
 ## 4. Governance & Project Knowledge

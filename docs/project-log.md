@@ -37,6 +37,20 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-29 — Tracked Security Documentation Suite (`docs/security/`, Threat Dragon `v2.2.0`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Created Git-tracked `docs/security/` suite using the `owasp-security` skill convention (`README.md` with CIA Triad, DFD drift & ASVS v5.0.0 `L2` overview; `dpia-walnutiq.md` engineering DPIA draft covering UK GDPR / PECR, Türkiye KVKK `6698` IP-geo consent & `LINDDUN-lite`; `licence-ip-register.md` verified direct/transitive SPDX inventory + Open-Meteo / YOLO commercial terms; `walnutiq-threat-dragon.json` OWASP Threat Dragon `v2.2.0` STRIDE model with `11` grounded threats derived from `12-dfd-level-0-and-1.mmd`). Registered `!docs/security/` in `.gitignore` and governance docs.
+- **Outcome / Next Step**: Complete legal/DPO review of `dpia-walnutiq.md`, confirm Open-Meteo / future YOLO commercial licensing, and address the 4 remaining open Threat Dragon items (`TD-01`, `TD-07`, `TD-09`, `TD-11`).
+- **Related**: `docs/security/README.md`, `docs/security/dpia-walnutiq.md`, `docs/security/licence-ip-register.md`, `docs/security/walnutiq-threat-dragon.json`, `.gitignore`
+
+### 2026-12-29 — OWASP 2025/2026 Security Hardening & IP-Geo KVKK / UK GDPR Consent
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Completed read-only `owasp-security` audit (saved locally in gitignored `security-results/`) and implemented all recommended fixes (`OWASP-01`–`05`, `07`–`09`): replaced hardcoded `ADMIN_EMAIL` and `args.email` fallback with env-driven `ADMIN_EMAILS` + strict `identity.emailVerified === true` in `convex/lib/auth.ts` & `convex/users.ts`; removed hardcoded Clerk dev/prod issuers from `convex/auth.config.ts` (now fail-closed env-driven); added `requireSignedIn` / banned-user checks and input/batch caps in `convex/orchardFields.ts`, `convex/sync.ts`, and `convex/shop.ts`; replaced `Math.random()` in `orderRef` with `crypto.randomUUID()`; added `AbortController` timeouts to all 4 `fetch()` calls in `src/services/weatherApiService.ts` and Clerk delete action in `convex/users.ts`; sanitized `Linking.openURL` phone/GPS links in `app/(tabs)/marketplace.tsx`; and added `.github/workflows/ci-quality-and-security.yml`. Added IP-origin geo-aware Turkey KVKK (`6698`) vs. UK GDPR / PECR cookie & privacy consent (`src/domain/privacy/consentPolicy.ts`, `src/services/privacyConsentService.ts`, `src/components/PrivacyConsentModal.tsx`, `app/legal.tsx`, `tests/privacyConsent.test.ts`).
+- **Outcome / Next Step**: `npm run test:all` passed (`40s`, `39/39` Node tests `5/5`, `4/4` Python, `0` arch violations). Set `CLERK_JWT_ISSUER_DOMAIN` and `ADMIN_EMAILS` in Convex Dashboard before deploying.
+- **Related**: `convex/lib/auth.ts`, `convex/users.ts`, `convex/auth.config.ts`, `src/domain/privacy/consentPolicy.ts`, `src/components/PrivacyConsentModal.tsx`, `app/legal.tsx`, `.github/workflows/ci-quality-and-security.yml`
+
 ### 2026-12-27 — Safe `npm audit fix` (`13` -> `7`, `0` Critical) & Pure Mobile-App Cleanup
 - **Type**: Decision
 - **Status**: Implemented

@@ -2,9 +2,9 @@ import { action, mutation, query } from './_generated/server';
 import { anyApi } from 'convex/server';
 import { v } from 'convex/values';
 import {
-  ADMIN_EMAIL,
   hashStringSha256,
   isAdminCaller,
+  isVerifiedAdminIdentity,
   normalizeE164Phone,
   requireCompletedOnboarding,
   requireSignedIn,
@@ -51,12 +51,13 @@ export const syncCurrentUser = mutation({
 
     const clerkId = identity.subject;
     const normalizedEmail = sanitizeEmail(args.email ?? identity.email);
-    const isEmailVerified = identity.emailVerified !== false;
     const normalizedPhone = args.phone
       ? normalizeE164Phone(args.phone)
       : undefined;
-    const assignedRole: 'admin' | 'grower' =
-      normalizedEmail === ADMIN_EMAIL && isEmailVerified ? 'admin' : 'grower';
+    // OWASP-01: Derive admin elevation strictly from verified JWT identity, never args.email.
+    const assignedRole: 'admin' | 'grower' = isVerifiedAdminIdentity(identity)
+      ? 'admin'
+      : 'grower';
 
     const existing = await ctx.db
       .query('users')
@@ -167,8 +168,7 @@ export const getUserRole = query({
 
     const normalizedEmail = sanitizeEmail(identity.email ?? existing?.email);
     const isAdmin =
-      (normalizedEmail === ADMIN_EMAIL && identity.emailVerified !== false) ||
-      existing?.role === 'admin';
+      isVerifiedAdminIdentity(identity) || existing?.role === 'admin';
 
     const wholesalerProfile = existing
       ? await ctx.db
@@ -262,10 +262,9 @@ export const completeMarketplaceOnboarding = mutation({
       };
     }
 
-    const assignedRole: 'admin' | 'grower' =
-      normalizedEmail === ADMIN_EMAIL && identity.emailVerified !== false
-        ? 'admin'
-        : 'grower';
+    const assignedRole: 'admin' | 'grower' = isVerifiedAdminIdentity(identity)
+      ? 'admin'
+      : 'grower';
 
     await ctx.db.insert('users', {
       clerkId: identity.subject,
@@ -397,10 +396,9 @@ export const updateAccountSettings = mutation({
       };
     }
 
-    const assignedRole: 'admin' | 'grower' =
-      normalizedEmail === ADMIN_EMAIL && identity.emailVerified !== false
-        ? 'admin'
-        : 'grower';
+    const assignedRole: 'admin' | 'grower' = isVerifiedAdminIdentity(identity)
+      ? 'admin'
+      : 'grower';
 
     await ctx.db.insert('users', {
       clerkId: identity.subject,
@@ -465,10 +463,7 @@ export const updateGrowerCarePreferences = mutation({
         clerkId: identity.subject,
         ...(normalizedEmail ? { email: normalizedEmail } : {}),
         displayName: identity.name ?? 'Walnut Grower',
-        role:
-          normalizedEmail === ADMIN_EMAIL && identity.emailVerified !== false
-            ? 'admin'
-            : 'grower',
+        role: isVerifiedAdminIdentity(identity) ? 'admin' : 'grower',
         authProvider: 'email',
         region: args.region,
         orchardName: args.orchardName,
@@ -772,15 +767,26 @@ export const deleteClerkAndConvexAccount = action({
       return { clerkDeletedServerSide: false, deletedCount: 0 };
     }
 
-    const resp = await fetch(
-      `https://api.clerk.com/v1/users/${encodeURIComponent(identity.subject)}`,
-      {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${clerkSecret}`,
-        },
-      }
-    );
+    const controller =
+      typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), 10_000)
+      : null;
+    let resp: Response;
+    try {
+      resp = await fetch(
+        `https://api.clerk.com/v1/users/${encodeURIComponent(identity.subject)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${clerkSecret}`,
+          },
+          signal: controller?.signal,
+        }
+      );
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
 
     if (!resp.ok && resp.status !== 404) {
       throw new Error(`Clerk account deletion failed (${resp.status}).`);

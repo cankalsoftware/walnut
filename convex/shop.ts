@@ -1,6 +1,6 @@
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
-import { requireAdmin } from './lib/auth';
+import { requireAdmin, requireSignedIn } from './lib/auth';
 
 /**
  * Generates a short-lived Convex upload URL so the Web Admin Portal
@@ -149,12 +149,12 @@ export const createOrder = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new Error('Authentication required to submit a hardware order.');
-    }
+    const { identity } = await requireSignedIn(ctx);
     if (args.items.length === 0) {
       throw new Error('Cannot submit an empty basket.');
+    }
+    if (args.items.length > 50) {
+      throw new Error('Maximum 50 line items allowed per hardware order.');
     }
 
     const customerName = args.customerName.trim();
@@ -164,6 +164,14 @@ export const createOrder = mutation({
       throw new Error(
         'Customer name, valid receipt email, and shipping address are required.'
       );
+    }
+    if (
+      customerName.length > 120 ||
+      customerEmail.length > 160 ||
+      shippingAddress.length > 400 ||
+      (args.notes?.trim().length ?? 0) > 500
+    ) {
+      throw new Error('One or more order fields exceed allowed length limits.');
     }
 
     const resolvedItems: Array<{
@@ -199,10 +207,12 @@ export const createOrder = mutation({
     }
 
     const now = Date.now();
-    const orderRef = `WIQ-ORD-${now.toString().slice(-6)}-${Math.random()
-      .toString(36)
-      .slice(2, 6)
-      .toUpperCase()}`;
+    const randSuffix = crypto
+      .randomUUID()
+      .replace(/-/g, '')
+      .slice(0, 6)
+      .toUpperCase();
+    const orderRef = `WIQ-ORD-${now.toString().slice(-6)}-${randSuffix}`;
 
     const orderId = await ctx.db.insert('shopOrders', {
       userId: identity.subject,

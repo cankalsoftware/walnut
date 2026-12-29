@@ -1,23 +1,23 @@
 /**
- * Clerk + Convex Authentication Configuration
- * Supports BOTH:
- * 1. Clerk Development (`https://trusting-sunbird-7334.clerk.accounts.dev`)
- * 2. Clerk Production (`https://clerk.pinarlik.com` for walnut.pinarlik.com)
- * so both local Expo/Web dev and live production authenticate seamlessly!
+ * Clerk + Convex Authentication Configuration (OWASP-02 Hardened)
+ * Fails closed unless `CLERK_JWT_ISSUER_DOMAIN` (or comma-separated
+ * `CLERK_JWT_ISSUER_DOMAINS`) is explicitly configured in the Convex deployment.
+ * Never hardcode development Clerk issuers in production config.
  */
 declare const process: { env: Record<string, string | undefined> };
 
+const configuredIssuers = (
+  process.env.CLERK_JWT_ISSUER_DOMAINS ||
+  process.env.CLERK_JWT_ISSUER_DOMAIN ||
+  ''
+)
+  .split(',')
+  .map((domain) => domain.trim())
+  .filter(Boolean);
+
 export default {
-  providers: [
-    {
-      domain:
-        process.env.CLERK_JWT_ISSUER_DOMAIN ||
-        'https://trusting-sunbird-7334.clerk.accounts.dev',
-      applicationID: 'convex',
-    },
-    {
-      domain: 'https://clerk.pinarlik.com',
-      applicationID: 'convex',
-    },
-  ],
+  providers: configuredIssuers.map((domain) => ({
+    domain,
+    applicationID: 'convex',
+  })),
 };

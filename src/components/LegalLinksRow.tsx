@@ -6,7 +6,7 @@ import { useAppTheme } from '../providers/ThemeProvider';
 
 const LEGAL_LINKS = [
   { id: 'privacy', label: 'Privacy Policy' },
-  { id: 'cookies', label: 'Cookie Policy' },
+  { id: 'cookies', label: 'Cookies & KVKK' },
   { id: 'terms', label: 'Terms' },
   { id: 'gdpr', label: 'Data Safety' },
 ] as const;

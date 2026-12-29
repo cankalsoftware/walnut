@@ -1,5 +1,6 @@
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
+import { requireSignedIn } from './lib/auth';
 
 const quadrantValidator = v.object({
   quadrantId: v.string(),
@@ -17,6 +18,13 @@ export const listMyOrchardFields = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
+      return [];
+    }
+    const user = await ctx.db
+      .query('users')
+      .withIndex('by_clerk_id', (q) => q.eq('clerkId', identity.subject))
+      .first();
+    if (user?.accountStatus === 'banned') {
       return [];
     }
     return await ctx.db
@@ -56,9 +64,22 @@ export const upsertOrchardField = mutation({
     quadrants: v.array(quadrantValidator),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new Error('Unauthorized: Clerk authentication required');
+    const { identity } = await requireSignedIn(ctx);
+
+    if (args.name.trim().length < 1 || args.name.trim().length > 120) {
+      throw new Error('Field name must be between 1 and 120 characters.');
+    }
+    if (args.variety.trim().length > 80) {
+      throw new Error('Variety name must be 80 characters or fewer.');
+    }
+    if ((args.fieldNote?.length ?? 0) > 1000) {
+      throw new Error('Field note must be 1000 characters or fewer.');
+    }
+    if ((args.boundaryPins?.length ?? 0) > 50) {
+      throw new Error('Maximum 50 boundary pins allowed per orchard field.');
+    }
+    if (args.quadrants.length > 16) {
+      throw new Error('Maximum 16 quadrants allowed per orchard field.');
     }
 
     const fieldWithSameId = await ctx.db
@@ -100,10 +121,7 @@ export const upsertOrchardField = mutation({
 export const generateEvidenceUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new Error('Unauthorized: Clerk authentication required');
-    }
+    await requireSignedIn(ctx);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -115,10 +133,7 @@ export const attachQuadrantEvidence = mutation({
     storageId: v.id('_storage'),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new Error('Unauthorized: Clerk authentication required');
-    }
+    const { identity } = await requireSignedIn(ctx);
 
     const existing = await ctx.db
       .query('orchardFields')

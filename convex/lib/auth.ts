@@ -1,8 +1,39 @@
 import { MutationCtx, QueryCtx } from '../_generated/server';
 import { Doc } from '../_generated/dataModel';
 
-export const ADMIN_EMAIL = 'pinarlik99@gmail.com';
+declare const process: { env: Record<string, string | undefined> };
+
 const GRID_STEP_DEG = 0.04;
+
+/**
+ * Reads configured server-side admin emails from Convex env vars (`ADMIN_EMAILS`
+ * comma-separated, or legacy single `ADMIN_EMAIL`). Never hardcode personal emails.
+ */
+export function getConfiguredAdminEmails(): string[] {
+  const raw = process.env.ADMIN_EMAILS ?? process.env.ADMIN_EMAIL ?? '';
+  return raw
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Strictly checks admin elevation using only the verified Clerk JWT `identity`.
+ * Requires `emailVerified === true` (never `!== false`) and configured env match.
+ */
+export function isVerifiedAdminIdentity(identity: {
+  email?: string;
+  emailVerified?: boolean;
+}): boolean {
+  if (identity.emailVerified !== true) {
+    return false;
+  }
+  const normalizedEmail = (identity.email ?? '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    return false;
+  }
+  return getConfiguredAdminEmails().includes(normalizedEmail);
+}
 
 export type ConvexAuthCtx = QueryCtx | MutationCtx;
 
@@ -91,9 +122,7 @@ export async function isAdminCaller(ctx: ConvexAuthCtx): Promise<boolean> {
   if (user?.role === 'admin') {
     return true;
   }
-  const normalizedEmail = (identity.email ?? '').trim().toLowerCase();
-  const isEmailVerified = identity.emailVerified !== false;
-  return normalizedEmail === ADMIN_EMAIL && isEmailVerified;
+  return isVerifiedAdminIdentity(identity);
 }
 
 /**
@@ -101,15 +130,8 @@ export async function isAdminCaller(ctx: ConvexAuthCtx): Promise<boolean> {
  */
 export async function requireAdmin(ctx: ConvexAuthCtx) {
   const { identity, user } = await requireSignedIn(ctx);
-  const normalizedEmail = (identity.email ?? '').trim().toLowerCase();
-  const isEmailVerified = identity.emailVerified !== false;
 
-  if (
-    !(
-      (normalizedEmail === ADMIN_EMAIL && isEmailVerified) ||
-      user?.role === 'admin'
-    )
-  ) {
+  if (!(isVerifiedAdminIdentity(identity) || user?.role === 'admin')) {
     throw new Error('Forbidden: administrator permissions required');
   }
   return { identity, user };

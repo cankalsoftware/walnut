@@ -931,7 +931,12 @@ export default function MarketplaceScreen() {
             {unlocked.phone ? (
               <TouchableOpacity
                 style={styles.directCallPill}
-                onPress={() => Linking.openURL(`tel:${unlocked.phone}`)}
+                onPress={() => {
+                  const cleanTel = unlocked.phone!.replace(/[^\d+]/g, '');
+                  if (cleanTel.length >= 6) {
+                    void Linking.openURL(`tel:${cleanTel}`);
+                  }
+                }}
               >
                 <Ionicons name="call" size={14} color={Colors.walnutGreen[800]} />
                 <Text style={styles.directCallText}>{unlocked.phone}</Text>
@@ -1770,11 +1775,18 @@ export default function MarketplaceScreen() {
                       {msg.structuredPayload?.kind === 'exact_gps_pin' && (
                         <TouchableOpacity
                           style={styles.gpsLinkBtn}
-                          onPress={() =>
-                            Linking.openURL(
-                              `https://maps.google.com/?q=${msg.structuredPayload!.kind === 'exact_gps_pin' ? msg.structuredPayload!.latitude : 0},${msg.structuredPayload!.kind === 'exact_gps_pin' ? msg.structuredPayload!.longitude : 0}`
-                            )
-                          }
+                          onPress={() => {
+                            if (msg.structuredPayload?.kind !== 'exact_gps_pin') {
+                              return;
+                            }
+                            const lat = msg.structuredPayload.latitude;
+                            const lng = msg.structuredPayload.longitude;
+                            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                              void Linking.openURL(
+                                `https://maps.google.com/?q=${encodeURIComponent(`${lat},${lng}`)}`
+                              );
+                            }
+                          }}
                         >
                           <Ionicons name="location" size={14} color={Colors.walnutGreen[900]} />
                           <Text style={styles.gpsLinkText}>Open Loading Pin in Maps</Text>

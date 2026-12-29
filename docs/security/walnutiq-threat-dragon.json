@@ -1,0 +1,349 @@
+{
+  "version": "2.2.0",
+  "summary": {
+    "title": "WalnutIQ Mobile App & Convex Threat Model",
+    "owner": "WalnutIQ Engineering",
+    "description": "OWASP Threat Dragon v2.2.0 STRIDE model derived from docs/architecture/diagrams/12-dfd-level-0-and-1.mmd and verified against the 2026-12-29 mobile-only codebase (Expo 57, SQLite WAL, Convex, Clerk, IP-geo KVKK/UK-GDPR consent).",
+    "id": 0
+  },
+  "detail": {
+    "contributors": [
+      { "name": "WalnutIQ Security Review (2026-12-29)" }
+    ],
+    "diagrams": [
+      {
+        "id": 0,
+        "title": "WalnutIQ Mobile & Convex DFD (Level 1)",
+        "diagramType": "STRIDE",
+        "placeholder": "STRIDE threat model aligned to 12-dfd-level-0-and-1.mmd",
+        "thumbnail": "./public/content/images/thumbnail.stride.jpg",
+        "version": "2.2.0",
+        "cells": [
+          {
+            "id": "b0-ext-zone",
+            "shape": "trust-boundary-box",
+            "position": { "x": 20, "y": 20 },
+            "size": { "width": 260, "height": 420 },
+            "data": {
+              "type": "tm.BoundaryBox",
+              "name": "Trust Boundary 0: Untrusted Field Device & External Actors",
+              "description": "Grower mobile devices in rural groves, wholesale buyer clients, and external public APIs."
+            }
+          },
+          {
+            "id": "b1-edge-zone",
+            "shape": "trust-boundary-box",
+            "position": { "x": 320, "y": 20 },
+            "size": { "width": 280, "height": 420 },
+            "data": {
+              "type": "tm.BoundaryBox",
+              "name": "Trust Boundary 1: Auth, Signal Gate & Consent Zone",
+              "description": "Clerk JWT verification (convex/auth.config.ts), networkQualityService signal gate, and IP-geo KVKK/UK-GDPR consent."
+            }
+          },
+          {
+            "id": "b2-pii-zone",
+            "shape": "trust-boundary-box",
+            "position": { "x": 640, "y": 20 },
+            "size": { "width": 320, "height": 420 },
+            "data": {
+              "type": "tm.BoundaryBox",
+              "name": "Trust Boundary 2: PII & Single-Grower Tenant Isolation Zone",
+              "description": "Convex serverless mutations and tenant-isolated data stores (ADR-001, ADR-002, ADR-003)."
+            }
+          },
+          {
+            "id": "a-grower",
+            "shape": "actor",
+            "position": { "x": 60, "y": 80 },
+            "size": { "width": 160, "height": 80 },
+            "data": {
+              "type": "tm.Actor",
+              "name": "Field Grower Device & Camera",
+              "description": "Expo Android/iOS client operating offline in walnut groves.",
+              "outOfScope": false,
+              "hasOpenThreats": true,
+              "threats": [
+                {
+                  "id": "TD-01",
+                  "title": "Native signal gate misreports 2G/3G as 4G",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Denial of Service",
+                  "description": "src/services/networkQualityService.ts falls back to static '4g' when navigator.connection is absent on native devices (BLK-01).",
+                  "mitigation": "Install and wire @react-native-community/netinfo after approval and validate via CH-02.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "a-buyer",
+            "shape": "actor",
+            "position": { "x": 60, "y": 240 },
+            "size": { "width": 160, "height": 80 },
+            "data": {
+              "type": "tm.Actor",
+              "name": "Wholesale Buyer Client",
+              "description": "Authenticated wholesaler browsing snapped listings and sending opt-in enquiries.",
+              "outOfScope": false,
+              "hasOpenThreats": false,
+              "threats": [
+                {
+                  "id": "TD-02",
+                  "title": "Unnormalized tel: and Maps coordinates in Linking.openURL",
+                  "status": "Mitigated",
+                  "severity": "Low",
+                  "type": "Tampering",
+                  "description": "Crafted phone or coordinate strings passed directly to Linking.openURL (OWASP-08).",
+                  "mitigation": "Fixed 2026-12-29 in app/(tabs)/marketplace.tsx: strip non-phone chars and enforce Number.isFinite on GPS coordinates.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "p-clerk-auth",
+            "shape": "process",
+            "position": { "x": 360, "y": 80 },
+            "size": { "width": 200, "height": 80 },
+            "data": {
+              "type": "tm.Process",
+              "name": "Clerk JWT & Auth Guard (convex/lib/auth.ts)",
+              "description": "Verifies Clerk JWTs, banned status, and env-driven ADMIN_EMAILS.",
+              "outOfScope": false,
+              "hasOpenThreats": false,
+              "threats": [
+                {
+                  "id": "TD-03",
+                  "title": "Self-service admin privilege escalation via args.email",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Elevation of privilege",
+                  "description": "Client-supplied args.email and non-strict emailVerified !== false previously enabled admin elevation (OWASP-01).",
+                  "mitigation": "Fixed 2026-12-29: removed hardcoded ADMIN_EMAIL, use env-driven ADMIN_EMAILS + strict identity.emailVerified === true exclusively from JWT identity.",
+                  "modelType": "STRIDE"
+                },
+                {
+                  "id": "TD-04",
+                  "title": "Hardcoded Clerk dev issuer accepted in production",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Spoofing",
+                  "description": "convex/auth.config.ts previously trusted both dev and prod Clerk issuers unconditionally (OWASP-02).",
+                  "mitigation": "Fixed 2026-12-29: fail-closed env-driven CLERK_JWT_ISSUER_DOMAIN / CLERK_JWT_ISSUER_DOMAINS.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "p-consent",
+            "shape": "process",
+            "position": { "x": 360, "y": 210 },
+            "size": { "width": 200, "height": 80 },
+            "data": {
+              "type": "tm.Process",
+              "name": "IP-Geo KVKK / UK-GDPR Consent Service",
+              "description": "Resolves TR vs GB via 2-letter ISO country code with 4s timeout and offline locale fallback.",
+              "outOfScope": false,
+              "hasOpenThreats": false,
+              "threats": [
+                {
+                  "id": "TD-05",
+                  "title": "Raw IP storage or silent tracking without consent",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Information disclosure",
+                  "description": "Users in TR (KVKK 6698) or UK (UK GDPR/PECR) could be tracked without jurisdiction-aware opt-in.",
+                  "mitigation": "Implemented 2026-12-29: discards raw IP, stores only 2-letter country code, optional toggles default OFF with equal-prominence controls.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "p-convex-mutations",
+            "shape": "process",
+            "position": { "x": 690, "y": 80 },
+            "size": { "width": 220, "height": 90 },
+            "data": {
+              "type": "tm.Process",
+              "name": "Convex Sync / Orchard / Shop / Marketplace",
+              "description": "Sequential 1-by-1 FIFO sync, server-priced orders, and single-grower field ownership.",
+              "outOfScope": false,
+              "hasOpenThreats": true,
+              "threats": [
+                {
+                  "id": "TD-06",
+                  "title": "Banned accounts or unbounded legacy batch payloads",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Denial of Service",
+                  "description": "Core mutations bypassed banned checks and accepted unbounded batch/order payloads (OWASP-03, OWASP-04).",
+                  "mitigation": "Fixed 2026-12-29: added requireSignedIn / requireActiveSyncUser, MAX_LEGACY_BATCH_ITEMS = 20, and field/item/string caps.",
+                  "modelType": "STRIDE"
+                },
+                {
+                  "id": "TD-07",
+                  "title": "Missing immutable admin security audit log table",
+                  "status": "Open",
+                  "severity": "Low",
+                  "type": "Repudiation",
+                  "description": "Sensitive admin actions do not yet persist to an append-only securityAuditLogs table (OWASP-09).",
+                  "mitigation": "Consider adding an append-only securityAuditLogs table for role, order-status, and moderation changes.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "s-sqlite-local",
+            "shape": "store",
+            "position": { "x": 60, "y": 350 },
+            "size": { "width": 180, "height": 65 },
+            "data": {
+              "type": "tm.Store",
+              "name": "SQLite WAL + SecureStore",
+              "description": "Local offline queue (walnutiq_cache.db, walnutiq_meta) and Clerk/consent SecureStore keys.",
+              "outOfScope": false,
+              "hasOpenThreats": false,
+              "threats": [
+                {
+                  "id": "TD-08",
+                  "title": "Offline crash or reserved sqlite_meta table failure",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Denial of Service",
+                  "description": "Reserved table name sqlite_meta crashes real SQLite 3.x engines; unsynced rows must never be purged.",
+                  "mitigation": "Fixed 2026-12-27: renamed to walnutiq_meta and verified via real node:sqlite WAL integration tests (ADR-001).",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "s-convex-pii",
+            "shape": "store",
+            "position": { "x": 690, "y": 240 },
+            "size": { "width": 220, "height": 75 },
+            "data": {
+              "type": "tm.Store",
+              "name": "Convex PII & Tenant Tables",
+              "description": "users, orchardFields, harvestBatches, shopOrders, marketplaceListings & _storage blobs.",
+              "outOfScope": false,
+              "hasOpenThreats": true,
+              "threats": [
+                {
+                  "id": "TD-09",
+                  "title": "EXIF GPS metadata retained in user-uploaded listing/quadrant photos",
+                  "status": "Open",
+                  "severity": "Medium",
+                  "type": "Information disclosure",
+                  "description": "Listing coords are snapped to ~4 km, but server-side EXIF stripping on uploaded photos is not yet implemented.",
+                  "mitigation": "Add client/server EXIF stripping prior to storing photos in Convex _storage.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "s-weights-manifest",
+            "shape": "store",
+            "position": { "x": 690, "y": 345 },
+            "size": { "width": 220, "height": 65 },
+            "data": {
+              "type": "tm.Store",
+              "name": "weights/manifest.json",
+              "description": "Mobile model readiness registry (currently ready: false, CALIBRATION preview).",
+              "outOfScope": false,
+              "hasOpenThreats": false,
+              "threats": [
+                {
+                  "id": "TD-10",
+                  "title": "Silent fake AI counts presented as production predictions",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Tampering",
+                  "description": "Unready models could mislead growers if simulation is unlabeled (ADR-002).",
+                  "mitigation": "YieldInferenceAdapter and tests/contractsValidation.test.ts enforce ready === !fallbackSimulation and honest CALIBRATION badge.",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "f-grower-auth",
+            "shape": "flow",
+            "source": { "cell": "a-grower" },
+            "target": { "cell": "p-clerk-auth" },
+            "data": {
+              "type": "tm.Flow",
+              "name": "1. TLS/WSS Harvest Sync & Field Data",
+              "isEncrypted": true,
+              "protocol": "HTTPS/WSS",
+              "hasOpenThreats": true,
+              "threats": [
+                {
+                  "id": "TD-11",
+                  "title": "Upstream Expo SDK 57 decode-uri-component / minimatch advisories",
+                  "status": "Open",
+                  "severity": "Medium",
+                  "type": "Denial of Service",
+                  "description": "7 non-critical npm audit advisories remain pinned inside Expo SDK 57 (OWASP-06).",
+                  "mitigation": "Formally waived in Gate 5 until coordinated Expo SDK 58 upgrade (do not run npm audit fix --force).",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "id": "f-auth-convex",
+            "shape": "flow",
+            "source": { "cell": "p-clerk-auth" },
+            "target": { "cell": "p-convex-mutations" },
+            "data": {
+              "type": "tm.Flow",
+              "name": "2. Authenticated Tenant Write / Read",
+              "isEncrypted": true,
+              "protocol": "WSS",
+              "hasOpenThreats": false,
+              "threats": []
+            }
+          },
+          {
+            "id": "f-convex-db",
+            "shape": "flow",
+            "source": { "cell": "p-convex-mutations" },
+            "target": { "cell": "s-convex-pii" },
+            "data": {
+              "type": "tm.Flow",
+              "name": "3. Single-Grower Scoped Storage",
+              "isEncrypted": true,
+              "protocol": "Internal",
+              "hasOpenThreats": false,
+              "threats": []
+            }
+          },
+          {
+            "id": "f-buyer-auth",
+            "shape": "flow",
+            "source": { "cell": "a-buyer" },
+            "target": { "cell": "p-clerk-auth" },
+            "data": {
+              "type": "tm.Flow",
+              "name": "4. Buyer Auth & Enquiry Request (TLS)",
+              "isEncrypted": true,
+              "protocol": "HTTPS/WSS",
+              "hasOpenThreats": false,
+              "threats": []
+            }
+          }
+        ]
+      }
+    ],
+    "diagramTop": 1,
+    "reviewer": "Pending Human Security Review",
+    "threatTop": 11
+  }
+}

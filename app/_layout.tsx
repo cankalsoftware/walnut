@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { ConvexClerkAppProvider } from '../src/providers/ConvexClerkProvider';
 import { ThemeProvider, useAppTheme } from '../src/providers/ThemeProvider';
 import { WalnutSplashScreen } from '../src/components/WalnutSplashScreen';
+import { PrivacyConsentModal } from '../src/components/PrivacyConsentModal';
 
 function ThemedRootStack() {
   const { colors, isDark } = useAppTheme();
@@ -48,6 +49,7 @@ function ThemedRootStack() {
           }}
         />
       </Stack>
+      <PrivacyConsentModal />
       <WalnutSplashScreen />
     </View>
   );

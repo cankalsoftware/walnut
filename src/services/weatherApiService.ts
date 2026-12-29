@@ -6,6 +6,26 @@ import {
 
 export type WeatherProviderMode = 'auto_nokey' | 'met_norway_ccby4';
 
+const WEATHER_FETCH_TIMEOUT_MS = 7500;
+
+async function fetchWithTimeout(
+  url: string,
+  init?: RequestInit,
+  timeoutMs: number = WEATHER_FETCH_TIMEOUT_MS
+): Promise<Response> {
+  const controller =
+    typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller?.signal,
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export interface OrchardLiveWeatherSnapshot {
   providerLabel: string;
   licenseNote: string;
@@ -45,7 +65,7 @@ export async function geocodeOrchardLocation(query: string): Promise<{
   if (clean.length < 2) return null;
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=1&language=en&format=json`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return null;
     const json = (await res.json()) as {
       results?: Array<{
@@ -88,7 +108,7 @@ async function fetchFromOpenMeteo14d(
   });
 
   const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   if (!res.ok) {
     throw new Error(`Open-Meteo HTTP ${res.status}`);
   }
@@ -208,7 +228,7 @@ async function fetchFromMetNorwayCommercial(
           Accept: 'application/json',
           'User-Agent': 'WalnutIQOrchardApp/1.0 contact@walnutiq.app',
         };
-  const res = await fetch(url, { headers });
+  const res = await fetchWithTimeout(url, { headers });
   if (!res.ok) {
     throw new Error(`MET Norway HTTP ${res.status}`);
   }
@@ -313,7 +333,7 @@ async function fetchFromOptionalWeatherApiKey(
   apiKey: string
 ): Promise<OrchardLiveWeatherSnapshot> {
   const url = `https://api.weatherapi.com/v1/forecast.json?key=${encodeURIComponent(apiKey)}&q=${latitude.toFixed(4)},${longitude.toFixed(4)}&days=14&aqi=no&alerts=yes`;
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`WeatherAPI HTTP ${res.status}`);
   const data = (await res.json()) as {
     current?: {

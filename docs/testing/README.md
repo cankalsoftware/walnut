@@ -30,7 +30,7 @@
 | Check | Command | Observed Result |
 | :--- | :--- | :--- |
 | Consolidated local runner | `npm run test:all` | **Passed** (writes `test-results/latest-results.md`) |
-| Unit, property (`fast-check`), SQLite WAL, zero-PII, token & contract tests | `npm test` | **Passed (`35/35` across 7 suites)** |
+| Unit, property (`fast-check`), SQLite WAL, privacy consent, zero-PII, token & contract tests | `npm test` | **Passed (`39/39` across 8 suites)** |
 | `5×` determinism loop | `npm run test:determinism` | **Passed (`5/5` consecutive runs)** |
 | Python domain BVA, seeded property & AST import-boundary check | `npm run test:python` | **Passed (`4/4` tests in `0.003s`)** |
 | Targeted StrykerJS mutation spot-check (`moisture.ts`, `yieldMath.ts`) | `npm run test:mutation` | **`89.12%`** (`131` killed, `16` survived, `0` errors; `moisture.ts`: `88.52%`, `yieldMath.ts`: `92.00%`; `26s`) |
@@ -40,7 +40,7 @@
 | Production dependency audit (post-`npm audit fix`) | `npm audit --omit=dev --audit-level=low` | **`7` advisories (`0` critical, `3` high, `4` moderate)** — down from `13`; upstream Expo SDK 57 pins waived in Gate 5 |
 | Python `import-linter` CLI | `lint-imports --config backend/importlinter.toml` | **Not Run** (`import-linter` CLI not installed; AST mirror passes in `test_backend_domain.py`) |
 | Maestro mobile E2E flows (`.maestro/`) | `maestro test .maestro/` | **Authored — Pending Device Run** |
-| Dedicated OWASP 2025/2026 audit & Gate 3 human usability | `"Check OWASP"`, `G-01`–`G-03` | **Pending** |
+| OWASP 2025/2026 security audit (`owasp-security`) | `"Check OWASP"` (`2026-12-29`) | **Completed & Hardened** (`OWASP-01`–`05`, `07`–`09` fixed; report in gitignored `security-results/`) |
 
 > **Key Bug Caught by Real SQLite WAL Tests (`2026-12-27`)**: `tests/sqliteWal.integration.test.ts` (Node 22 built-in `node:sqlite`) caught a real production bug — `src/services/sqliteCache.ts` used the SQLite-reserved table name `sqlite_meta`, which throws `ERR_SQLITE_ERROR: object name reserved for internal use` on real SQLite 3.x engines. Renamed to `walnutiq_meta` across all 5 occurrences.
 

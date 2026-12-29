@@ -327,6 +327,23 @@ async function syncOneRecordForUser(
   };
 }
 
+const MAX_LEGACY_BATCH_ITEMS = 20;
+
+async function requireActiveSyncUser(ctx: MutationCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) {
+    throw new Error('AUTH_EXPIRED: Sign in required to sync offline records');
+  }
+  const user = await ctx.db
+    .query('users')
+    .withIndex('by_clerk_id', (q) => q.eq('clerkId', identity.subject))
+    .first();
+  if (user?.accountStatus === 'banned') {
+    throw new Error('Forbidden: this account has been suspended by moderation.');
+  }
+  return identity;
+}
+
 /**
  * ADR-001 Primary Sequential Sync Endpoint:
  * Persists ONE local offline record for the authenticated single grower using
@@ -337,10 +354,7 @@ export const syncSingleOfflineRecord = mutation({
     item: offlineSyncItemValidator,
   },
   handler: async (ctx, args): Promise<SyncAckResult> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new Error('AUTH_EXPIRED: Sign in required to sync offline records');
-    }
+    const identity = await requireActiveSyncUser(ctx);
     return await syncOneRecordForUser(ctx, identity.subject, args.item, Date.now());
   },
 });
@@ -353,9 +367,11 @@ export const syncOfflineBatch = mutation({
     items: v.array(offlineSyncItemValidator),
   },
   handler: async (ctx, args): Promise<SyncAckResult[]> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new Error('AUTH_EXPIRED: Sign in required to sync offline records');
+    const identity = await requireActiveSyncUser(ctx);
+    if (args.items.length > MAX_LEGACY_BATCH_ITEMS) {
+      throw new Error(
+        `PERMANENT_VALIDATION: Batch size exceeds limit (${MAX_LEGACY_BATCH_ITEMS}). Use syncSingleOfflineRecord.`
+      );
     }
 
     const syncedAtMs = Date.now();

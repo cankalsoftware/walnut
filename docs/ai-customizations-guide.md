@@ -59,6 +59,11 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     │   ├── iso-25010-audit.md             (9-pillar ISO/IEC 25010:2023 audit & fix map)
     │   ├── mobile-field-test-charter.md   (SBTM Android/iOS exploratory field charters)
     │   └── gate-05-quality-readiness-signoff.md (Gate 5 HOLD record & open P0/P1 blockers)
+    ├── security/                          (Git-tracked via .gitignore exception)
+    │   ├── README.md                      (CIA Triad, DFD drift & ASVS v5.0.0 L2 summary)
+    │   ├── dpia-walnutiq.md               (Engineering DPIA draft: UK GDPR / KVKK & LINDDUN-lite)
+    │   ├── licence-ip-register.md         (Direct/transitive SPDX inventory & platform terms)
+    │   └── walnutiq-threat-dragon.json    (OWASP Threat Dragon v2.2.0 STRIDE threat model)
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
         ├── concepts-brief.md
