@@ -21,6 +21,7 @@ import { AppColorPalette } from '../../src/theme/colors';
 import { useAppTheme } from '../../src/providers/ThemeProvider';
 import { HelpButton } from '../../src/components/HelpModal';
 import { parseOptionalHarvestMoistureInput } from '../../src/domain/contracts/moisture';
+import { getLaunchRingFlags } from '../../src/config/launchRing';
 import {
   BuyRequestInput,
   PublishCropListingInput,
@@ -249,6 +250,7 @@ export default function MarketplaceScreen() {
   const [isSavingBuyRequest, setIsSavingBuyRequest] = useState(false);
 
   // B2B Inbox & Quick Actions State
+  const launchRing = getLaunchRingFlags();
   const [chatInput, setChatInput] = useState('');
   const [activeStructuredForm, setActiveStructuredForm] = useState<
     'sample_request' | 'price_offer' | 'exact_gps_pin' | null
@@ -1809,16 +1811,18 @@ export default function MarketplaceScreen() {
                 >
                   <Text style={styles.quickActionText}>Request Sample</Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.quickActionChip}
-                  onPress={() =>
-                    setActiveStructuredForm((prev) =>
-                      prev === 'price_offer' ? null : 'price_offer'
-                    )
-                  }
-                >
-                  <Text style={styles.quickActionText}>Send Price Offer</Text>
-                </TouchableOpacity>
+                {launchRing.marketplacePriceOffersEnabled && (
+                  <TouchableOpacity
+                    style={styles.quickActionChip}
+                    onPress={() =>
+                      setActiveStructuredForm((prev) =>
+                        prev === 'price_offer' ? null : 'price_offer'
+                      )
+                    }
+                  >
+                    <Text style={styles.quickActionText}>Send Price Offer</Text>
+                  </TouchableOpacity>
+                )}
                 {activeThread.producerUserId === userProfile.clerkId && (
                   <TouchableOpacity
                     style={[styles.quickActionChip, { backgroundColor: Colors.walnutGreen[200] }]}
@@ -1853,7 +1857,7 @@ export default function MarketplaceScreen() {
                       />
                     </>
                   )}
-                  {activeStructuredForm === 'price_offer' && (
+                  {launchRing.marketplacePriceOffersEnabled && activeStructuredForm === 'price_offer' && (
                     <>
                       <Text style={styles.drawerTitle}>Send Per-Kg Price Offer</Text>
                       <View style={styles.twoColRow}>

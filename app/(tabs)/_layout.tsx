@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColorPalette } from '../../src/theme/colors';
 import { useWalnutCloud } from '../../src/providers/ConvexClerkProvider';
 import { useAppTheme } from '../../src/providers/ThemeProvider';
+import { getLaunchRingFlags } from '../../src/config/launchRing';
 
 export default function TabsLayout() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function TabsLayout() {
   const isPureWholesaler = isWholesaler && !userProfile.enableOrchardTools;
   const isDualRole = isWholesaler && userProfile.enableOrchardTools;
   const showOrchardTabs = !isPureWholesaler;
+  const launchRing = getLaunchRingFlags();
 
   const lockedTabListeners = {
     tabPress: (e: { preventDefault: () => void }) => {
@@ -122,24 +124,26 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="community"
-        listeners={lockedTabListeners}
-        options={{
-          title: !isSignedIn
-            ? 'Community 🔒'
-            : isWholesaler
-              ? 'Buyers Hall'
-              : 'Community',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name={isSignedIn ? 'chatbubbles' : 'lock-closed'}
-              size={isDualRole ? 20 : size}
-              color={isSignedIn ? color : colors.text.muted}
-            />
-          ),
-        }}
-      />
+      <Tabs.Protected guard={launchRing.communityChatEnabled}>
+        <Tabs.Screen
+          name="community"
+          listeners={lockedTabListeners}
+          options={{
+            title: !isSignedIn
+              ? 'Community 🔒'
+              : isWholesaler
+                ? 'Buyers Hall'
+                : 'Community',
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons
+                name={isSignedIn ? 'chatbubbles' : 'lock-closed'}
+                size={isDualRole ? 20 : size}
+                color={isSignedIn ? color : colors.text.muted}
+              />
+            ),
+          }}
+        />
+      </Tabs.Protected>
       <Tabs.Screen
         name="analytics"
         listeners={lockedTabListeners}

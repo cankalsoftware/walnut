@@ -17,6 +17,7 @@ import { AppColorPalette } from '../src/theme/colors';
 import { useAppTheme } from '../src/providers/ThemeProvider';
 import { INITIAL_SHOP_PRODUCTS, ShopProduct } from '../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
+import { getLaunchRingFlags } from '../src/config/launchRing';
 
 interface ShopOrderSummary {
   _id: string;
@@ -159,6 +160,68 @@ export default function OrchardHardwareShopScreen() {
     isSignedIn &&
     userProfile.accountType === 'wholesaler' &&
     !userProfile.enableOrchardTools;
+  const launchRing = getLaunchRingFlags();
+
+  if (!launchRing.hardwareShopEnabled) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>
+          <View
+            style={{
+              backgroundColor: Colors.surface.card,
+              borderRadius: 16,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: Colors.surface.border,
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <Ionicons
+              name="lock-closed-outline"
+              size={36}
+              color={Colors.walnutGreen[700]}
+            />
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '800',
+                color: Colors.walnutGreen[900],
+                textAlign: 'center',
+              }}
+            >
+              Hardware Shop Deferred in Phase 1
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: Colors.text.secondary,
+                textAlign: 'center',
+                lineHeight: 19,
+              }}
+            >
+              Per ADR-003 / ADR-004, in-app hardware checkout is gated behind
+              the Phase 1 scope fence (`EXPO_PUBLIC_LAUNCH_RING=phase1`).
+            </Text>
+            <TouchableOpacity
+              style={{
+                width: '100%',
+                backgroundColor: Colors.walnutGreen[700],
+                paddingVertical: 12,
+                borderRadius: 12,
+                alignItems: 'center',
+              }}
+              onPress={() => router.back()}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                Go Back
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (isPureWholesaler) {
     return (

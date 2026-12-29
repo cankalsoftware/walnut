@@ -1,6 +1,6 @@
 /**
  * Content: Unified Stage 7 test runner for WalnutIQ mobile app + Convex + pure domain.
- * Executes all applicable local gates and writes consolidated Markdown reports under `test-results/`.
+ * Executes all applicable local gates and writes consolidated Markdown reports under `docs/test-results/`.
  * Functions: buildDateStamp(date), runStep(label, command, args, required), summarizeStep(step), main()
  */
 import { spawnSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const OUT_DIR = path.join(ROOT, 'test-results');
+const OUT_DIR = path.join(ROOT, 'docs', 'test-results');
 const WITH_MUTATION = process.argv.includes('--with-mutation');
 
 function buildDateStamp(date = new Date()) {

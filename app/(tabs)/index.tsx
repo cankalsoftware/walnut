@@ -35,6 +35,7 @@ import {
   OrchardNotificationCenterModal,
 } from '../../src/components/OrchardNotificationCenterModal';
 import { LegalLinksRow } from '../../src/components/LegalLinksRow';
+import { getLaunchRingFlags } from '../../src/config/launchRing';
 
 const OPEN_WALNUT_HERO = require('../../assets/images/walnut-open-hero.jpg');
 
@@ -69,6 +70,7 @@ export default function OrchardDashboardScreen() {
   const [guidanceDismissed, setGuidanceDismissed] = useState(false);
   const [sensorsExpanded, setSensorsExpanded] = useState(false);
   const [guideModalTask, setGuideModalTask] = useState<CareTask | null>(null);
+  const launchRing = getLaunchRingFlags();
 
   if (
     isSignedIn &&
@@ -471,101 +473,131 @@ export default function OrchardDashboardScreen() {
         {/* 4. Orchard Field Blocks (Collapsed by default; tap any field chip to expand) */}
         <OrchardFieldsSection />
 
-        {/* 5. WALNUTS ORCHARD SENSORS (Collapsible Card with Shop & Settings inside) */}
-        <View style={styles.sensorsCollapseCard}>
-          <TouchableOpacity
-            style={styles.sensorsCollapseHeader}
-            onPress={() => setSensorsExpanded((prev) => !prev)}
-          >
-            <View style={[styles.sensorHeaderLeft, { flex: 1 }]}>
-              <Ionicons name="pulse" size={18} color={Colors.walnutGreen[700]} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.sectionTitle}>
-                  {isSignedIn
-                    ? 'Walnuts Orchard Sensors (Live Telemetry)'
-                    : 'Demo Orchard Sensors (Sample)'}
-                </Text>
-                <Text style={styles.sensorsCollapseSub}>
-                  {visibleFrontSensors.length} active sensor(s)
-                  {liveWeather ? ` • ${liveWeather.conditionSummary}` : ''} • Tap to{' '}
-                  {sensorsExpanded ? 'collapse' : 'view telemetry, 14-day warnings & shop'}
-                </Text>
-              </View>
-            </View>
-            <Ionicons
-              name={sensorsExpanded ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color={Colors.walnutGreen[800]}
-            />
-          </TouchableOpacity>
-
-          {sensorsExpanded && (
-            <View style={{ marginTop: 10 }}>
-              <View style={styles.liveWeatherStrip}>
+        {/* 5. WALNUTS ORCHARD SENSORS (Gated in Phase 1 per ADR-003 / ADR-004) */}
+        {launchRing.liveWeatherAndSensorsEnabled ? (
+          <View style={styles.sensorsCollapseCard}>
+            <TouchableOpacity
+              style={styles.sensorsCollapseHeader}
+              onPress={() => setSensorsExpanded((prev) => !prev)}
+            >
+              <View style={[styles.sensorHeaderLeft, { flex: 1 }]}>
+                <Ionicons name="pulse" size={18} color={Colors.walnutGreen[700]} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.liveWeatherTitle}>
-                    {liveWeather
-                      ? `${liveWeather.locationLabel} • ${liveWeather.conditionSummary}`
-                      : 'Public Location Weather & 14-Day Forecast'}
+                  <Text style={styles.sectionTitle}>
+                    {isSignedIn
+                      ? 'Walnuts Orchard Sensors (Live Telemetry)'
+                      : 'Demo Orchard Sensors (Sample)'}
                   </Text>
-                  <Text style={styles.liveWeatherSub}>
-                    {liveWeather
-                      ? `${liveWeather.providerLabel} • ${liveWeather.fourteenDaySummary}`
-                      : 'No-login public API fetches live rain, frost & chill warnings.'}
+                  <Text style={styles.sensorsCollapseSub}>
+                    {visibleFrontSensors.length} active sensor(s)
+                    {liveWeather ? ` • ${liveWeather.conditionSummary}` : ''} • Tap to{' '}
+                    {sensorsExpanded ? 'collapse' : 'view telemetry, 14-day warnings & shop'}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  style={styles.liveWeatherBtn}
-                  onPress={() => void refreshOrchardLiveWeather()}
-                >
-                  <Ionicons name="refresh" size={13} color={Colors.walnutGreen[900]} />
-                  <Text style={styles.liveWeatherBtnText}>
-                    {isFetchingWeather ? '...' : 'Live'}
-                  </Text>
-                </TouchableOpacity>
               </View>
+              <Ionicons
+                name={sensorsExpanded ? 'chevron-up' : 'chevron-down'}
+                size={20}
+                color={Colors.walnutGreen[800]}
+              />
+            </TouchableOpacity>
 
-              <View style={styles.sensorsActionBar}>
-                <TouchableOpacity
-                  style={styles.sensorsActionPill}
-                  onPress={() => router.push('/shop')}
-                >
-                  <Ionicons name="cart-outline" size={14} color={Colors.walnutGreen[800]} />
-                  <Text style={styles.sectionLink}>Shop Sensors →</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.sensorsActionPill}
-                  onPress={() =>
-                    router.push(
-                      (isSignedIn ? '/sensor-settings' : '/auth') as any
-                    )
-                  }
-                >
-                  <Ionicons name="settings-outline" size={14} color={Colors.walnutGreen[800]} />
-                  <Text style={styles.sectionLink}>
-                    {isSignedIn ? 'Settings →' : 'Sign In →'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+            {sensorsExpanded && (
+              <View style={{ marginTop: 10 }}>
+                <View style={styles.liveWeatherStrip}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.liveWeatherTitle}>
+                      {liveWeather
+                        ? `${liveWeather.locationLabel} • ${liveWeather.conditionSummary}`
+                        : 'Public Location Weather & 14-Day Forecast'}
+                    </Text>
+                    <Text style={styles.liveWeatherSub}>
+                      {liveWeather
+                        ? `${liveWeather.providerLabel} • ${liveWeather.fourteenDaySummary}`
+                        : 'No-login public API fetches live rain, frost & chill warnings.'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.liveWeatherBtn}
+                    onPress={() => void refreshOrchardLiveWeather()}
+                  >
+                    <Ionicons name="refresh" size={13} color={Colors.walnutGreen[900]} />
+                    <Text style={styles.liveWeatherBtnText}>
+                      {isFetchingWeather ? '...' : 'Live'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
 
-              <SensorColorLegend />
-
-              <View>
-                {visibleFrontSensors.map((sensor) => (
-                  <OrchardSensorCard
-                    key={sensor.id}
-                    sensor={sensor}
-                    onPressCard={() =>
+                <View style={styles.sensorsActionBar}>
+                  {launchRing.hardwareShopEnabled && (
+                    <TouchableOpacity
+                      style={styles.sensorsActionPill}
+                      onPress={() => router.push('/shop')}
+                    >
+                      <Ionicons name="cart-outline" size={14} color={Colors.walnutGreen[800]} />
+                      <Text style={styles.sectionLink}>Shop Sensors →</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={styles.sensorsActionPill}
+                    onPress={() =>
                       router.push(
                         (isSignedIn ? '/sensor-settings' : '/auth') as any
                       )
                     }
-                  />
-                ))}
+                  >
+                    <Ionicons name="settings-outline" size={14} color={Colors.walnutGreen[800]} />
+                    <Text style={styles.sectionLink}>
+                      {isSignedIn ? 'Settings →' : 'Sign In →'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <SensorColorLegend />
+
+                <View>
+                  {visibleFrontSensors.map((sensor) => (
+                    <OrchardSensorCard
+                      key={sensor.id}
+                      sensor={sensor}
+                      onPressCard={() =>
+                        router.push(
+                          (isSignedIn ? '/sensor-settings' : '/auth') as any
+                        )
+                      }
+                    />
+                  ))}
+                </View>
               </View>
-            </View>
-          )}
-        </View>
+            )}
+          </View>
+        ) : (
+          <View style={styles.sensorsCollapseCard}>
+            <TouchableOpacity
+              style={styles.sensorsCollapseHeader}
+              onPress={() =>
+                router.push((isSignedIn ? '/sensor-settings' : '/auth') as any)
+              }
+            >
+              <View style={[styles.sensorHeaderLeft, { flex: 1 }]}>
+                <Ionicons name="settings-outline" size={18} color={Colors.walnutGreen[700]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sectionTitle}>
+                    Orchard Setup, Sync & CSV Export
+                  </Text>
+                  <Text style={styles.sensorsCollapseSub}>
+                    Configure soil profile, SQLite cloud sync & export Harvest Lot CSV (EP-05)
+                  </Text>
+                </View>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={Colors.walnutGreen[800]}
+              />
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Legal & Google Play Safety Links (frameless clickable row) */}
         <LegalLinksRow />

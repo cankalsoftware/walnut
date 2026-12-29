@@ -15,9 +15,9 @@ description:
     and external paid map keys in Phase 1 (ADR-002 / ADR-003). Training image
     exports must strip EXIF GPS and grower PII under CRISP-ML(Q) gating.
   usage: >-
-    Consumed by Tab 5 ML Studio (backend/server.py), Expo mobile vision runtime
-    (src/services/yoloService.ts), offline sync validation (convex/sync.ts),
-    and automated adversarial tests (tests/offlineSync.adr001.test.ts).
+    Consumed by the external ML Studio repository (separate from this mobile repo),
+    Expo mobile vision runtime (src/services/yoloService.ts), offline sync
+    validation (convex/sync.ts), and automated tests (tests/offlineSync.adr001.test.ts).
 
 context:
   instructions: >

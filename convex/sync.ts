@@ -327,8 +327,6 @@ async function syncOneRecordForUser(
   };
 }
 
-const MAX_LEGACY_BATCH_ITEMS = 20;
-
 async function requireActiveSyncUser(ctx: MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) {
@@ -356,35 +354,5 @@ export const syncSingleOfflineRecord = mutation({
   handler: async (ctx, args): Promise<SyncAckResult> => {
     const identity = await requireActiveSyncUser(ctx);
     return await syncOneRecordForUser(ctx, identity.subject, args.item, Date.now());
-  },
-});
-
-/**
- * Legacy compatibility endpoint (deprecated in favor of `syncSingleOfflineRecord`).
- */
-export const syncOfflineBatch = mutation({
-  args: {
-    items: v.array(offlineSyncItemValidator),
-  },
-  handler: async (ctx, args): Promise<SyncAckResult[]> => {
-    const identity = await requireActiveSyncUser(ctx);
-    if (args.items.length > MAX_LEGACY_BATCH_ITEMS) {
-      throw new Error(
-        `PERMANENT_VALIDATION: Batch size exceeds limit (${MAX_LEGACY_BATCH_ITEMS}). Use syncSingleOfflineRecord.`
-      );
-    }
-
-    const syncedAtMs = Date.now();
-    const acks: SyncAckResult[] = [];
-    for (const item of args.items) {
-      const ack = await syncOneRecordForUser(
-        ctx,
-        identity.subject,
-        item,
-        syncedAtMs
-      );
-      acks.push(ack);
-    }
-    return acks;
   },
 });

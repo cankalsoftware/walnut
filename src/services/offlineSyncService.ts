@@ -25,6 +25,34 @@ export interface NetworkInfoLike {
   downlink?: number;
 }
 
+export interface NetInfoStateLike {
+  type?: string | null;
+  isConnected?: boolean | null;
+  isInternetReachable?: boolean | null;
+  details?: { cellularGeneration?: string | null } | null;
+}
+
+export function mapNetInfoStateToConnectionQuality(
+  state: NetInfoStateLike | null | undefined
+): ConnectionQuality {
+  if (!state) return 'unknown';
+  if (state.isConnected === false || state.isInternetReachable === false) {
+    return 'offline';
+  }
+  const type = (state.type ?? '').toLowerCase();
+  if (type === 'none') return 'offline';
+  if (type === 'wifi' || type === 'ethernet') return 'wifi';
+  if (type === 'cellular') {
+    const gen = (state.details?.cellularGeneration ?? '').toLowerCase();
+    if (gen === '5g') return '5g';
+    if (gen === '4g') return '4g';
+    if (gen === '3g') return '3g';
+    if (gen === '2g') return '2g';
+    return 'unknown';
+  }
+  return 'unknown';
+}
+
 export type SyncStatus =
   | 'PENDING_UPLOAD'
   | 'IN_FLIGHT'

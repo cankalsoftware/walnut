@@ -22,6 +22,7 @@ import {
 import { useWalnutCloud } from '../../src/providers/ConvexClerkProvider';
 import { LockedTabNotice } from '../../src/components/LockedTabNotice';
 import { HelpButton } from '../../src/components/HelpModal';
+import { getLaunchRingFlags } from '../../src/config/launchRing';
 
 export default function CommunityChatScreen() {
   const router = useRouter();
@@ -51,6 +52,69 @@ export default function CommunityChatScreen() {
       setSelectedChannel('role_room');
     }
   }, [isPureWholesaler, selectedChannel]);
+
+  const launchRing = getLaunchRingFlags();
+  if (!launchRing.communityChatEnabled) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>
+          <View
+            style={{
+              backgroundColor: Colors.surface.card,
+              borderRadius: 16,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: Colors.surface.border,
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <Ionicons
+              name="chatbubbles-outline"
+              size={36}
+              color={Colors.walnutGreen[700]}
+            />
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '800',
+                color: Colors.walnutGreen[900],
+                textAlign: 'center',
+              }}
+            >
+              Community Deferred in Phase 1
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: Colors.text.secondary,
+                textAlign: 'center',
+                lineHeight: 19,
+              }}
+            >
+              Community chat halls are gated behind the ADR-003 Phase 1 scope
+              fence (`EXPO_PUBLIC_LAUNCH_RING=phase1`). Use `full` only in
+              internal preview builds.
+            </Text>
+            <TouchableOpacity
+              style={{
+                width: '100%',
+                backgroundColor: Colors.walnutGreen[700],
+                paddingVertical: 12,
+                borderRadius: 12,
+                alignItems: 'center',
+              }}
+              onPress={() => router.replace('/(tabs)')}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                Return to Orchard
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!isSignedIn) {
     return (

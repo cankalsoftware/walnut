@@ -3,10 +3,11 @@ info:
   title: WalnutIQ Background ML & Dataset Admin API
   version: 1.1.0
   description: >-
-    Synchronous HTTP interface exposed by backend/server.py for the Web Admin &
-    ML Studio (walnut.pinarlik.com), governing web scraping, zero-shot CLIP
-    curation, labeling split setup, Hugging Face WalnutData import, YOLO8/11/26
-    training, and fail-hard mobile .tflite export (ADR-002 / ADR-003).
+    EXTERNAL UPSTREAM REFERENCE CONTRACT: Implemented in the separate ML Studio
+    repository (not hosted inside this mobile-only WalnutIQ repository). Kept
+    here as the typed interface reference governing scraping, CLIP curation,
+    labeling splits, Hugging Face WalnutData import, YOLO8/11/26 training, and
+    fail-hard mobile .tflite export feeding `weights/manifest.json` (ADR-002 / ADR-004).
 servers:
   - url: http://127.0.0.1:8000
     description: Local ML worker (loopback)

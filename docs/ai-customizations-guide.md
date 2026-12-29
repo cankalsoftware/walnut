@@ -18,7 +18,7 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
 ├── AGENTS.md
 ├── scripts/.dependency-cruiser.mjs        (TS/JS fitness functions: npm run arch:check)
 ├── scripts/run-determinism-loop.mjs       (5x determinism test loop: npm run test:determinism)
-├── scripts/run-all-tests.mjs              (Unified Stage 7 runner -> test-results/latest-results.md)
+├── scripts/run-all-tests.mjs              (Unified Stage 7 runner -> docs/test-results/latest-results.md)
 ├── tests/config/stryker.config.mjs        (Targeted StrykerJS mutation config: npm run test:mutation)
 ├── .maestro/                              (Android/iOS mobile E2E YAML flows — Pending Device Run)
 ├── backend/importlinter.toml              (Python import-linter boundary rules for backend/domain)
@@ -64,6 +64,11 @@ This repository organizes AI guidance hierarchically so context stays sharp and 
     │   ├── dpia-walnutiq.md               (Engineering DPIA draft: UK GDPR / KVKK & LINDDUN-lite)
     │   ├── licence-ip-register.md         (Direct/transitive SPDX inventory & platform terms)
     │   └── walnutiq-threat-dragon.json    (OWASP Threat Dragon v2.2.0 STRIDE threat model)
+    ├── egm/                               (Git-tracked via .gitignore exception)
+    │   ├── README.md                      (EGM drift & review index)
+    │   └── 2026-12-29_DRIFT_REPORT.md     (Design-vs-code drift report)
+    ├── test-results/                      (.gitkeep tracked; generated files ignored)
+    ├── security-results/                  (.gitkeep tracked; generated files ignored)
     └── epic/                              (Git-tracked via .gitignore exception)
         ├── README.md
         ├── concepts-brief.md

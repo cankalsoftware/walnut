@@ -11,7 +11,7 @@
 - **Project**: `WalnutIQ: Tree Care & AI Count` (`walnutiq-tree-care-ai-count`, `v1.0.0`)
 - **Stack**: Expo `57.0.33` · React Native `0.86.3` · React `19.2.3` · TypeScript `~6.0.3` · `expo-sqlite` (WAL) · `expo-camera` · Convex `^1.17.0` · Clerk (`@clerk/expo`) · Pure Python domain (`backend/domain/contracts.py`)
 - **App Type**: Offline-first Mobile App (Android & iOS) + Serverless Cloud Backend (Convex)
-- **Audit Date**: `2026-12-27`
+- **Audit Date**: `2026-12-29`
 
 ---
 
@@ -19,15 +19,15 @@
 
 | # | Characteristic (ISO/IEC 25010:2023) | Status | Key Observed Evidence | Top Finding / Note |
 | :-: | :--- | :-: | :--- | :--- |
-| 1 | **Functional Suitability** | `Partial` | `app/(tabs)/*` & `convex/*` cover `EP-01`–`EP-04`; `README.md` & `.agents/` refreshed to mobile-only with honest `CALIBRATION` status | `ADR-003` fence drift (`shop.tsx`, `community.tsx`, live offers), `EP-05` Harvest Lot CSV Export missing, `eas.json` & Play icon PNGs absent |
-| 2 | **Performance Efficiency** | `Partial` | `offlineMapCacheService.ts:69,85` caps `<= 18` tiles/field with `7500 ms` timeout; `weatherApiService.ts` `fetchWithTimeout` (`7500 ms`) added `2026-12-29`; `offlineSyncService.ts` 14-day purge | Live mobile cold-start, FPS, and battery remain `Not Measured Locally` |
-| 3 | **Compatibility** | `Partial` | `app.json` configures iOS + Android; `metro.config.js:6-11` registers `.tflite` & `.onnx` | `networkQualityService.ts:27-50` relies on `navigator.connection` with static `'4g'` native fallback instead of `@react-native-community/netinfo` |
+| 1 | **Functional Suitability** | `Partial` | `ADR-004` gates `shop.tsx`, `community.tsx`, `price_offer`, and live weather/sensor cards via `EXPO_PUBLIC_LAUNCH_RING=phase1`; `EP-05` Harvest Lot CSV Export implemented; `eas.json` & `1024x1024` Play icons added | Live EAS cloud preview build execution still pending (`BLK-02`) |
+| 2 | **Performance Efficiency** | `Partial` | `offlineMapCacheService.ts` caps `<= 18` tiles/field with `7500 ms` timeout; `weatherApiService.ts` `fetchWithTimeout` (`7500 ms`); `offlineSyncService.ts` 14-day purge | Live mobile cold-start, FPS, and battery remain `Not Measured Locally` |
+| 3 | **Compatibility** | `Pass` *(device check pending)* | `@react-native-community/netinfo@12.1.5` wired via `mapNetInfoStateToConnectionQuality()` (fail-closed `'unknown'`, static `'4g'` removed); `metro.config.js` registers `.tflite`/`.onnx` | Verify cellular handoff on physical Android device (`CH-02`) |
 | 4 | **Interaction Capability** *(2023)* | `Partial` | `tests/designTokens.test.ts` (`3/3` pass) checks 78 W3C DTCG tokens & `48px`/`56px` targets; `docs/ux/usability-test-plan.md` authored | Gate 3 human outdoor daylight study (`G-01`–`G-03`, `SUS >= 75`) not yet executed; zero synthetic substitution allowed |
-| 5 | **Reliability** | `Partial` | `offlineSync.adr001.test.ts` (`6/6`), `sqliteWal.integration.test.ts` (`5/5`, real `node:sqlite` WAL + `BEGIN IMMEDIATE`), `yieldInference.test.ts` (`4/4`); fixed reserved `sqlite_meta` -> `walnutiq_meta` bug | Blocked on native `@react-native-community/netinfo` signal detection and `weatherApiService.ts` outbound timeouts |
-| 6 | **Security** *(delegated)* | `Partial` | OWASP 2025/2026 audit completed & hardened `2026-12-29` (`OWASP-01`–`05`, `07`–`09` fixed; env-driven `ADMIN_EMAILS`, strict `emailVerified === true`, env-only Clerk issuer, banned guards, timeouts, CI workflow); `npm audit fix` `13` -> **`7`** (`0` critical) | Remaining `7` advisories are upstream Expo SDK 57 pins waived in Gate 5; verify Open-Meteo & future YOLO commercial licensing before monetizing |
-| 7 | **Maintainability** *(delegated)* | `Pass` | Pure `src/domain/`, DIP `YieldInferenceAdapter`, `scripts/.dependency-cruiser.mjs` (`0` violations / `81` modules / `313` deps), `35/35` Node tests (`5/5` determinism), `4/4` Python tests + AST import check, StrykerJS **`89.12%`** (`moisture.ts` `88.52%`, `yieldMath.ts` `92.00%`) | Strong automated quality net; `lint-imports` CLI optional (`Not Run`, AST mirror passing) |
-| 8 | **Flexibility** *(2023)* | `Partial` | Replaceable `YieldInferencePort` (`src/domain/vision/YieldInferencePort.ts`), `.env.example`, pinned `package-lock.json` | `app.config.ts:6` keeps optional `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` hook (must stay empty per `ADR-002`); hardcoded `ADMIN_EMAIL` reduces portability |
-| 9 | **Safety** *(new in 2023)* | `Partial` | `YieldInferenceAdapter.ts:55-66` enforces honest `CALIBRATION` fallback; `moisture.ts` flags `> 10%` mold risk & throws `PERMANENT_VALIDATION`; unsynced rows never purged | `weights/manifest.json:13-14,34-35` remains `ready: false` / `fallbackSimulation: true` — must remain clearly labeled until real `.tflite` weights ship |
+| 5 | **Reliability** | `Pass` *(device check pending)* | `offlineSync.adr001.test.ts` (`7/7` incl. NetInfo mapper), `sqliteWal.integration.test.ts` (`5/5`), `yieldInference.test.ts` (`4/4`); `syncOfflineBatch` removed; `sqlite_meta` -> `walnutiq_meta` fixed | Physical-device offline/flapping check pending (`CH-02`) |
+| 6 | **Security** *(delegated)* | `Partial` | OWASP 2025/2026 hardened (`OWASP-01`–`05`, `07`–`09` fixed; env-driven `ADMIN_EMAILS`, strict `emailVerified === true`, env-only Clerk issuer, banned guards, timeouts, CI SHA pins); client JPEG EXIF/GPS stripping (`exifStripper.ts`); `npm audit --omit=dev` = **`7`** (`0` critical) | Remaining `7` advisories are waived Expo SDK 57 upstream pins; server-side EXIF check & DPO legal sign-off pending |
+| 7 | **Maintainability** *(delegated)* | `Pass` | Pure `src/domain/`, DIP `YieldInferenceAdapter`, `scripts/.dependency-cruiser.mjs` (`0` violations), `46/46` Node tests (`10` suites, `5/5` determinism), `4/4` Python tests + AST import check, StrykerJS **`89.12%`** (`moisture.ts` `88.52%`, `yieldMath.ts` `92.00%`) | Strong automated quality net; `lint-imports` CLI optional (`Not Run`, AST mirror passing) |
+| 8 | **Flexibility** *(2023)* | `Pass` | Replaceable `YieldInferencePort`, env-driven `EXPO_PUBLIC_LAUNCH_RING`, `.env.example`, pinned `package-lock.json`; `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` hook removed from `app.config.ts`; hardcoded `ADMIN_EMAIL` removed | Aligned with `ADR-002` & `ADR-004` |
+| 9 | **Safety** *(new in 2023)* | `Partial` | `YieldInferenceAdapter.ts:55-66` enforces honest `CALIBRATION` fallback; `moisture.ts` flags `> 10%` mold risk; `harvestCsv.ts` neutralizes formula injection; unsynced rows never purged | `weights/manifest.json` remains `ready: false` / `fallbackSimulation: true` (`BLK-03`, `AGPL-3.0` sign-off pending) |
 
 ---
 
@@ -91,4 +91,6 @@
 
 ## 6. Next Action
 
-Approve which **`P0` / `P1`** items to implement next (only the reserved `sqlite_meta -> walnutiq_meta` SQLite crash bug in `src/services/sqliteCache.ts` was fixed during Stage 7 test verification). Remaining items stay parked in [docs/project-log.md](../project-log.md).
+> **Resolution Note (`2026-12-29`)**: `BLK-01` (`@react-native-community/netinfo`), `BLK-04` (OWASP / `ADMIN_EMAILS`), `BLK-07` (`weatherApiService.ts` `7500 ms` timeout), `BLK-08` (`EXPO_PUBLIC_LAUNCH_RING=phase1` + `EP-05` CSV export), `app.config.ts` Google Maps hook removal, `eas.json` + Play icons, and client JPEG EXIF stripping are now implemented under `ADR-004`. Section 3–4 retain historical pre-fix context where noted.
+
+Approve which remaining human/hardware **`P0` / `P1`** gates to execute next (`BLK-02` EAS cloud build, `BLK-03` `.tflite` / `AGPL-3.0`, `BLK-05` device Maestro/SBTM, `BLK-06` Gate 3 human sessions). Remaining items stay parked in [docs/project-log.md](../project-log.md).

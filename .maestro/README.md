@@ -20,5 +20,5 @@ maestro test .maestro/smoke-01-launch-and-tabs.yaml .maestro/smoke-02-scanner-ca
 maestro test .maestro/regression-01-offline-harvest-capture.yaml
 
 # JUnit XML output (for CI / Allure aggregation)
-maestro test --format junit --output test-results/maestro-junit.xml .maestro/
+maestro test --format junit --output docs/test-results/maestro-junit.xml .maestro/
 ```

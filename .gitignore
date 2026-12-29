@@ -25,7 +25,14 @@ docs/*
 !docs/personas/
 !docs/ux/
 !docs/testing/
+!docs/test-results/
+docs/test-results/*
+!docs/test-results/.gitkeep
 !docs/security/
+!docs/security-results/
+docs/security-results/*
+!docs/security-results/.gitkeep
+!docs/egm/
 
 # Native mobile build outputs
 android/
@@ -44,8 +51,8 @@ yarn-error.*
 .DS_Store
 Thumbs.db
 
-# Test & local security audit reports (dev only)
-test-results/
-security-results/
+# Test & local security audit reports (dev only; docs/{test,security}-results keep .gitkeep only)
+/test-results/
+/security-results/
 .stryker-tmp/
 reports/

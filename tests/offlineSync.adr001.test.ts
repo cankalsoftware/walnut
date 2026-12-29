@@ -5,6 +5,7 @@ import {
   FOURTEEN_DAYS_MS,
   generateOfflineRecordId,
   isStrongConnectionForSync,
+  mapNetInfoStateToConnectionQuality,
   purgeExpiredSyncedCache,
   runSequentialSyncQueue,
   type ConnectionQuality,
@@ -446,5 +447,97 @@ test('ADR-001: recovers stale IN_FLIGHT leases, mints unique IDs, and never purg
   assert.deepEqual(
     purgeRes.retained.map((r) => r.id),
     ['old-pending', 'old-review']
+  );
+});
+
+test('ADR-004: mapNetInfoStateToConnectionQuality maps OS NetInfo states and fails closed to unknown', () => {
+  assert.equal(mapNetInfoStateToConnectionQuality(null), 'unknown');
+  assert.equal(mapNetInfoStateToConnectionQuality(undefined), 'unknown');
+  assert.equal(isStrongConnectionForSync('unknown'), false);
+
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: true,
+    }),
+    'wifi'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'ethernet',
+      isConnected: true,
+      isInternetReachable: true,
+    }),
+    'wifi'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'cellular',
+      isConnected: true,
+      isInternetReachable: true,
+      details: { cellularGeneration: '5g' },
+    }),
+    '5g'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'cellular',
+      isConnected: true,
+      isInternetReachable: true,
+      details: { cellularGeneration: '4g' },
+    }),
+    '4g'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'cellular',
+      isConnected: true,
+      isInternetReachable: true,
+      details: { cellularGeneration: '3g' },
+    }),
+    '3g'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'cellular',
+      isConnected: true,
+      isInternetReachable: true,
+      details: { cellularGeneration: '2g' },
+    }),
+    '2g'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'cellular',
+      isConnected: true,
+      isInternetReachable: true,
+      details: { cellularGeneration: null },
+    }),
+    'unknown'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'none',
+      isConnected: false,
+      isInternetReachable: false,
+    }),
+    'offline'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: false,
+    }),
+    'offline'
+  );
+  assert.equal(
+    mapNetInfoStateToConnectionQuality({
+      type: 'bluetooth',
+      isConnected: true,
+      isInternetReachable: true,
+    }),
+    'unknown'
   );
 });

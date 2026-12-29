@@ -17,7 +17,6 @@ const config = {
     '.licenses',
     'assets',
     'weights',
-    'test-results',
     '.stryker-tmp',
     'app',
     'convex',

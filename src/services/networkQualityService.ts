@@ -1,8 +1,11 @@
 import { AppState, AppStateStatus, Platform } from 'react-native';
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import {
   type ConnectionQuality,
   formatConnectionQualityLabel,
   isStrongConnectionForSync,
+  mapNetInfoStateToConnectionQuality,
+  type NetInfoStateLike,
   normalizeNetworkInfo,
 } from './offlineSyncService';
 
@@ -10,6 +13,7 @@ export type { ConnectionQuality };
 export {
   formatConnectionQualityLabel,
   isStrongConnectionForSync,
+  mapNetInfoStateToConnectionQuality,
   normalizeNetworkInfo,
 };
 
@@ -21,11 +25,43 @@ interface BrowserNetworkInformation {
   removeEventListener?: (type: string, listener: () => void) => void;
 }
 
+let latestNativeQuality: ConnectionQuality | null = null;
+
+function adaptNetInfoState(state: NetInfoState): NetInfoStateLike {
+  return {
+    type: state.type,
+    isConnected: state.isConnected,
+    isInternetReachable: state.isInternetReachable,
+    details:
+      state.type === 'cellular'
+        ? { cellularGeneration: state.details?.cellularGeneration ?? null }
+        : null,
+  };
+}
+
 /**
- * Detects current runtime connectivity quality (`wifi` | `5g` | `4g` | `3g` | `2g` | `offline`).
+ * Detects current runtime connectivity quality (`wifi` | `5g` | `4g` | `3g` | `2g` | `offline` | `unknown`).
+ * On native platforms uses `@react-native-community/netinfo` and fails closed to `'unknown'` until
+ * the OS reports live state (never assumes `'4g'`).
  */
 export function detectConnectionQuality(): ConnectionQuality {
   try {
+    if (Platform.OS !== 'web') {
+      if (latestNativeQuality === null) {
+        void NetInfo.fetch()
+          .then((state) => {
+            latestNativeQuality = mapNetInfoStateToConnectionQuality(
+              adaptNetInfoState(state)
+            );
+          })
+          .catch(() => {
+            // Keep fail-closed 'unknown' until OS listener reports state
+          });
+        return 'unknown';
+      }
+      return latestNativeQuality;
+    }
+
     const nav = typeof navigator !== 'undefined' ? navigator : undefined;
     const isOnline =
       nav && typeof nav.onLine === 'boolean' ? nav.onLine : true;
@@ -41,30 +77,66 @@ export function detectConnectionQuality(): ConnectionQuality {
           .webkitConnection)
       : undefined;
 
-    return normalizeNetworkInfo(
-      isOnline,
-      conn,
-      Platform.OS === 'web' ? 'wifi' : '4g'
-    );
+    return normalizeNetworkInfo(isOnline, conn, 'wifi');
   } catch {
     return 'unknown';
   }
 }
 
 /**
- * Subscribes to online/offline, Network Information API changes, and app foreground focus
+ * Subscribes to OS NetInfo (native), Network Information API (web), and app foreground focus
  * so queued entries automatically start syncing sequentially when 4G / 5G / Wi-Fi returns.
  */
 export function subscribeConnectionQuality(
   onChange: (quality: ConnectionQuality) => void
 ): () => void {
+  const cleanups: Array<() => void> = [];
+
+  if (Platform.OS !== 'web') {
+    const refreshNative = () => {
+      void NetInfo.fetch()
+        .then((state) => {
+          latestNativeQuality = mapNetInfoStateToConnectionQuality(
+            adaptNetInfoState(state)
+          );
+          onChange(latestNativeQuality);
+        })
+        .catch(() => {
+          onChange('unknown');
+        });
+    };
+
+    const unsubscribeNetInfo = NetInfo.addEventListener((state) => {
+      latestNativeQuality = mapNetInfoStateToConnectionQuality(
+        adaptNetInfoState(state)
+      );
+      onChange(latestNativeQuality);
+    });
+    cleanups.push(unsubscribeNetInfo);
+    refreshNative();
+
+    const appStateSub = AppState.addEventListener(
+      'change',
+      (state: AppStateStatus) => {
+        if (state === 'active') {
+          refreshNative();
+        }
+      }
+    );
+    cleanups.push(() => appStateSub.remove());
+
+    return () => {
+      for (const fn of cleanups) {
+        fn();
+      }
+    };
+  }
+
   const emit = () => {
     onChange(detectConnectionQuality());
   };
 
   emit();
-
-  const cleanups: Array<() => void> = [];
 
   if (
     typeof window !== 'undefined' &&

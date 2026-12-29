@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   SafeAreaView,
   TouchableOpacity,
   TextInput,
+  Platform,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
@@ -21,6 +23,8 @@ import {
   OrchardSensorCard,
   SensorColorLegend,
 } from '../src/components/OrchardSensorCard';
+import { getLaunchRingFlags } from '../src/config/launchRing';
+import { buildHarvestLotsCsv } from '../src/domain/contracts/harvestCsv';
 
 export default function OrchardSensorSettingsScreen() {
   const router = useRouter();
@@ -43,9 +47,38 @@ export default function OrchardSensorSettingsScreen() {
     refreshOrchardLiveWeather,
     syncMode,
     setSyncMode,
+    localCache,
     pendingUploadCount,
     syncPendingToConvex,
   } = useWalnutCloud();
+  const launchRing = getLaunchRingFlags();
+  const [csvExportMessage, setCsvExportMessage] = useState<string | null>(null);
+
+  const handleExportHarvestCsv = async () => {
+    const { csv, rowCount, filename } = buildHarvestLotsCsv(localCache);
+    if (rowCount === 0) {
+      setCsvExportMessage('No harvest lot records (HARVEST_BATCH) queued locally yet.');
+      return;
+    }
+    try {
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      } else {
+        await Share.share({ title: filename, message: csv });
+      }
+      setCsvExportMessage(`Exported ${rowCount} harvest lot(s) (${filename}).`);
+    } catch {
+      setCsvExportMessage('Export cancelled or unavailable on this device.');
+    }
+  };
 
   if (!isSignedIn) {
     return (
@@ -106,8 +139,9 @@ export default function OrchardSensorSettingsScreen() {
         {/* App Theme Mode (System / Light / Dark) */}
         <ThemeModeSelectorCard />
 
-        {/* Walnuts Orchard Sensors Menu */}
-        <View style={styles.card}>
+        {/* Walnuts Orchard Sensors Menu (Gated behind EXPO_PUBLIC_LAUNCH_RING=full per ADR-003/ADR-004) */}
+        {launchRing.liveWeatherAndSensorsEnabled && (
+          <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Walnuts Orchard Sensors</Text>
@@ -199,16 +233,19 @@ export default function OrchardSensorSettingsScreen() {
             />
           ))}
 
-          <TouchableOpacity
-            style={styles.shopBtn}
-            onPress={() => router.push('/shop')}
-          >
-            <Ionicons name="cart-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.shopBtnText}>
-              Buy Compatible Sensors & Switches →
-            </Text>
-          </TouchableOpacity>
-        </View>
+          {launchRing.hardwareShopEnabled && (
+            <TouchableOpacity
+              style={styles.shopBtn}
+              onPress={() => router.push('/shop')}
+            >
+              <Ionicons name="cart-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.shopBtnText}>
+                Buy Compatible Sensors & Switches →
+              </Text>
+            </TouchableOpacity>
+          )}
+          </View>
+        )}
 
         {/* Soil & Location Care Setup */}
         <View style={styles.syncCard}>
@@ -357,6 +394,25 @@ export default function OrchardSensorSettingsScreen() {
               Sync Pending Records Now ({pendingUploadCount})
             </Text>
           </TouchableOpacity>
+
+          {launchRing.harvestLotCsvExportEnabled && (
+            <>
+              <TouchableOpacity
+                style={[styles.purgeBtn, { marginTop: 8, backgroundColor: Colors.walnutShell[700] }]}
+                onPress={() => void handleExportHarvestCsv()}
+              >
+                <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.purgeBtnText}>
+                  Export Harvest Lots CSV (EP-05)
+                </Text>
+              </TouchableOpacity>
+              {csvExportMessage && (
+                <Text style={[styles.cardSub, { marginTop: 6 }]}>
+                  {csvExportMessage}
+                </Text>
+              )}
+            </>
+          )}
         </View>
 
         {/* Nut Diameter Growth Progression Chart */}

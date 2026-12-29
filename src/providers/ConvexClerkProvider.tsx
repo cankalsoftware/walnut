@@ -45,6 +45,7 @@ import {
   isStrongConnectionForSync,
   subscribeConnectionQuality,
 } from '../services/networkQualityService';
+import { fetchSanitizedImageBlob } from '../services/photoUploadSanitizer';
 import {
   clearAllSqliteCache,
   countPendingRecordsInSqlite,
@@ -2055,11 +2056,10 @@ function LiveClerkConvexStateProvider({
     if (convexAuthenticated && isSignedIn) {
       try {
         const uploadUrl = await generateEvidenceUrlMutation({});
-        const fileResp = await fetch(photoUri);
-        const blob = await fileResp.blob();
+        const { blob, contentType } = await fetchSanitizedImageBlob(photoUri);
         const postResp = await fetch(uploadUrl, {
           method: 'POST',
-          headers: { 'Content-Type': blob.type || 'image/jpeg' },
+          headers: { 'Content-Type': contentType },
           body: blob,
         });
         const json = await postResp.json();
@@ -2096,11 +2096,10 @@ function LiveClerkConvexStateProvider({
       }
       if (!item.localUri) continue;
       const uploadUrl = await generateListingPhotoUrlMutation({});
-      const fileResp = await fetch(item.localUri);
-      const blob = await fileResp.blob();
+      const { blob, contentType } = await fetchSanitizedImageBlob(item.localUri);
       const postResp = await fetch(uploadUrl, {
         method: 'POST',
-        headers: { 'Content-Type': blob.type || 'image/jpeg' },
+        headers: { 'Content-Type': contentType },
         body: blob,
       });
       const json = await postResp.json();

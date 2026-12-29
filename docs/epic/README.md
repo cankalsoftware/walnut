@@ -1,7 +1,7 @@
 # Project Scope, Epics & Developer Handover (`WalnutIQ: Tree Care & AI Count`)
 
-> **Last Verified**: 2026-12-14  
-> **Lifecycle Mode**: As-Built Reverse-Mapped + Consolidated Portfolio MoSCoW / WSJF / PESTEL Alignment ([ADR-003](../adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md))  
+> **Last Verified**: 2026-12-29  
+> **Lifecycle Mode**: As-Built Reverse-Mapped + Consolidated Portfolio MoSCoW / WSJF / PESTEL Alignment ([ADR-003](../adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md), [ADR-004](../adrs/ADR-004-mobile-repo-split-launch-ring-gating-and-drift-reconciliation.md))  
 > **Purpose**: Authoritative baseline for project boundaries, Portfolio MoSCoW ceiling (`<= 60%` Must Have), WSJF Now–Next–Later sequencing, PESTEL invariants, user stories, scope-creep control, and developer handover.
 
 ## 1. Project Story & Problem Statement
@@ -20,10 +20,10 @@ Consolidated directly into `docs/epic/` and locked in [ADR-003](../adrs/ADR-003-
 | **`EP-02`** Seasonal Tree Care, Irrigation & Frost-Event Field Log | **Must Have** | *(incl. in 55% Must)* | **Now** *(Committed)* | [EPIC-02](./EPIC-02-orchard-fields-care-and-sensors.md) (care calendar/logs) | Core calendar & care logs shipped; external Tuya/Weather feeds flagged below |
 | **`EP-03`** Harvest Batch & Yield Weight Recording with Offline Queueing | **Must Have** | *(incl. in 55% Must)* | **Now** *(Committed)* | [EPIC-04](./EPIC-04-offline-first-harvest-and-field-sync.md) ([US-007](./stories/US-007-sequential-offline-harvest-sync-with-signal-gate.md)) | Shipped (`sqliteCache.ts` WAL v4, `harvestBatches`, 6/6 tests pass) |
 | **`EP-04`** Sync-on-Reconnect Cloud Backup & Multi-Device Conflict Resolution | **Should Have** | **25%** | **Now** *(Committed)* | [EPIC-04](./EPIC-04-offline-first-harvest-and-field-sync.md) ([US-008](./stories/US-008-single-grower-ownership-and-14-day-local-purge.md)) | Shipped (`ADR-001` 1-by-1 FIFO ACK, single-grower lock, 14-day purge) |
-| **`EP-05`** Read-Only Wholesale Buyer Contact Directory & Harvest Lot CSV Export | **Could Have** | **20%** *(protected contingency)* | **Next** *(Shaped / Pending validation)* | [EPIC-05](./EPIC-05-b2b-marketplace-community-and-shop.md) (scoped subset) | Buyer profiles exist, **Harvest Lot CSV Export is missing**, while live negotiation/chat/shop exceed `EP-05` |
-| Assisted CV Yield Estimation Prototyping (once real orchard photo baselines exist) | **Could Have** | *(contingency)* | **Next** *(Shaped / Pending validation)* | [EPIC-03](./EPIC-03-ai-walnut-vision-pipeline.md), [EPIC-06](./EPIC-06-web-admin-and-ml-training-studio.md) | `scanner.tsx` (`CALIBRATION` preview, `weights/manifest.json` `ready: false`) & Tab 5 built early (`Next`) |
-| Regulated partner-hosted wholesale settlement (3rd-party licensed provider) & external weather/sensor API feeds | **Won't / Deferred** | **0%** | **Later** *(Exploratory — Uncommitted)* | [EPIC-08](./EPIC-08-phase-2-v2-expansion.md), plus early hooks in `weatherApiService.ts` / `sensor-settings.tsx` | External live weather/Tuya telemetry built ahead of `Later` horizon |
-| **Negative Scope Fence (`Won't Have — Phase 1`)**: In-app payment escrow / invoicing settlement / funds custody; live drone imagery, multispectral satellite telemetry, or IoT soil-probe ingestion; automated multi-currency wholesale auction bidding engine | **Won't Have (Phase 1)** | **0%** | **Negative Scope Fence** | [EPIC-08](./EPIC-08-phase-2-v2-expansion.md) *(Fence)* | **Scope Creep Flagged**: `app/shop.tsx`, `convex/shop.ts`, multi-currency `price_offer` marketplace threads (`marketplace.tsx`), `community.tsx`, and Tuya sensor widgets cross this fence / `Later` |
+| **`EP-05`** Read-Only Wholesale Buyer Contact Directory & Harvest Lot CSV Export | **Could Have** | **20%** *(protected contingency)* | **Next** *(Shaped / Pending validation)* | [EPIC-05](./EPIC-05-b2b-marketplace-community-and-shop.md) (scoped subset) | Buyer profiles exist; **Harvest Lot CSV Export implemented** (`src/domain/contracts/harvestCsv.ts`, `app/sensor-settings.tsx`) |
+| Assisted CV Yield Estimation Prototyping (once real orchard photo baselines exist) | **Could Have** | *(contingency)* | **Next** *(Shaped / Pending validation)* | [EPIC-03](./EPIC-03-ai-walnut-vision-pipeline.md), [EPIC-06](./EPIC-06-web-admin-and-ml-training-studio.md) | `scanner.tsx` (`CALIBRATION` preview, `weights/manifest.json` `ready: false`); ML Studio lives in separate repo |
+| Regulated partner-hosted wholesale settlement (3rd-party licensed provider) & external weather/sensor API feeds | **Won't / Deferred** | **0%** | **Later** *(Exploratory — Uncommitted)* | [EPIC-08](./EPIC-08-phase-2-v2-expansion.md), plus gated hooks in `weatherApiService.ts` / `sensor-settings.tsx` | Gated off by default via `EXPO_PUBLIC_LAUNCH_RING=phase1` (`ADR-004`) |
+| **Negative Scope Fence (`Won't Have — Phase 1`)**: In-app payment escrow / invoicing settlement / funds custody; live drone imagery, multispectral satellite telemetry, or IoT soil-probe ingestion; automated multi-currency wholesale auction bidding engine | **Won't Have (Phase 1)** | **0%** | **Negative Scope Fence** | [EPIC-08](./EPIC-08-phase-2-v2-expansion.md) *(Fence)* | **Gated in Phase 1 (`ADR-004`)**: `app/shop.tsx`, `community.tsx`, `price_offer` drawer, and live sensor/weather cards are disabled unless `EXPO_PUBLIC_LAUNCH_RING=full` |
 
 > **PESTEL Invariants Summary** (Locked in [ADR-003](../adrs/ADR-003-portfolio-moscow-pestel-and-negative-scope-fence.md)):
 > - **Political / Legal**: Zero in-app payment escrow, invoicing settlement, or funds custody in Phase 1 (regulatory perimeter trigger).
@@ -57,24 +57,20 @@ Consolidated directly into `docs/epic/` and locked in [ADR-003](../adrs/ADR-003-
 
 1. Do **not** implement unapproved features or UI/API additions outside the linked Epics and Stories.
 2. Any new request must be checked against **Section 2 (MoSCoW `<= 60%` Must ceiling & `Won't Have` Negative Scope Fence)** and **`EPIC-08`** first:
-   - **`Won't Have` / `Later` Horizon Idea**: Record under [EPIC-08](./EPIC-08-phase-2-v2-expansion.md) and [docs/project-log.md](../project-log.md) without touching `app/`, `src/`, `convex/`, `web-app/`, or `backend/`.
+   - **`Won't Have` / `Later` Horizon Idea**: Record under [EPIC-08](./EPIC-08-phase-2-v2-expansion.md) and [docs/project-log.md](../project-log.md) without touching `app/`, `src/`, `convex/`, or `backend/domain/`.
    - **Approved Scope Expansion / Horizon Promotion (`Later`/`Next` -> `Now`)**: Run `/grill-me` on PESTEL & MoSCoW effort ceiling impact, update the numbered Epic/Story in `docs/epic/`, and supersede/author a numbered ADR in `docs/adrs/` (`ADR-004+`) before writing code.
 3. Update story `status` (`Planned` → `In Progress` → `Done` | `Deferred`) in the same commit that ships or modifies the feature.
 
 ---
 
-## 5. Local 4-Process Quickstart & Verification
+## 5. Local Mobile-Only Quickstart & Verification
 
-Copy `.env.example` → `.env.local` (and `web-app/.env.example` → `web-app/.env.local`) before starting processes (requires Node 22.6+ for native type-stripped tests, Python 3.8+, and `pnpm` for `web-app/` overrides):
+Copy `.env.example` → `.env.local` before starting processes (requires Node 22.6+ for native type-stripped tests and Python 3.8+; Web Admin & ML Studio live in a separate repository):
 
 1. **Convex Backend**: `npx convex dev`
-2. **Python ML Worker** *(for `Next` ML Studio `EPIC-06`)*: `python backend/server.py` (reads optional `ADMIN_WORKER_TOKEN`, default port `8000`)
-3. **Web Admin & ML Studio**: `pnpm --prefix web-app dev` (Vite dev server on port `5173`)
-4. **Expo Mobile App**: `npx expo start --clear`
-5. **Checks**:
-   - Mobile typecheck: `npm run typecheck`
-   - Offline sync tests (`ADR-001`): `npm test`
-   - Web admin typecheck & build: `pnpm --prefix web-app run typecheck` and `pnpm --prefix web-app run build`
+2. **Expo Mobile App**: `npx expo start --clear`
+3. **Full Verification Suite**: `npm run test:all` (runs mobile typecheck, Convex typecheck, `5×` determinism across all Node suites, Python domain/AST boundary tests, and `dependency-cruiser` `arch:check`)
+4. **Targeted Mutation Check**: `npm run test:mutation`
 
 ---
 
