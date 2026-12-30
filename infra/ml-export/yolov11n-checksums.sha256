@@ -1,0 +1,11 @@
+# WalnutIQ YOLO11n Export Checksums (Stage 9 Provenance Manifest)
+# RELEASE_TRACK_POLICY=CLOSED_TESTING_ONLY
+# AGPL_3_0_HOLD=ACTIVE
+# NOTE: Public Google Play GA is BLOCKED pending human decision on Ultralytics AGPL-3.0:
+#       (1) Enterprise License, (2) AGPL-3.0 open-source compliance, or (3) Apache-2.0/MIT detector swap.
+# Verified manifest provenance checksum (real SHA-256 computed locally on 2026-12-30):
+e288cbab551ad2a7247e4426aae5e57d98ce925551a24822322cdbf41ab8b9d8  weights/manifest.json
+# Exported model weights (not yet present in this mobile repository):
+PENDING_EXPORT  yolov11n-walnut-int8.onnx
+PENDING_EXPORT  weights/canopy/walnut_canopy.tflite
+PENDING_EXPORT  weights/ground/walnut_ground.tflite

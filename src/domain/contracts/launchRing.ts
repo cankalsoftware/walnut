@@ -13,17 +13,28 @@ export interface LaunchRingFlags {
   marketplacePriceOffersEnabled: boolean;
   liveWeatherAndSensorsEnabled: boolean;
   harvestLotCsvExportEnabled: boolean;
+  cloudSyncEnabled: boolean;
 }
 
+const DISABLED_FLAG_VALUES = new Set(['false', '0', 'off', 'disabled']);
+
 /**
- * Resolves launch-ring visibility flags from `EXPO_PUBLIC_LAUNCH_RING`.
+ * Resolves launch-ring visibility flags from `EXPO_PUBLIC_LAUNCH_RING` and the
+ * `FEATURE_CLOUD_SYNC_ENABLED` kill switch.
  * Defaults fail-closed to `'phase1'` so ADR-003 Won't-Have / Later prototypes
- * remain gated unless explicitly unlocked with `'full'`.
+ * remain gated unless explicitly unlocked with `'full'`, while `cloudSyncEnabled`
+ * defaults to `true` unless explicitly disabled.
  */
 export function resolveLaunchRingFlags(
-  raw?: string | null
+  raw?: string | null,
+  rawCloudSyncEnabled?: string | null
 ): LaunchRingFlags {
   const normalized = (raw ?? '').trim().toLowerCase();
+  const cloudSyncDisabled = DISABLED_FLAG_VALUES.has(
+    (rawCloudSyncEnabled ?? '').trim().toLowerCase()
+  );
+  const cloudSyncEnabled = !cloudSyncDisabled;
+
   if (normalized === 'full') {
     return {
       mode: 'full',
@@ -32,6 +43,7 @@ export function resolveLaunchRingFlags(
       marketplacePriceOffersEnabled: true,
       liveWeatherAndSensorsEnabled: true,
       harvestLotCsvExportEnabled: true,
+      cloudSyncEnabled,
     };
   }
   return {
@@ -41,5 +53,6 @@ export function resolveLaunchRingFlags(
     marketplacePriceOffersEnabled: false,
     liveWeatherAndSensorsEnabled: false,
     harvestLotCsvExportEnabled: true,
+    cloudSyncEnabled,
   };
 }

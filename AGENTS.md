@@ -24,7 +24,7 @@ WalnutIQ is a mobile-first walnut orchard app (Android & iOS) backed by Convex +
 
 ## 3. Shell & Environment Gotchas
 - On Windows PowerShell 5.1, chain commands with `;` and check `$LASTEXITCODE` — do **not** use `&&` or `||`.
-- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/testing/`, `docs/security/`, `docs/egm/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions (`docs/test-results/` and `docs/security-results/` track only `.gitkeep`); all other files in `docs/` remain local-only.
+- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/testing/`, `docs/security/`, `docs/egm/`, `docs/deployment/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions (`docs/test-results/` and `docs/security-results/` track only `.gitkeep`); all other files in `docs/` remain local-only.
 - Copy `.env.example` -> `.env.local`; never commit real keys or local machine paths.
 - **Agent File-Read Boundary**: Terminal sandboxing alone does **not** block built-in `read_file`. Configure explicit IDE/agent **Deny rules** for `.env`, `.env.local`, `*.keystore`, `*.jks`, and `*.pem` (never `.env.example`).
 

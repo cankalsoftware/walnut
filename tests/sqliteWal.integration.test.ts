@@ -298,6 +298,74 @@ test(
   })
 );
 
+test(
+  'SQLite WAL: expand-only schema compatibility lets legacy minimal-column writers and v4 writers coexist',
+  withTempWalDb((db) => {
+    initV4Schema(db);
+    // Simulate expand-only additive migration adding an optional nullable column
+    db.exec('ALTER TABLE offline_cache ADD COLUMN syncSchemaTag TEXT;');
+
+    // Legacy offline client writes only the 6 core pre-v3 columns
+    db.prepare(
+      `INSERT INTO offline_cache (id, recordType, title, sizeKb, createdAtMs, syncStatus)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run('legacy-writer-1', 'HARVEST_BATCH', 'Legacy Offline Lot', 8, 1000, 'PENDING_UPLOAD');
+
+    // Expanded v4+ writer populates all extended columns including the new nullable column
+    db.prepare(
+      `INSERT INTO offline_cache (id, recordType, title, sizeKb, createdAtMs, syncStatus, orchardFieldId, payloadJson, payloadHash, syncSchemaTag)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      'expanded-writer-2',
+      'HARVEST_BATCH',
+      'Expanded Lot',
+      14,
+      2000,
+      'PENDING_UPLOAD',
+      'field-north',
+      JSON.stringify({ lotCode: 'L-2', variety: 'Chandler', weightKg: 210 }),
+      'fnv1a_00000002',
+      'v4-expand-1'
+    );
+
+    const rows = db
+      .prepare(
+        `SELECT id, retryCount, orchardFieldId, syncSchemaTag
+         FROM offline_cache
+         ORDER BY createdAtMs ASC`
+      )
+      .all() as Array<{
+      id: string;
+      retryCount: number;
+      orchardFieldId: string | null;
+      syncSchemaTag: string | null;
+    }>;
+
+    assert.deepEqual(
+      rows.map((r) => ({
+        id: r.id,
+        retryCount: r.retryCount,
+        orchardFieldId: r.orchardFieldId,
+        syncSchemaTag: r.syncSchemaTag,
+      })),
+      [
+        {
+          id: 'legacy-writer-1',
+          retryCount: 0,
+          orchardFieldId: null,
+          syncSchemaTag: null,
+        },
+        {
+          id: 'expanded-writer-2',
+          retryCount: 0,
+          orchardFieldId: 'field-north',
+          syncSchemaTag: 'v4-expand-1',
+        },
+      ]
+    );
+  })
+);
+
 test('zero-PII hygiene: validation and sync error classification never leak canary PII to logs', () => {
   const canaryEmail = 'canary-grower@example.invalid';
   const canaryPhone = '+905550001234';

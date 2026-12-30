@@ -18,6 +18,7 @@ test('launchRing: defaults fail-closed to phase1 and unlocks only on explicit fu
     marketplacePriceOffersEnabled: false,
     liveWeatherAndSensorsEnabled: false,
     harvestLotCsvExportEnabled: true,
+    cloudSyncEnabled: true,
   });
 
   assert.equal(resolveLaunchRingFlags('').mode, 'phase1');
@@ -33,7 +34,16 @@ test('launchRing: defaults fail-closed to phase1 and unlocks only on explicit fu
     marketplacePriceOffersEnabled: true,
     liveWeatherAndSensorsEnabled: true,
     harvestLotCsvExportEnabled: true,
+    cloudSyncEnabled: true,
   });
+
+  // Kill switch disables cloud sync independently of launch ring mode
+  for (const disabledVal of ['false', '0', 'OFF', 'disabled', ' false ']) {
+    assert.equal(resolveLaunchRingFlags('phase1', disabledVal).cloudSyncEnabled, false);
+    assert.equal(resolveLaunchRingFlags('full', disabledVal).cloudSyncEnabled, false);
+  }
+  assert.equal(resolveLaunchRingFlags('phase1', 'true').cloudSyncEnabled, true);
+  assert.equal(resolveLaunchRingFlags('full', '1').cloudSyncEnabled, true);
 });
 
 test('escapeCsvCell: enforces RFC 4180 quoting and OWASP formula-injection neutralization', () => {

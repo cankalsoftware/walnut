@@ -18,6 +18,8 @@
   - `docs/testing/` — Stage 6 ISTQB test strategy & 19-process matrix, ISO/IEC 25010:2023 quality audit, mobile field exploratory charters, and Gate 5 quality readiness sign-off
   - `docs/security/` — OWASP Threat Dragon threat model (`walnutiq-threat-dragon.json`), UK GDPR / KVKK DPIA draft (`dpia-walnutiq.md`), commercial license & IP register (`licence-ip-register.md`), and CIA/STRIDE/ASVS summary
   - `docs/egm/` — Dated design-vs-code drift reports (`YYYY-MM-DD_DRIFT_REPORT.md`) and stateless Goldfish `/egm-review` reports
+  - `docs/deployment/` — Stage 9 manual deployment workflow example (`stage-09-deploy.example.yml`), rollback drill log, and Five-Pillar release summaries (`release-summaries/`)
+  - `infra/` — Portable Coolify/Docker/Render reference blueprints (`reference-coolify/`, no live VPS) and reproducible ML export manifest/checksums (`ml-export/`, `AGPL-3.0` `CLOSED_TESTING_ONLY` hold)
   - `docs/test-results/` & `docs/security-results/` — Folder stubs only (`.gitkeep` tracked; generated reports ignored in `.gitignore`)
   - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`
   - `docs/project-log.md` — Canonical chronological log of key ideas, backlog, implemented requests/decisions, and consolidated review history

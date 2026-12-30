@@ -2,7 +2,7 @@
   "expo": {
     "name": "WalnutIQ: Tree Care & AI Count",
     "slug": "walnutiq-tree-care-ai-count",
-    "description": "Walnut Tree Care & AI Counter: YOLO yield estimator, ground picker, Tuya sensor telemetry & annual care plan.",
+    "description": "Walnut Tree Care & AI Counter: AI computer-vision yield estimator, ground picker, Tuya sensor telemetry & annual care plan.",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -39,7 +39,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow WalnutIQ: Tree Care & AI Count to use the camera for YOLO walnut counting and ground harvest detection."
+          "cameraPermission": "Allow WalnutIQ: Tree Care & AI Count to use the camera for AI computer-vision walnut counting and ground harvest detection."
         }
       ],
       [

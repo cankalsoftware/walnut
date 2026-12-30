@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-30 — Stage 9 Deployment (Tier 1 Full, `CLOSED_TESTING_ONLY`, `v0.9.0-rc1`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Implemented Stage 9 Deployment artifacts grounded strictly in repo files and real hashes: added manual `workflow_dispatch` example blueprint (`docs/deployment/stage-09-deploy.example.yml`, kept under `docs/deployment/` rather than `.github/workflows/`; 40-char SHA-pinned actions, `permissions: contents: read`, zero `:latest` tags, clean skip when `dry_run` or secrets unset); added portable reference blueprints (`infra/reference-coolify/`, explicitly **Reference Pattern Only — No Live VPS Connected**); added reproducible `YOLO11n` export manifest (`infra/ml-export/`, honest `PENDING_EXPORT` weights + real `weights/manifest.json` SHA-256 + `AGPL-3.0` `CLOSED_TESTING_ONLY` hold); wired real `FEATURE_CLOUD_SYNC_ENABLED` kill switch (`src/domain/contracts/launchRing.ts`, `src/config/launchRing.ts`, `src/providers/ConvexClerkProvider.tsx`) and expand-only SQLite compatibility test (`tests/sqliteWal.integration.test.ts`); added `docs/deployment/rollback-drill-log.md` and Five-Pillar release summary `docs/deployment/release-summaries/v0.9.0-rc1.md`; registered `!docs/deployment/` in `.gitignore`.
+- **Outcome / Next Step**: Local validation & `npm run test:all` verified; live staging rehearsals remain `Pending Live Staging Execution` and public Google Play GA remains blocked pending `AGPL-3.0` clearance and Gate 5 closure.
+- **Related**: `docs/deployment/stage-09-deploy.example.yml`, `docs/deployment/rollback-drill-log.md`, `docs/deployment/release-summaries/v0.9.0-rc1.md`, `infra/reference-coolify/`, `infra/ml-export/`
+
 ### 2026-12-29 — Drift Remediation (`ADR-004`, NetInfo, Launch-Ring Gating, `EP-05` CSV, EXIF Strip, `eas.json` & Play Icons)
 - **Type**: Decision
 - **Status**: Implemented

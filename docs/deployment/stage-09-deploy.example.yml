@@ -1,0 +1,179 @@
+name: WalnutIQ Stage 9 Deployment (Manual Promotion Gate)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "Target release track (public Google Play GA is blocked pending AGPL-3.0 clearance)"
+        required: true
+        type: choice
+        default: "preview"
+        options:
+          - "preview"
+          - "closed_testing"
+      release_tag:
+        description: "Release tag / candidate identifier"
+        required: true
+        type: string
+        default: "v0.9.0-rc1"
+      dry_run:
+        description: "Validate provenance and skip live promotion side effects"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full Stage 7 verification suite
+        run: npm run test:all
+
+      - name: Check critical production dependency advisories
+        run: npm audit --omit=dev --audit-level=critical
+
+      # Pinned to immutable 40-char commit SHA for v0.35.0 (post-March 2026 supply-chain hardening)
+      - name: Run Trivy filesystem vulnerability scan (CRITICAL, fixed only)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          severity: "CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Enforce pinned Actions SHAs and forbid mutable image tags
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const files = [];
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const p = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(p);
+                else if (/\.(ya?ml)$/i.test(ent.name)) files.push(p);
+              }
+            }
+            walk('.github/workflows');
+            walk('docs/deployment');
+            walk('infra');
+            const errors = [];
+            for (const f of files) {
+              const text = fs.readFileSync(f, 'utf8');
+              for (const [i, line] of text.split(/\r?\n/).entries()) {
+                const trimmed = line.trim();
+                if (trimmed.startsWith('#')) continue;
+                const usesMatch = trimmed.match(/^(?:-\s*)?uses:\s*([^\s#]+)/);
+                if (usesMatch && !/@[0-9a-f]{40}$/.test(usesMatch[1])) {
+                  errors.push(f + ':' + (i + 1) + ' unpinned uses: ' + usesMatch[1]);
+                }
+                if (/image:.*:latest(?:\s|$|['\"])/i.test(trimmed)) {
+                  errors.push(f + ':' + (i + 1) + ' forbidden :latest image tag');
+                }
+              }
+            }
+            if (errors.length) {
+              console.error(errors.join('\n'));
+              process.exit(1);
+            }
+            console.log('Policy check passed across ' + files.length + ' YAML file(s).');
+          "
+
+  provenance-checksums:
+    needs: validate-and-security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+
+      - name: Verify weights manifest integrity and AGPL-3.0 CLOSED_TESTING_ONLY hold
+        run: |
+          node -e "
+            const fs = require('fs');
+            const manifest = JSON.parse(fs.readFileSync('weights/manifest.json', 'utf8'));
+            for (const key of ['canopy', 'ground']) {
+              const m = manifest.models[key];
+              if (!m || m.ready !== !m.fallbackSimulation) {
+                throw new Error('Invalid readiness inverse on models.' + key);
+              }
+              console.log('Model ' + key + ': ready=' + m.ready + ', fallbackSimulation=' + m.fallbackSimulation);
+            }
+            const sums = fs.readFileSync('infra/ml-export/yolov11n-checksums.sha256', 'utf8');
+            if (!sums.includes('RELEASE_TRACK_POLICY=CLOSED_TESTING_ONLY') || !sums.includes('AGPL_3_0_HOLD=ACTIVE')) {
+              throw new Error('Missing mandatory CLOSED_TESTING_ONLY / AGPL-3.0 hold markers in yolov11n-checksums.sha256');
+            }
+          "
+
+      - name: Verify non-pending SHA-256 checksums
+        run: |
+          grep -vE '^\s*(#|$|PENDING_EXPORT\s)' infra/ml-export/yolov11n-checksums.sha256 | sha256sum -c -
+          if grep -qE '^PENDING_EXPORT\s' infra/ml-export/yolov11n-checksums.sha256; then
+            echo "NOTICE: Model weight artifacts remain PENDING_EXPORT — public Google Play GA is blocked."
+          fi
+
+  staged-promotion-gate:
+    needs:
+      - validate-and-security
+      - provenance-checksums
+    runs-on: ubuntu-latest
+    env:
+      TARGET_ENV: ${{ inputs.target_environment }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Evaluate manual promotion gate (skip cleanly when dry_run or secrets unset)
+        run: |
+          echo "Release tag: ${RELEASE_TAG} | Track: ${TARGET_ENV} | Dry run: ${DRY_RUN}"
+          if [ "${TARGET_ENV}" != "preview" ] && [ "${TARGET_ENV}" != "closed_testing" ]; then
+            echo "BLOCKED: Only preview and closed_testing tracks are allowed while AGPL-3.0 hold is active."
+            exit 1
+          fi
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "SKIPPED: dry_run=true — validation and provenance succeeded; no live deployment executed."
+            exit 0
+          fi
+          missing=""
+          [ -z "${EXPO_TOKEN}" ] && missing="${missing} EXPO_TOKEN"
+          [ -z "${CONVEX_DEPLOY_KEY}" ] && missing="${missing} CONVEX_DEPLOY_KEY"
+          if [ -n "${missing}" ]; then
+            echo "SKIPPED cleanly: deployment secret(s) unset:${missing}. Configure repo secrets before live promotion."
+            exit 0
+          fi
+          echo "READY: Required mobile/backend secrets are configured for ${TARGET_ENV}."
+          echo "Run approved EAS preview/closed_testing build and Convex staged deploy from your release runbook (docs/deployment/rollback-drill-log.md)."
+          if [ -z "${VERCEL_TOKEN}" ]; then
+            echo "INFO: VERCEL_TOKEN unset — companion web portal promotion remains in its standalone repository."
+          fi

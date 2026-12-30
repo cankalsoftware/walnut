@@ -1,0 +1,42 @@
+# Reference Pattern Only — No Live VPS Connected
+# Pin the base image to an immutable @sha256:<VERIFIED_DIGEST> before any live VPS deployment.
+
+services:
+  walnutiq-web-preview:
+    image: node:22.14.0-alpine3.21
+    container_name: walnutiq-web-preview
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    env_file:
+      - ./coolify.example.env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      FEATURE_CLOUD_SYNC_ENABLED: "${FEATURE_CLOUD_SYNC_ENABLED:-true}"
+    ports:
+      - "127.0.0.1:8080:8080"
+    command:
+      - sh
+      - -c
+      - "echo 'Reference Pattern Only - No Live VPS Connected'; node -e \"require('http').createServer((q,r)=>{r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify({status:'reference_only',service:'walnutiq-web-preview'}))}).listen(process.env.PORT||8080)\""
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M

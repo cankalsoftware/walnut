@@ -1,0 +1,12 @@
+# Pinned Python export package reference for Local ML Studio / Colab YOLO11n export
+# RELEASE_TRACK_POLICY=CLOSED_TESTING_ONLY
+# AGPL_3_0_HOLD=ACTIVE (ultralytics is AGPL-3.0 — see docs/security/licence-ip-register.md)
+# NOTE: Executed in the external ML Studio / Colab environment, NOT inside this mobile repo.
+
+ultralytics==8.3.50
+torch==2.5.1
+onnx==1.17.0
+onnxruntime==1.20.1
+onnxslim==0.1.46
+numpy==1.26.4
+pillow==11.0.0

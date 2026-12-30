@@ -46,6 +46,7 @@ import {
   subscribeConnectionQuality,
 } from '../services/networkQualityService';
 import { fetchSanitizedImageBlob } from '../services/photoUploadSanitizer';
+import { getLaunchRingFlags } from '../config/launchRing';
 import {
   clearAllSqliteCache,
   countPendingRecordsInSqlite,
@@ -1691,6 +1692,12 @@ function LiveClerkConvexStateProvider({
   }, []);
 
   const syncPendingToConvex = async (): Promise<{ syncedCount: number }> => {
+    if (!getLaunchRingFlags().cloudSyncEnabled) {
+      setLastSyncMessage(
+        'Cloud sync paused by FEATURE_CLOUD_SYNC_ENABLED=false kill switch — records stay safely queued in local SQLite.'
+      );
+      return { syncedCount: 0 };
+    }
     if (syncInFlightRef.current) {
       return { syncedCount: 0 };
     }

@@ -1,0 +1,33 @@
+# Reference Pattern Only — No Live VPS Connected
+# Portable Render Blueprint reference for staging preview hosting (companion web portal / health stub).
+# All sensitive variables use sync: false and must be supplied in the Render dashboard.
+
+services:
+  - type: web
+    name: walnutiq-reference-preview
+    runtime: node
+    plan: starter
+    region: frankfurt
+    autoDeploy: false
+    healthCheckPath: /
+    buildCommand: echo "Reference Pattern Only — No Live VPS Connected"
+    startCommand: node -e "require('http').createServer((q,r)=>{r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify({status:'reference_only'}))}).listen(process.env.PORT||10000)"
+    envVars:
+      - key: NODE_VERSION
+        value: "22.14.0"
+      - key: EXPO_PUBLIC_LAUNCH_RING
+        value: "phase1"
+      - key: EXPO_PUBLIC_FEATURE_CLOUD_SYNC_ENABLED
+        value: "true"
+      - key: FEATURE_CLOUD_SYNC_ENABLED
+        value: "true"
+      - key: EXPO_PUBLIC_PRIVACY_CONTACT_EMAIL
+        value: "privacy@walnutiq.app"
+      - key: EXPO_PUBLIC_CONVEX_URL
+        sync: false
+      - key: EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_JWT_ISSUER_DOMAIN
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false

@@ -33,6 +33,7 @@ docs/test-results/*
 docs/security-results/*
 !docs/security-results/.gitkeep
 !docs/egm/
+!docs/deployment/
 
 # Native mobile build outputs
 android/

@@ -10,5 +10,9 @@ import {
 export type { LaunchRingFlags };
 
 export function getLaunchRingFlags(): LaunchRingFlags {
-  return resolveLaunchRingFlags(process.env.EXPO_PUBLIC_LAUNCH_RING);
+  return resolveLaunchRingFlags(
+    process.env.EXPO_PUBLIC_LAUNCH_RING,
+    process.env.EXPO_PUBLIC_FEATURE_CLOUD_SYNC_ENABLED ??
+      process.env.FEATURE_CLOUD_SYNC_ENABLED
+  );
 }
