@@ -60,6 +60,11 @@ const OFFLINE_CACHE_COLUMNS = `
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let tableInitialized = false;
+let lastSqliteWriteError: string | null = null;
+
+export function getLastSqliteWriteError(): string | null {
+  return lastSqliteWriteError;
+}
 
 function mapRowToRecord(r: RawOfflineRow): LocalCachedRecord {
   return {
@@ -203,7 +208,9 @@ function writeWebFallback(records: LocalCachedRecord[]): void {
 
 export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
   if (Platform.OS === 'web') {
-    return readWebFallback();
+    return readWebFallback()
+      .slice()
+      .sort((a, b) => a.createdAtMs - b.createdAtMs);
   }
 
   try {
@@ -211,7 +218,7 @@ export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
     const rows = db.getAllSync<RawOfflineRow>(
       `SELECT ${OFFLINE_CACHE_COLUMNS}
        FROM offline_cache
-       ORDER BY createdAtMs DESC`
+       ORDER BY createdAtMs ASC, rowid ASC`
     );
 
     if (rows.length === 0) {
@@ -261,12 +268,13 @@ export function loadOfflineCacheFromSqlite(): LocalCachedRecord[] {
 }
 
 export function insertOfflineRecordToSqlite(record: LocalCachedRecord): boolean {
+  lastSqliteWriteError = null;
   if (Platform.OS === 'web') {
     const current = readWebFallback();
     if (current.some((existing) => existing.id === record.id)) {
       return false;
     }
-    writeWebFallback([record, ...current]);
+    writeWebFallback([...current, record]);
     return true;
   }
 
@@ -302,6 +310,13 @@ export function insertOfflineRecordToSqlite(record: LocalCachedRecord): boolean 
     });
     return inserted;
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/SQLITE_FULL|database or disk is full/i.test(msg)) {
+      lastSqliteWriteError =
+        'Device storage is full — free space before recording more offline orchard entries.';
+    } else {
+      lastSqliteWriteError = 'Failed to save offline orchard record locally.';
+    }
     console.warn('SQLite insert failed:', err);
     return false;
   }
@@ -358,7 +373,7 @@ export function getNextPendingRecordInSqlite(): LocalCachedRecord | null {
       `SELECT ${OFFLINE_CACHE_COLUMNS}
        FROM offline_cache
        WHERE syncStatus = 'PENDING_UPLOAD'
-       ORDER BY createdAtMs ASC
+       ORDER BY createdAtMs ASC, rowid ASC
        LIMIT 1`
     );
     return row ? mapRowToRecord(row) : null;
@@ -420,6 +435,75 @@ export function markRecordInFlightInSqlite(
     });
   } catch (err) {
     console.warn('SQLite IN_FLIGHT update failed:', err);
+  }
+}
+
+/**
+ * ADR-005: Deletes a single local SQLite record immediately after individual
+ * server `SYNCED` ACK confirmation. Unapproved/failed rows are never deleted here.
+ */
+export function deleteSyncedRecordInSqlite(id: string): boolean {
+  if (Platform.OS === 'web') {
+    const current = readWebFallback();
+    const next = current.filter((rec) => rec.id !== id);
+    if (next.length === current.length) return false;
+    writeWebFallback(next);
+    return true;
+  }
+
+  try {
+    const db = getNativeDb();
+    let deleted = false;
+    db.withTransactionSync(() => {
+      const result = db.runSync(`DELETE FROM offline_cache WHERE id = ?`, [id]);
+      deleted = result.changes > 0;
+    });
+    return deleted;
+  } catch (err) {
+    console.warn('SQLite post-ACK delete failed:', err);
+    return false;
+  }
+}
+
+/**
+ * ADR-005: Cleans up any leftover `SYNCED` rows from pre-ADR-005 versions without
+ * touching `PENDING_UPLOAD`, `IN_FLIGHT`, or `NEEDS_REVIEW` entries.
+ */
+export function purgeLegacySyncedInSqlite(): {
+  purgedCount: number;
+  freedMb: number;
+} {
+  if (Platform.OS === 'web') {
+    const all = readWebFallback();
+    const synced = all.filter((rec) => rec.syncStatus === 'SYNCED');
+    if (synced.length === 0) return { purgedCount: 0, freedMb: 0 };
+    writeWebFallback(all.filter((rec) => rec.syncStatus !== 'SYNCED'));
+    const freedKb = synced.reduce((sum, rec) => sum + rec.sizeKb, 0);
+    return {
+      purgedCount: synced.length,
+      freedMb: Number((freedKb / 1024).toFixed(2)),
+    };
+  }
+
+  try {
+    const db = getNativeDb();
+    let purgedCount = 0;
+    let freedKb = 0;
+    db.withTransactionSync(() => {
+      const syncedRows = db.getAllSync<{ sizeKb: number }>(
+        `SELECT sizeKb FROM offline_cache WHERE syncStatus = 'SYNCED'`
+      );
+      db.runSync(`DELETE FROM offline_cache WHERE syncStatus = 'SYNCED'`);
+      purgedCount = syncedRows.length;
+      freedKb = syncedRows.reduce((sum, rec) => sum + rec.sizeKb, 0);
+    });
+    return {
+      purgedCount,
+      freedMb: Number((freedKb / 1024).toFixed(2)),
+    };
+  } catch (err) {
+    console.warn('SQLite legacy synced cleanup failed:', err);
+    return { purgedCount: 0, freedMb: 0 };
   }
 }
 

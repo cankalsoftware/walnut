@@ -1,6 +1,7 @@
 /**
  * WalnutIQ: Tree Care & AI Count
- * ADR-001 Single-Grower Offline-First Sequential Sync Queue & 14-Day Auto-Purge
+ * ADR-001 / ADR-005 Single-Grower Offline-First Sequential FIFO Sync Queue,
+ * Immediate Post-ACK Deletion & 5-Day Unsynced Warning
  *
  * Pure domain logic (zero React Native runtime imports so Node test runners and
  * React Native / Web runtimes execute the exact same state machine).
@@ -8,7 +9,17 @@
 
 export const LOCAL_RETENTION_DAYS = 14;
 export const FOURTEEN_DAYS_MS = LOCAL_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+export const UNSYNCED_WARNING_DAYS = 5;
+export const FIVE_DAYS_MS = UNSYNCED_WARNING_DAYS * 24 * 60 * 60 * 1000;
 export const IN_FLIGHT_LEASE_TTL_MS = 60 * 1000;
+
+export interface StaleUnsyncedWarningState {
+  shouldWarn: boolean;
+  staleCount: number;
+  oldestAgeDays: number;
+  oldestCreatedAtMs: number | null;
+  failedRetryCount: number;
+}
 
 export type ConnectionQuality =
   | 'wifi'
@@ -101,42 +112,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const INITIAL_LOCAL_CACHE: LocalCachedRecord[] = [
   {
-    id: 'cache-1',
-    recordType: 'YOLO_SCAN',
-    title: 'Tree #01 • 4-Quadrant Canopy Scan (248 nuts)',
-    sizeKb: 1840,
-    createdAtMs: NOW_MS - 2 * DAY_MS,
-    syncStatus: 'SYNCED',
-    syncedAtMs: NOW_MS - 2 * DAY_MS,
-  },
-  {
-    id: 'cache-2',
-    recordType: 'TUYA_SENSOR_SNAPSHOT',
-    title: 'Tuya Soil Probe & Weather Log (Moisture 68%, 14.2°C)',
-    sizeKb: 64,
-    createdAtMs: NOW_MS - 5 * DAY_MS,
-    syncStatus: 'SYNCED',
-    syncedAtMs: NOW_MS - 5 * DAY_MS,
-  },
-  {
-    id: 'cache-3',
-    recordType: 'YOLO_SCAN',
-    title: 'Tree #02 • Ground Harvest Picker Session (112 nuts)',
-    sizeKb: 2420,
-    createdAtMs: NOW_MS - 16 * DAY_MS,
-    syncStatus: 'SYNCED',
-    syncedAtMs: NOW_MS - 15 * DAY_MS,
-  },
-  {
-    id: 'cache-4',
-    recordType: 'CARE_LOG',
-    title: 'Row B • Autumn Potash & Leaf Sanitation Log',
-    sizeKb: 920,
-    createdAtMs: NOW_MS - 18 * DAY_MS,
-    syncStatus: 'SYNCED',
-    syncedAtMs: NOW_MS - 17 * DAY_MS,
-  },
-  {
     id: 'cache-5',
     recordType: 'YOLO_SCAN',
     title: 'Tree #03 • Offline Field Capture (Awaiting Cell Signal)',
@@ -145,6 +120,41 @@ export const INITIAL_LOCAL_CACHE: LocalCachedRecord[] = [
     syncStatus: 'PENDING_UPLOAD',
   },
 ];
+
+/**
+ * ADR-005: Evaluates whether any unsynced local SQLite record is >= 5 days old
+ * so the app warns the grower of device-loss risk until cloud upload succeeds.
+ */
+export function evaluateStaleUnsyncedWarning(
+  records: readonly LocalCachedRecord[],
+  nowMs: number = Date.now()
+): StaleUnsyncedWarningState {
+  const stale = records.filter(
+    (r) =>
+      r.syncStatus !== 'SYNCED' &&
+      Number.isFinite(r.createdAtMs) &&
+      nowMs - r.createdAtMs >= FIVE_DAYS_MS
+  );
+  if (stale.length === 0) {
+    return {
+      shouldWarn: false,
+      staleCount: 0,
+      oldestAgeDays: 0,
+      oldestCreatedAtMs: null,
+      failedRetryCount: 0,
+    };
+  }
+  const oldestCreatedAtMs = Math.min(...stale.map((r) => r.createdAtMs));
+  const oldestAgeDays = Math.floor((nowMs - oldestCreatedAtMs) / DAY_MS);
+  const failedRetryCount = stale.filter((r) => (r.retryCount ?? 0) > 0).length;
+  return {
+    shouldWarn: true,
+    staleCount: stale.length,
+    oldestAgeDays,
+    oldestCreatedAtMs,
+    failedRetryCount,
+  };
+}
 
 let idSequence = 0;
 
@@ -296,7 +306,8 @@ export interface SequentialSyncDeps {
   countPendingRecords: () => number;
   markInFlight: (id: string, syncAttemptId: string, nowMs: number) => void;
   uploadSingleRecord: (record: LocalCachedRecord) => Promise<SingleSyncAckResult>;
-  markSynced: (id: string, syncedAtMs: number) => void;
+  deleteSyncedRecord?: (id: string, syncedAtMs: number) => void;
+  markSynced?: (id: string, syncedAtMs: number) => void;
   markPendingRetry: (id: string, errorMessage: string) => void;
   markNeedsReview: (id: string, errorMessage: string) => void;
   onItemConfirmed?: (
@@ -373,7 +384,14 @@ export async function runSequentialSyncQueue(
 
     try {
       const ack = await deps.uploadSingleRecord(next);
-      deps.markSynced(ack.localRecordId, ack.syncedAtMs);
+      if (!ack || ack.syncStatus !== 'SYNCED') {
+        throw new Error('Upload missing SYNCED approval from server');
+      }
+      if (deps.deleteSyncedRecord) {
+        deps.deleteSyncedRecord(ack.localRecordId, ack.syncedAtMs);
+      } else if (deps.markSynced) {
+        deps.markSynced(ack.localRecordId, ack.syncedAtMs);
+      }
       syncedCount += 1;
       deps.onItemConfirmed?.(syncedCount, initialTotal, next, ack);
     } catch (err) {

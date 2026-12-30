@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -32,12 +32,14 @@ import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import {
   computePayloadHash,
   ConnectionQuality,
+  evaluateStaleUnsyncedWarning,
   generateOfflineRecordId,
   LOCAL_RETENTION_DAYS,
   LocalCachedRecord,
   purgeExpiredSyncedCache,
   runSequentialSyncQueue,
   SingleSyncAckResult,
+  StaleUnsyncedWarningState,
 } from '../services/offlineSyncService';
 import {
   detectConnectionQuality,
@@ -51,6 +53,8 @@ import {
   clearAllSqliteCache,
   countPendingRecordsInSqlite,
   deleteMarketplaceDraftInSqlite,
+  deleteSyncedRecordInSqlite,
+  getLastSqliteWriteError,
   getNextPendingRecordInSqlite,
   insertOfflineRecordToSqlite,
   loadMarketplaceDraftsFromSqlite,
@@ -62,9 +66,11 @@ import {
   markSingleRecordSyncedInSqlite,
   MarketplaceDraftRecord,
   purgeExpiredSyncedInSqlite,
+  purgeLegacySyncedInSqlite,
   recoverStaleInFlightRecordsInSqlite,
   upsertMarketplaceDraftInSqlite,
 } from '../services/sqliteCache';
+import { type CloudHarvestBatchInput } from '../domain/contracts/harvestCsv';
 import {
   BoundaryPin,
   buildFieldSections,
@@ -514,6 +520,11 @@ export interface WalnutCloudContextValue {
   syncMode: 'auto' | 'manual';
   setSyncMode: (mode: 'auto' | 'manual') => void;
   pendingUploadCount: number;
+  unsyncedLocalCount: number;
+  staleUnsyncedWarning: StaleUnsyncedWarningState;
+  showStaleUnsyncedModal: boolean;
+  dismissStaleUnsyncedModal: () => void;
+  cloudHarvestBatches: CloudHarvestBatchInput[];
   eligibleForPurgeCount: number;
   lastSyncMessage: string | null;
   signInWithGoogle: () => Promise<void>;
@@ -985,6 +996,10 @@ function LiveClerkConvexStateProvider({
   const syncSingleOfflineRecordMutation = useMutation(
     anyApi.sync.syncSingleOfflineRecord
   );
+  const liveHarvestBatches = useQuery(
+    anyApi.sync.listMyHarvestBatches,
+    canQueryCloud ? {} : 'skip'
+  ) as CloudHarvestBatchInput[] | undefined;
   const upsertFieldMutation = useMutation(
     anyApi.orchardFields.upsertOrchardField
   );
@@ -1182,9 +1197,22 @@ function LiveClerkConvexStateProvider({
   const [trees, setTrees] = useState<WalnutTree[]>(INITIAL_TREES);
   const [fields, setFields] = useState<OrchardFieldBlock[]>(INITIAL_FIELDS);
   const [localCache, setLocalCache] = useState<LocalCachedRecord[]>(() => {
-    purgeExpiredSyncedInSqlite(Date.now());
+    purgeLegacySyncedInSqlite();
     return loadOfflineCacheFromSqlite();
   });
+  const [warningClockMs, setWarningClockMs] = useState<number>(() => Date.now());
+  const [staleWarningDismissed, setStaleWarningDismissed] = useState(false);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setWarningClockMs(Date.now());
+        setStaleWarningDismissed(false);
+        setLocalCache(loadOfflineCacheFromSqlite());
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const [connectionQuality, setConnectionQuality] =
     useState<ConnectionQuality>(() => detectConnectionQuality());
   const syncInFlightRef = useRef(false);
@@ -1262,7 +1290,7 @@ function LiveClerkConvexStateProvider({
   ]);
 
   useEffect(() => {
-    const result = purgeExpiredSyncedInSqlite(Date.now());
+    const result = purgeLegacySyncedInSqlite();
     if (result.purgedCount > 0) {
       setLocalCache(loadOfflineCacheFromSqlite());
     }
@@ -1693,6 +1721,11 @@ function LiveClerkConvexStateProvider({
 
   const syncPendingToConvex = async (): Promise<{ syncedCount: number }> => {
     if (!getLaunchRingFlags().cloudSyncEnabled) {
+      const now = Date.now();
+      setWarningClockMs(now);
+      if (evaluateStaleUnsyncedWarning(loadOfflineCacheFromSqlite(), now).shouldWarn) {
+        setStaleWarningDismissed(false);
+      }
       setLastSyncMessage(
         'Cloud sync paused by FEATURE_CLOUD_SYNC_ENABLED=false kill switch — records stay safely queued in local SQLite.'
       );
@@ -1725,6 +1758,10 @@ function LiveClerkConvexStateProvider({
           })) as SingleSyncAckResult;
           return ack;
         },
+        deleteSyncedRecord: (id) => {
+          deleteSyncedRecordInSqlite(id);
+          setLocalCache(loadOfflineCacheFromSqlite());
+        },
         markSynced: (id, syncedAtMs) => {
           markSingleRecordSyncedInSqlite(id, syncedAtMs);
           setLocalCache(loadOfflineCacheFromSqlite());
@@ -1739,17 +1776,26 @@ function LiveClerkConvexStateProvider({
         },
         onItemConfirmed: (syncedSoFar, initialTotal, record) => {
           setLastSyncMessage(
-            `Uploaded ${syncedSoFar}/${initialTotal}: "${record.title}" confirmed.`
+            `Uploaded & cleared ${syncedSoFar}/${initialTotal}: "${record.title}" confirmed.`
           );
         },
       });
 
-      purgeExpiredSyncedInSqlite(Date.now());
-      setLocalCache(loadOfflineCacheFromSqlite());
+      const remaining = loadOfflineCacheFromSqlite();
+      setLocalCache(remaining);
+      const now = Date.now();
+      setWarningClockMs(now);
+      const syncIncomplete =
+        (summary.stoppedReason !== 'COMPLETED' &&
+          summary.stoppedReason !== 'EMPTY') ||
+        summary.quarantinedCount > 0;
+      if (syncIncomplete && evaluateStaleUnsyncedWarning(remaining, now).shouldWarn) {
+        setStaleWarningDismissed(false);
+      }
 
       if (summary.stoppedReason === 'EMPTY') {
         setLastSyncMessage(
-          'All local SQLite orchard records are already synced to Convex.'
+          'All local SQLite orchard records are already synced and cleared.'
         );
       } else if (summary.stoppedReason === 'WEAK_SIGNAL') {
         const qualityLabel = formatConnectionQualityLabel(
@@ -1757,7 +1803,7 @@ function LiveClerkConvexStateProvider({
         );
         setLastSyncMessage(
           summary.syncedCount > 0
-            ? `Uploaded ${summary.syncedCount} record(s); paused with ${summary.remainingPendingCount} queued (signal: ${qualityLabel} — waiting for Wi-Fi, 4G, or 5G).`
+            ? `Uploaded & cleared ${summary.syncedCount} record(s); paused with ${summary.remainingPendingCount} queued (signal: ${qualityLabel} — waiting for Wi-Fi, 4G, or 5G).`
             : `Offline sync paused (${summary.remainingPendingCount} queued safely in SQLite): ${qualityLabel} signal — waiting for Wi-Fi, 4G, or 5G.`
         );
       } else if (summary.stoppedReason === 'AUTH_EXPIRED') {
@@ -1766,13 +1812,13 @@ function LiveClerkConvexStateProvider({
         );
       } else if (summary.stoppedReason === 'TRANSIENT_NETWORK') {
         setLastSyncMessage(
-          `Synced ${summary.syncedCount} record(s) individually; paused on ${summary.remainingPendingCount} remaining (${summary.lastError ?? 'network retry pending'}).`
+          `Uploaded & cleared ${summary.syncedCount} record(s) individually; paused on ${summary.remainingPendingCount} remaining (${summary.lastError ?? 'network retry pending'}).`
         );
       } else {
         setLastSyncMessage(
           summary.quarantinedCount > 0
-            ? `Uploaded ${summary.syncedCount} record(s) one-by-one. ${summary.quarantinedCount} record(s) flagged NEEDS_REVIEW.`
-            : `Uploaded ${summary.syncedCount} SQLite record(s) one-by-one to Convex. 14-day retention active.`
+            ? `Uploaded & cleared ${summary.syncedCount} record(s) one-by-one. ${summary.quarantinedCount} record(s) flagged NEEDS_REVIEW.`
+            : `Uploaded and cleared ${summary.syncedCount} SQLite record(s) one-by-one after cloud approval.`
         );
       }
 
@@ -1822,10 +1868,17 @@ function LiveClerkConvexStateProvider({
       payloadHash: payloadJson ? computePayloadHash(payloadJson) : undefined,
       retryCount: 0,
     };
-    insertOfflineRecordToSqlite(newRecord);
-    setLocalCache((prev) => [newRecord, ...prev]);
+    const inserted = insertOfflineRecordToSqlite(newRecord);
+    if (!inserted) {
+      const storageErr = getLastSqliteWriteError();
+      if (storageErr) {
+        setLastSyncMessage(storageErr);
+        return;
+      }
+    }
+    setLocalCache((prev) => [...prev, newRecord]);
     setLastSyncMessage(
-      `Saved "${title}" to local SQLite queue (Offline Safe • Queued for sequential sync on Wi-Fi/4G/5G).`
+      `Saved "${title}" to local SQLite FIFO queue (Offline Safe • Cleared after cloud approval).`
     );
   };
 
@@ -1861,6 +1914,19 @@ function LiveClerkConvexStateProvider({
     () => localCache.filter((r) => r.syncStatus === 'PENDING_UPLOAD').length,
     [localCache]
   );
+
+  const unsyncedLocalCount = useMemo(
+    () => localCache.filter((r) => r.syncStatus !== 'SYNCED').length,
+    [localCache]
+  );
+
+  const staleUnsyncedWarning = useMemo(
+    () => evaluateStaleUnsyncedWarning(localCache, warningClockMs),
+    [localCache, warningClockMs]
+  );
+
+  const showStaleUnsyncedModal =
+    staleUnsyncedWarning.shouldWarn && !staleWarningDismissed;
 
   useEffect(() => {
     if (
@@ -2293,6 +2359,11 @@ function LiveClerkConvexStateProvider({
     syncMode,
     setSyncMode,
     pendingUploadCount,
+    unsyncedLocalCount,
+    staleUnsyncedWarning,
+    showStaleUnsyncedModal,
+    dismissStaleUnsyncedModal: () => setStaleWarningDismissed(true),
+    cloudHarvestBatches: canQueryCloud ? liveHarvestBatches ?? [] : [],
     eligibleForPurgeCount,
     lastSyncMessage,
     signInWithGoogle,
@@ -2434,9 +2505,22 @@ function FallbackLocalStateProvider({
   const [trees, setTrees] = useState<WalnutTree[]>(INITIAL_TREES);
   const [fields, setFields] = useState<OrchardFieldBlock[]>(INITIAL_FIELDS);
   const [localCache, setLocalCache] = useState<LocalCachedRecord[]>(() => {
-    purgeExpiredSyncedInSqlite(Date.now());
+    purgeLegacySyncedInSqlite();
     return loadOfflineCacheFromSqlite();
   });
+  const [warningClockMs, setWarningClockMs] = useState<number>(() => Date.now());
+  const [staleWarningDismissed, setStaleWarningDismissed] = useState(false);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setWarningClockMs(Date.now());
+        setStaleWarningDismissed(false);
+        setLocalCache(loadOfflineCacheFromSqlite());
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const [connectionQuality, setConnectionQuality] =
     useState<ConnectionQuality>(() => detectConnectionQuality());
   const syncInFlightRef = useRef(false);
@@ -2508,8 +2592,15 @@ function FallbackLocalStateProvider({
         : undefined,
       retryCount: 0,
     };
-    insertOfflineRecordToSqlite(rec);
-    setLocalCache((prev) => [rec, ...prev]);
+    const inserted = insertOfflineRecordToSqlite(rec);
+    if (!inserted) {
+      const storageErr = getLastSqliteWriteError();
+      if (storageErr) {
+        setLastSyncMessage(storageErr);
+        return;
+      }
+    }
+    setLocalCache((prev) => [...prev, rec]);
   };
 
   const addOfflineHarvestBatch = (params: {
@@ -2675,6 +2766,17 @@ function FallbackLocalStateProvider({
     pendingUploadCount: localCache.filter(
       (r) => r.syncStatus === 'PENDING_UPLOAD'
     ).length,
+    unsyncedLocalCount: localCache.filter((r) => r.syncStatus !== 'SYNCED')
+      .length,
+    staleUnsyncedWarning: evaluateStaleUnsyncedWarning(
+      localCache,
+      warningClockMs
+    ),
+    showStaleUnsyncedModal:
+      evaluateStaleUnsyncedWarning(localCache, warningClockMs).shouldWarn &&
+      !staleWarningDismissed,
+    dismissStaleUnsyncedModal: () => setStaleWarningDismissed(true),
+    cloudHarvestBatches: [],
     eligibleForPurgeCount: purgeExpiredSyncedCache(localCache).purgedCount,
     lastSyncMessage,
     signInWithGoogle: async () => {
@@ -2792,7 +2894,20 @@ function FallbackLocalStateProvider({
       setLastSyncMessage('Cleared local SQLite cache and signed out.');
       return true;
     },
-    syncPendingToConvex: async () => ({ syncedCount: 0 }),
+    syncPendingToConvex: async () => {
+      const now = Date.now();
+      setWarningClockMs(now);
+      if (
+        evaluateStaleUnsyncedWarning(loadOfflineCacheFromSqlite(), now)
+          .shouldWarn
+      ) {
+        setStaleWarningDismissed(false);
+      }
+      setLastSyncMessage(
+        'Cloud sync unavailable in Offline Demo Mode — records stay safely queued in local SQLite.'
+      );
+      return { syncedCount: 0 };
+    },
     runFourteenDayAutoPurge: () => {
       const result = purgeExpiredSyncedInSqlite(Date.now());
       setLocalCache(loadOfflineCacheFromSqlite());

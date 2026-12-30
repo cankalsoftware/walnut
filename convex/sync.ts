@@ -1,4 +1,4 @@
-import { mutation, MutationCtx } from './_generated/server';
+import { mutation, MutationCtx, query } from './_generated/server';
 import { v } from 'convex/values';
 import { assertValidOptionalHarvestMoisturePct } from '../src/domain/contracts/moisture';
 
@@ -354,5 +354,46 @@ export const syncSingleOfflineRecord = mutation({
   handler: async (ctx, args): Promise<SyncAckResult> => {
     const identity = await requireActiveSyncUser(ctx);
     return await syncOneRecordForUser(ctx, identity.subject, args.item, Date.now());
+  },
+});
+
+/**
+ * ADR-005 Authoritative Cloud Export Query (EP-05):
+ * Returns the authenticated grower's synced `harvestBatches` in chronological FIFO order
+ * so CSV exports read exclusively from the cloud database (never mixing local rows).
+ */
+export const listMyHarvestBatches = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return [];
+    }
+    const user = await ctx.db
+      .query('users')
+      .withIndex('by_clerk_id', (q) => q.eq('clerkId', identity.subject))
+      .first();
+    if (user?.accountStatus === 'banned') {
+      return [];
+    }
+    const rows = await ctx.db
+      .query('harvestBatches')
+      .withIndex('by_user', (q) => q.eq('userId', identity.subject))
+      .collect();
+    return rows
+      .slice()
+      .sort((a, b) => a.capturedAtMs - b.capturedAtMs)
+      .map((row) => ({
+        localRecordId: row.localRecordId,
+        lotCode: row.lotCode,
+        orchardFieldId: row.orchardFieldId,
+        variety: row.variety,
+        weightKg: row.weightKg,
+        moisturePct: row.moisturePct,
+        hullSplitPct: row.hullSplitPct,
+        notes: row.notes,
+        capturedAtMs: row.capturedAtMs,
+        syncedAtMs: row.syncedAtMs,
+      }));
   },
 });

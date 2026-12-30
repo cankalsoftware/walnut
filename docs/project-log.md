@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-30 — Immediate Post-ACK SQLite Delete, 5-Day Warning Modal & Cloud-Only CSV Export (`ADR-005`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Amended `ADR-001` Decision 6 via `ADR-005` without rewriting historical ADRs: enforced unlimited local SQLite storage (`SQLITE_FULL` surfaced cleanly via `getLastSqliteWriteError()`), deterministic FIFO ordering (`createdAtMs ASC, rowid ASC`) in `loadOfflineCacheFromSqlite()` and `getNextPendingRecordInSqlite()`, immediate transactional deletion (`deleteSyncedRecordInSqlite()`) strictly after server `SYNCED` ACK approval (zero deletion on failed/paused uploads), and global `StaleOfflineDataWarningModal` triggering on launch/foreground and post-unsuccessful-sync whenever any unsynced local record is `>= 5` days old. Added authenticated `convex/sync.ts` `listMyHarvestBatches` query and `buildCloudHarvestLotsCsv()` so `EP-05` CSV export requires uploading all local data first and exports strictly from the cloud database.
+- **Outcome / Next Step**: Verified with `npm run test:all` plus new FIFO/post-ACK delete, 5-day 3-value BVA, `rowid` tie-breaking, and cloud-CSV tests.
+- **Related**: `docs/adrs/ADR-005-immediate-post-ack-sqlite-delete-and-5-day-unsynced-warning.md`, `src/services/offlineSyncService.ts`, `src/services/sqliteCache.ts`, `src/components/StaleOfflineDataWarningModal.tsx`, `convex/sync.ts`, `app/sensor-settings.tsx`
+
 ### 2026-12-30 — Stage 9 Deployment (Tier 1 Full, `CLOSED_TESTING_ONLY`, `v0.9.0-rc1`)
 - **Type**: Decision
 - **Status**: Implemented

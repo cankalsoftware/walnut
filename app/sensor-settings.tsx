@@ -24,7 +24,8 @@ import {
   SensorColorLegend,
 } from '../src/components/OrchardSensorCard';
 import { getLaunchRingFlags } from '../src/config/launchRing';
-import { buildHarvestLotsCsv } from '../src/domain/contracts/harvestCsv';
+import { buildCloudHarvestLotsCsv } from '../src/domain/contracts/harvestCsv';
+import { loadOfflineCacheFromSqlite } from '../src/services/sqliteCache';
 
 export default function OrchardSensorSettingsScreen() {
   const router = useRouter();
@@ -47,17 +48,45 @@ export default function OrchardSensorSettingsScreen() {
     refreshOrchardLiveWeather,
     syncMode,
     setSyncMode,
-    localCache,
+    isCloudConfigured,
     pendingUploadCount,
+    unsyncedLocalCount,
+    staleUnsyncedWarning,
+    cloudHarvestBatches,
     syncPendingToConvex,
   } = useWalnutCloud();
   const launchRing = getLaunchRingFlags();
   const [csvExportMessage, setCsvExportMessage] = useState<string | null>(null);
 
   const handleExportHarvestCsv = async () => {
-    const { csv, rowCount, filename } = buildHarvestLotsCsv(localCache);
+    if (!isCloudConfigured || !isSignedIn) {
+      setCsvExportMessage(
+        'Sign in online to export authoritative harvest lots from the cloud database.'
+      );
+      return;
+    }
+
+    if (unsyncedLocalCount > 0) {
+      if (pendingUploadCount > 0) {
+        await syncPendingToConvex();
+      }
+      const remainingUnsynced = loadOfflineCacheFromSqlite().filter(
+        (r) => r.syncStatus !== 'SYNCED'
+      ).length;
+      if (remainingUnsynced > 0) {
+        setCsvExportMessage(
+          `All local SQLite data must finish uploading to the cloud before exporting (${remainingUnsynced} unsynced remaining) so local and cloud data are never mixed.`
+        );
+        return;
+      }
+    }
+
+    const { csv, rowCount, filename } =
+      buildCloudHarvestLotsCsv(cloudHarvestBatches);
     if (rowCount === 0) {
-      setCsvExportMessage('No harvest lot records (HARVEST_BATCH) queued locally yet.');
+      setCsvExportMessage(
+        'No synced harvest lot records exist in the cloud database yet.'
+      );
       return;
     }
     try {
@@ -74,7 +103,9 @@ export default function OrchardSensorSettingsScreen() {
       } else {
         await Share.share({ title: filename, message: csv });
       }
-      setCsvExportMessage(`Exported ${rowCount} harvest lot(s) (${filename}).`);
+      setCsvExportMessage(
+        `Exported ${rowCount} cloud-verified harvest lot(s) (${filename}).`
+      );
     } catch {
       setCsvExportMessage('Export cancelled or unavailable on this device.');
     }
@@ -352,9 +383,22 @@ export default function OrchardSensorSettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Orchard Data Sync</Text>
               <Text style={styles.cardSub}>
-                Saved in local SQLite (14-day post-sync retention). Pending:{' '}
+                Unlimited local SQLite FIFO queue • Cleared immediately after
+                cloud approval • 5-day unsynced warning. Pending:{' '}
                 {pendingUploadCount}
               </Text>
+              {staleUnsyncedWarning.shouldWarn && (
+                <Text
+                  style={[
+                    styles.cardSub,
+                    { color: isDark ? '#FCD34D' : '#92400E', fontWeight: '700', marginTop: 4 },
+                  ]}
+                >
+                  Warning: {staleUnsyncedWarning.staleCount} local record(s)
+                  unsynced for {staleUnsyncedWarning.oldestAgeDays}+ days —
+                  connect to Wi-Fi, 4G, or 5G to sync.
+                </Text>
+              )}
             </View>
             <View style={styles.pluginTag}>
               <Text style={styles.pluginTagText}>

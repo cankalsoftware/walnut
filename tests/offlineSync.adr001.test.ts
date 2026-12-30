@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computePayloadHash,
+  evaluateStaleUnsyncedWarning,
+  FIVE_DAYS_MS,
   FOURTEEN_DAYS_MS,
   generateOfflineRecordId,
   isStrongConnectionForSync,
@@ -540,4 +542,153 @@ test('ADR-004: mapNetInfoStateToConnectionQuality maps OS NetInfo states and fai
     }),
     'unknown'
   );
+});
+
+test('ADR-005: deletes each record immediately after server SYNCED ACK and never deletes failed/unapproved uploads', async () => {
+  const store = createMemoryQueueStore([
+    {
+      id: 'fifo-1',
+      recordType: 'HARVEST_BATCH',
+      title: 'Earliest',
+      sizeKb: 10,
+      createdAtMs: 1000,
+      syncStatus: 'PENDING_UPLOAD',
+    },
+    {
+      id: 'fifo-2',
+      recordType: 'HARVEST_BATCH',
+      title: 'Second',
+      sizeKb: 10,
+      createdAtMs: 2000,
+      syncStatus: 'PENDING_UPLOAD',
+    },
+  ]);
+
+  const deletedIds: string[] = [];
+  const summary = await runSequentialSyncQueue({
+    getConnectionQuality: () => 'wifi',
+    recoverStaleInFlight: store.recoverStaleInFlight,
+    getNextPendingRecord: store.getNextPendingRecord,
+    countPendingRecords: store.countPendingRecords,
+    markInFlight: store.markInFlight,
+    uploadSingleRecord: async (rec) => {
+      if (rec.id === 'fifo-2') {
+        assert.equal(store.rows.has('fifo-1'), false, 'fifo-1 must be deleted locally before fifo-2 uploads');
+        throw new Error('Transient socket reset');
+      }
+      return { localRecordId: rec.id, syncStatus: 'SYNCED', syncedAtMs: 5000 };
+    },
+    deleteSyncedRecord: (id) => {
+      deletedIds.push(id);
+      store.rows.delete(id);
+    },
+    markPendingRetry: store.markPendingRetry,
+    markNeedsReview: store.markNeedsReview,
+  });
+
+  assert.deepEqual(deletedIds, ['fifo-1']);
+  assert.equal(store.rows.has('fifo-1'), false);
+  assert.equal(store.rows.has('fifo-2'), true, 'failed upload must remain in local SQLite');
+  assert.equal(store.rows.get('fifo-2')?.syncStatus, 'PENDING_UPLOAD');
+  assert.equal(summary.stoppedReason, 'TRANSIENT_NETWORK');
+
+  // Missing SYNCED approval from server must NOT delete local record
+  const unapprovedStore = createMemoryQueueStore([
+    {
+      id: 'no-ack',
+      recordType: 'HARVEST_BATCH',
+      title: 'Unapproved',
+      sizeKb: 10,
+      createdAtMs: 3000,
+      syncStatus: 'PENDING_UPLOAD',
+    },
+  ]);
+  const unapprovedSummary = await runSequentialSyncQueue({
+    getConnectionQuality: () => '5g',
+    recoverStaleInFlight: unapprovedStore.recoverStaleInFlight,
+    getNextPendingRecord: unapprovedStore.getNextPendingRecord,
+    countPendingRecords: unapprovedStore.countPendingRecords,
+    markInFlight: unapprovedStore.markInFlight,
+    uploadSingleRecord: async () =>
+      ({ localRecordId: 'no-ack', syncStatus: 'PENDING' } as unknown as {
+        localRecordId: string;
+        syncStatus: 'SYNCED';
+        syncedAtMs: number;
+      }),
+    deleteSyncedRecord: (id) => {
+      unapprovedStore.rows.delete(id);
+    },
+    markPendingRetry: unapprovedStore.markPendingRetry,
+    markNeedsReview: unapprovedStore.markNeedsReview,
+  });
+  assert.equal(unapprovedStore.rows.has('no-ack'), true);
+  assert.equal(unapprovedSummary.stoppedReason, 'TRANSIENT_NETWORK');
+});
+
+test('ADR-005: 3-value BVA on 5-day unsynced local data warning threshold', () => {
+  const now = 2_000_000_000_000;
+  assert.equal(evaluateStaleUnsyncedWarning([], now).shouldWarn, false);
+
+  // 5d - 1ms -> no warning
+  const justUnder = evaluateStaleUnsyncedWarning(
+    [
+      {
+        id: 'u-1',
+        recordType: 'HARVEST_BATCH',
+        title: 'Almost 5d',
+        sizeKb: 10,
+        createdAtMs: now - FIVE_DAYS_MS + 1,
+        syncStatus: 'PENDING_UPLOAD',
+      },
+    ],
+    now
+  );
+  assert.equal(justUnder.shouldWarn, false);
+
+  // Exact 5d -> warns
+  const exact5d = evaluateStaleUnsyncedWarning(
+    [
+      {
+        id: 'u-2',
+        recordType: 'HARVEST_BATCH',
+        title: 'Exact 5d',
+        sizeKb: 10,
+        createdAtMs: now - FIVE_DAYS_MS,
+        syncStatus: 'PENDING_UPLOAD',
+        retryCount: 2,
+      },
+    ],
+    now
+  );
+  assert.equal(exact5d.shouldWarn, true);
+  assert.equal(exact5d.staleCount, 1);
+  assert.equal(exact5d.oldestAgeDays, 5);
+  assert.equal(exact5d.failedRetryCount, 1);
+
+  // 5d + 1ms + NEEDS_REVIEW warns; SYNCED >= 5d does NOT warn
+  const mixed = evaluateStaleUnsyncedWarning(
+    [
+      {
+        id: 'u-3',
+        recordType: 'HARVEST_BATCH',
+        title: 'Old Needs Review',
+        sizeKb: 10,
+        createdAtMs: now - FIVE_DAYS_MS - 86_400_000,
+        syncStatus: 'NEEDS_REVIEW',
+      },
+      {
+        id: 's-1',
+        recordType: 'HARVEST_BATCH',
+        title: 'Already Synced',
+        sizeKb: 10,
+        createdAtMs: now - 20 * 86_400_000,
+        syncStatus: 'SYNCED',
+        syncedAtMs: now - 19 * 86_400_000,
+      },
+    ],
+    now
+  );
+  assert.equal(mixed.shouldWarn, true);
+  assert.equal(mixed.staleCount, 1);
+  assert.equal(mixed.oldestAgeDays, 6);
 });

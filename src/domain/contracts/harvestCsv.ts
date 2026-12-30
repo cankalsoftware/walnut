@@ -111,3 +111,54 @@ export function buildHarvestLotsCsv(
     filename: `walnutiq-harvest-lots-${formatDateStamp(nowDate)}.csv`,
   };
 }
+
+export interface CloudHarvestBatchInput {
+  localRecordId: string;
+  lotCode: string;
+  orchardFieldId?: string;
+  variety: string;
+  weightKg: number;
+  moisturePct?: number;
+  hullSplitPct?: number;
+  notes?: string;
+  capturedAtMs: number;
+  syncedAtMs: number;
+}
+
+/**
+ * Authoritative EP-05 Harvest Lot CSV export built strictly from synced cloud
+ * database rows (`convex/sync.ts` `listMyHarvestBatches`), sorted FIFO by `capturedAtMs ASC`.
+ */
+export function buildCloudHarvestLotsCsv(
+  batches: readonly CloudHarvestBatchInput[],
+  nowDate: Date = new Date()
+): { csv: string; rowCount: number; filename: string } {
+  const ordered = batches
+    .slice()
+    .sort((a, b) => a.capturedAtMs - b.capturedAtMs);
+
+  const lines = [CSV_HEADER];
+
+  for (const row of ordered) {
+    const cells = [
+      row.localRecordId,
+      row.lotCode,
+      row.orchardFieldId ?? '',
+      row.variety,
+      row.weightKg,
+      row.moisturePct ?? '',
+      row.hullSplitPct ?? '',
+      'SYNCED',
+      formatIso(row.capturedAtMs),
+      formatIso(row.syncedAtMs),
+      row.notes ?? '',
+    ];
+    lines.push(cells.map(escapeCsvCell).join(','));
+  }
+
+  return {
+    csv: `${lines.join('\r\n')}\r\n`,
+    rowCount: ordered.length,
+    filename: `walnutiq-harvest-lots-${formatDateStamp(nowDate)}.csv`,
+  };
+}

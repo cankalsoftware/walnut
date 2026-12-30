@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveLaunchRingFlags } from '../src/domain/contracts/launchRing.ts';
 import {
+  buildCloudHarvestLotsCsv,
   buildHarvestLotsCsv,
   escapeCsvCell,
 } from '../src/domain/contracts/harvestCsv.ts';
@@ -117,5 +118,46 @@ test('buildHarvestLotsCsv: filters HARVEST_BATCH, sorts FIFO, and handles malfor
   assert.equal(
     lines[2],
     'hb-2,,field-west,,,,,PENDING_UPLOAD,1970-01-01T00:00:02.000Z,,Fallback title for bad JSON'
+  );
+});
+
+test('buildCloudHarvestLotsCsv: sorts authoritative cloud rows FIFO and escapes formulas', () => {
+  const result = buildCloudHarvestLotsCsv(
+    [
+      {
+        localRecordId: 'cloud-2',
+        lotCode: 'LOT-02',
+        variety: 'Howard',
+        weightKg: 500,
+        capturedAtMs: 2000,
+        syncedAtMs: 3000,
+        notes: 'Clean lot',
+      },
+      {
+        localRecordId: 'cloud-1',
+        lotCode: 'LOT-01',
+        orchardFieldId: 'field-east',
+        variety: 'Chandler',
+        weightKg: 320,
+        moisturePct: 7.4,
+        hullSplitPct: 95,
+        capturedAtMs: 1000,
+        syncedAtMs: 2500,
+        notes: '=SUM(A1:A2)',
+      },
+    ],
+    new Date('2026-12-30T10:00:00Z')
+  );
+
+  assert.equal(result.rowCount, 2);
+  assert.equal(result.filename, 'walnutiq-harvest-lots-2026-12-30.csv');
+  const lines = result.csv.trimEnd().split('\r\n');
+  assert.equal(
+    lines[1],
+    "cloud-1,LOT-01,field-east,Chandler,320,7.4,95,SYNCED,1970-01-01T00:00:01.000Z,1970-01-01T00:00:02.500Z,'=SUM(A1:A2)"
+  );
+  assert.equal(
+    lines[2],
+    'cloud-2,LOT-02,,Howard,500,,,SYNCED,1970-01-01T00:00:02.000Z,1970-01-01T00:00:03.000Z,Clean lot'
   );
 });

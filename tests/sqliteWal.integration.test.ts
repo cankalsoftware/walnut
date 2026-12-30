@@ -366,6 +366,77 @@ test(
   })
 );
 
+test(
+  'SQLite WAL: enforces FIFO createdAtMs ASC, rowid ASC tie-breaking and immediate post-ACK DELETE',
+  withTempWalDb(async (db) => {
+    initV4Schema(db);
+    const insert = db.prepare(
+      `INSERT INTO offline_cache (id, recordType, title, sizeKb, createdAtMs, syncStatus)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    // Identical createdAtMs timestamps must still sync strictly in insertion (rowid ASC) order
+    insert.run('same-ts-first', 'HARVEST_BATCH', 'First Insert', 10, 5000, 'PENDING_UPLOAD');
+    insert.run('same-ts-second', 'HARVEST_BATCH', 'Second Insert', 10, 5000, 'PENDING_UPLOAD');
+    insert.run('later-ts-third', 'HARVEST_BATCH', 'Third Insert', 10, 6000, 'PENDING_UPLOAD');
+
+    const uploadOrder: string[] = [];
+    await runSequentialSyncQueue({
+      getConnectionQuality: () => '4g',
+      recoverStaleInFlight: () => {},
+      getNextPendingRecord: () => {
+        const row = db
+          .prepare(
+            `SELECT id, recordType, title, sizeKb, createdAtMs, syncStatus
+             FROM offline_cache
+             WHERE syncStatus = 'PENDING_UPLOAD'
+             ORDER BY createdAtMs ASC, rowid ASC
+             LIMIT 1`
+          )
+          .get() as LocalCachedRecord | undefined;
+        return row ? { ...row } : null;
+      },
+      countPendingRecords: () => {
+        const row = db
+          .prepare(`SELECT COUNT(*) AS cnt FROM offline_cache WHERE syncStatus = 'PENDING_UPLOAD'`)
+          .get() as { cnt: number };
+        return row.cnt;
+      },
+      markInFlight: (id, attemptId, nowMs) => {
+        db.prepare(
+          `UPDATE offline_cache SET syncStatus = 'IN_FLIGHT', syncAttemptId = ?, attemptStartedAtMs = ? WHERE id = ?`
+        ).run(attemptId, nowMs, id);
+      },
+      uploadSingleRecord: async (rec) => {
+        uploadOrder.push(rec.id);
+        if (rec.id === 'later-ts-third') {
+          throw new Error('Network lost on third item');
+        }
+        return { localRecordId: rec.id, syncStatus: 'SYNCED', syncedAtMs: 7000 };
+      },
+      deleteSyncedRecord: (id) => {
+        db.exec('BEGIN IMMEDIATE;');
+        db.prepare(`DELETE FROM offline_cache WHERE id = ?`).run(id);
+        db.exec('COMMIT;');
+      },
+      markPendingRetry: (id, err) => {
+        db.prepare(
+          `UPDATE offline_cache SET syncStatus = 'PENDING_UPLOAD', retryCount = retryCount + 1, lastError = ? WHERE id = ?`
+        ).run(err, id);
+      },
+      markNeedsReview: () => {},
+    });
+
+    assert.deepEqual(uploadOrder, ['same-ts-first', 'same-ts-second', 'later-ts-third']);
+    const remaining = db
+      .prepare('SELECT id, retryCount FROM offline_cache ORDER BY createdAtMs ASC, rowid ASC')
+      .all() as Array<{ id: string; retryCount: number }>;
+    assert.deepEqual(
+      remaining.map((r) => ({ id: r.id, retryCount: r.retryCount })),
+      [{ id: 'later-ts-third', retryCount: 1 }]
+    );
+  })
+);
+
 test('zero-PII hygiene: validation and sync error classification never leak canary PII to logs', () => {
   const canaryEmail = 'canary-grower@example.invalid';
   const canaryPhone = '+905550001234';

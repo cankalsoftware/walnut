@@ -6,6 +6,7 @@ import { ConvexClerkAppProvider } from '../src/providers/ConvexClerkProvider';
 import { ThemeProvider, useAppTheme } from '../src/providers/ThemeProvider';
 import { WalnutSplashScreen } from '../src/components/WalnutSplashScreen';
 import { PrivacyConsentModal } from '../src/components/PrivacyConsentModal';
+import { StaleOfflineDataWarningModal } from '../src/components/StaleOfflineDataWarningModal';
 
 function ThemedRootStack() {
   const { colors, isDark } = useAppTheme();
@@ -50,6 +51,7 @@ function ThemedRootStack() {
         />
       </Stack>
       <PrivacyConsentModal />
+      <StaleOfflineDataWarningModal />
       <WalnutSplashScreen />
     </View>
   );

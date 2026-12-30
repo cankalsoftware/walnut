@@ -28,11 +28,11 @@ flowchart TD
     P_CONSENT -->|"3. 2-Letter Country Code Only"| D_SECURE
     P_CONSENT -.->|"4. 4000ms Timeout HTTPS"| E_EXT_GEO
     E_GROWER -->|"5. Photo Upload (Pre-Strip EXIF/GPS)"| P_EXIF
-    D_SQLITE -->|"6. 1-by-1 FIFO Queue"| B1_NET
-    B1_NET -->|"7. wifi / 4g / 5g Only (TLS)"| B1_CLERK
+    D_SQLITE -->|"6. FIFO Queue (createdAtMs, rowid ASC)"| B1_NET
+    B1_NET -->|"7. wifi / 4g / 5g Only (TLS); Delete After ACK"| B1_CLERK
     P_EXIF -->|"8. Sanitized JPEG Bytes (TLS)"| B1_CLERK
     E_BUYER -->|"9. Read-Only Buyer Query (TLS)"| B1_CLERK
-    B1_CLERK -->|"10. Authenticated Tenant Write"| D_FIELDS
+    B1_CLERK -->|"10. Authenticated Tenant Write + Cloud CSV Query"| D_FIELDS
     B1_CLERK -->|"11. Opt-In Contact Filtering"| D_USERS
     B1_CLERK -->|"12. Launch-Ring Gated Order"| B1_RING
     B1_RING -.->|"13. full Mode Only"| D_SHOP

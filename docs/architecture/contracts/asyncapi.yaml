@@ -123,7 +123,8 @@ channels:
     address: /convex/sync/syncSingleOfflineRecord/ack
     description: >-
       Per-record server confirmation or structured failure classification driving
-      atomic SQLite status updates and 14-day SYNCED-only purge eligibility.
+      immediate atomic SQLite deletion on `SYNCED` approval (ADR-005; unsynced
+      rows remain locally and trigger the 5-day warning modal if still pending).
     messages:
       singleSyncAck:
         name: SingleSyncAck
