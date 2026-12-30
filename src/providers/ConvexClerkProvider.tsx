@@ -23,6 +23,7 @@ import {
 import {
   ConvexReactClient,
   useAction,
+  useConvex,
   useConvexAuth,
   useMutation,
   useQuery,
@@ -48,6 +49,10 @@ import {
   subscribeConnectionQuality,
 } from '../services/networkQualityService';
 import { fetchSanitizedImageBlob } from '../services/photoUploadSanitizer';
+import {
+  hasCompletedOnboardingTour,
+  markOnboardingTourCompleted,
+} from '../services/onboardingTourService';
 import { getLaunchRingFlags } from '../config/launchRing';
 import {
   clearAllSqliteCache,
@@ -524,7 +529,11 @@ export interface WalnutCloudContextValue {
   staleUnsyncedWarning: StaleUnsyncedWarningState;
   showStaleUnsyncedModal: boolean;
   dismissStaleUnsyncedModal: () => void;
+  showOnboardingTour: boolean;
+  openOnboardingTour: () => void;
+  closeOnboardingTour: () => void;
   cloudHarvestBatches: CloudHarvestBatchInput[];
+  fetchCloudHarvestBatches: () => Promise<CloudHarvestBatchInput[]>;
   eligibleForPurgeCount: number;
   lastSyncMessage: string | null;
   signInWithGoogle: () => Promise<void>;
@@ -996,10 +1005,22 @@ function LiveClerkConvexStateProvider({
   const syncSingleOfflineRecordMutation = useMutation(
     anyApi.sync.syncSingleOfflineRecord
   );
-  const liveHarvestBatches = useQuery(
-    anyApi.sync.listMyHarvestBatches,
-    canQueryCloud ? {} : 'skip'
-  ) as CloudHarvestBatchInput[] | undefined;
+  const convex = useConvex();
+  const [cloudHarvestBatches, setCloudHarvestBatches] = useState<
+    CloudHarvestBatchInput[]
+  >([]);
+  const fetchCloudHarvestBatches = async (): Promise<
+    CloudHarvestBatchInput[]
+  > => {
+    if (!canQueryCloud) return [];
+    const rows = (await convex.query(
+      anyApi.sync.listMyHarvestBatches,
+      {}
+    )) as CloudHarvestBatchInput[];
+    const normalized = Array.isArray(rows) ? rows : [];
+    setCloudHarvestBatches(normalized);
+    return normalized;
+  };
   const upsertFieldMutation = useMutation(
     anyApi.orchardFields.upsertOrchardField
   );
@@ -1202,6 +1223,7 @@ function LiveClerkConvexStateProvider({
   });
   const [warningClockMs, setWarningClockMs] = useState<number>(() => Date.now());
   const [staleWarningDismissed, setStaleWarningDismissed] = useState(false);
+  const [showOnboardingTour, setShowOnboardingTour] = useState(false);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -1946,6 +1968,27 @@ function LiveClerkConvexStateProvider({
     pendingUploadCount,
   ]);
 
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    void hasCompletedOnboardingTour(userProfile.clerkId || 'signed_in').then(
+      (completed) => {
+        if (!completed && !cancelled) {
+          timer = setTimeout(() => {
+            if (!cancelled) {
+              setShowOnboardingTour(true);
+            }
+          }, 450);
+        }
+      }
+    );
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isSignedIn, userProfile.clerkId]);
+
   const eligibleForPurgeCount = useMemo(() => {
     const check = purgeExpiredSyncedCache(localCache);
     return check.purgedCount;
@@ -2363,7 +2406,14 @@ function LiveClerkConvexStateProvider({
     staleUnsyncedWarning,
     showStaleUnsyncedModal,
     dismissStaleUnsyncedModal: () => setStaleWarningDismissed(true),
-    cloudHarvestBatches: canQueryCloud ? liveHarvestBatches ?? [] : [],
+    showOnboardingTour,
+    openOnboardingTour: () => setShowOnboardingTour(true),
+    closeOnboardingTour: () => {
+      setShowOnboardingTour(false);
+      void markOnboardingTourCompleted(userProfile.clerkId || 'signed_in');
+    },
+    cloudHarvestBatches: canQueryCloud ? cloudHarvestBatches : [],
+    fetchCloudHarvestBatches,
     eligibleForPurgeCount,
     lastSyncMessage,
     signInWithGoogle,
@@ -2510,6 +2560,7 @@ function FallbackLocalStateProvider({
   });
   const [warningClockMs, setWarningClockMs] = useState<number>(() => Date.now());
   const [staleWarningDismissed, setStaleWarningDismissed] = useState(false);
+  const [showOnboardingTour, setShowOnboardingTour] = useState(false);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -2521,6 +2572,27 @@ function FallbackLocalStateProvider({
     });
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    void hasCompletedOnboardingTour(userProfile.clerkId || 'signed_in').then(
+      (completed) => {
+        if (!completed && !cancelled) {
+          timer = setTimeout(() => {
+            if (!cancelled) {
+              setShowOnboardingTour(true);
+            }
+          }, 450);
+        }
+      }
+    );
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isSignedIn, userProfile.clerkId]);
   const [connectionQuality, setConnectionQuality] =
     useState<ConnectionQuality>(() => detectConnectionQuality());
   const syncInFlightRef = useRef(false);
@@ -2776,7 +2848,14 @@ function FallbackLocalStateProvider({
       evaluateStaleUnsyncedWarning(localCache, warningClockMs).shouldWarn &&
       !staleWarningDismissed,
     dismissStaleUnsyncedModal: () => setStaleWarningDismissed(true),
+    showOnboardingTour,
+    openOnboardingTour: () => setShowOnboardingTour(true),
+    closeOnboardingTour: () => {
+      setShowOnboardingTour(false);
+      void markOnboardingTourCompleted(userProfile.clerkId || 'signed_in');
+    },
     cloudHarvestBatches: [],
+    fetchCloudHarvestBatches: async () => [],
     eligibleForPurgeCount: purgeExpiredSyncedCache(localCache).purgedCount,
     lastSyncMessage,
     signInWithGoogle: async () => {

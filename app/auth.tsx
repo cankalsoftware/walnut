@@ -82,6 +82,7 @@ export default function GrowerAccountScreen() {
     signOutToOfflineMode,
     deleteAccountAndData,
     syncPendingToConvex,
+    openOnboardingTour,
   } = useWalnutCloud();
 
   const [authTab, setAuthTab] = useState<'register' | 'phone_login' | 'email_login'>('phone_login');
@@ -1380,6 +1381,52 @@ export default function GrowerAccountScreen() {
           )}
         </View>
 
+        {/* Quick How-To Guide, Help & Contact */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Quick How-To Guide &amp; Help</Text>
+          <Text style={styles.sectionDesc}>
+            Review the animated onboarding walkthrough anytime, browse FAQs, or reach support.
+          </Text>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.guidePrimaryBtn}
+            onPress={openOnboardingTour}
+          >
+            <Ionicons name="play-circle-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.guidePrimaryBtnText}>
+              Replay Onboarding Slides (How-To Guide)
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.guideSecondaryRow}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.guideSecondaryBtn}
+              onPress={() => router.push('/help')}
+            >
+              <Ionicons
+                name="help-circle-outline"
+                size={18}
+                color={Colors.walnutGreen[900]}
+              />
+              <Text style={styles.guideSecondaryBtnText}>Help &amp; FAQ</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.guideSecondaryBtn}
+              onPress={() => router.push('/contact')}
+            >
+              <Ionicons
+                name="mail-outline"
+                size={18}
+                color={Colors.walnutGreen[900]}
+              />
+              <Text style={styles.guideSecondaryBtnText}>Contact &amp; Support</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         <LegalLinksRow />
       </ScrollView>
 
@@ -2003,5 +2050,45 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
       color: isDark ? '#FCA5A5' : '#B91C1C',
       marginTop: -6,
       marginBottom: 8,
+    },
+    guidePrimaryBtn: {
+      minHeight: 48,
+      backgroundColor: Colors.walnutGreen[700],
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginBottom: 8,
+    },
+    guidePrimaryBtnText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    guideSecondaryRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    guideSecondaryBtn: {
+      flex: 1,
+      minHeight: 48,
+      backgroundColor: Colors.walnutGreen[50],
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[300],
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    guideSecondaryBtnText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
     },
   });

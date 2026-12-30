@@ -37,6 +37,20 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-30 — Help/FAQ Page, Animated First-Login Onboarding Tour & Setup Contact Page
+- **Type**: Request
+- **Status**: Implemented
+- **Summary**: Added user-selected Stage 10 end-user guidance surfaces with zero new dependencies: pure `src/domain/help/helpContent.ts` (7 FAQ entries, 4 visual onboarding slides, 4 contact categories, SecureStore key sanitizer, CRLF-safe `mailto:` builder); `src/services/onboardingTourService.ts` (per-user first-login persistence); animated `src/components/OnboardingTourModal.tsx` (fade/slide transitions, animated progress bar, looping highlight pulse, theme-aware mini-screen previews for Orchard, Care Plan, FIFO Sync & 5-day warning, Camera `CALIBRATION` & cloud CSV); `app/help.tsx` FAQ accordion; `app/contact.tsx` support & data-protection complaints page with optional non-PII diagnostics; wired `Help, How-To Guide & Contact` card + `LegalLinksRow` into `app/sensor-settings.tsx` and added `Help & FAQ` / `Contact` links to `src/components/LegalLinksRow.tsx`.
+- **Outcome / Next Step**: Verified via `tests/helpAndOnboarding.test.ts` and `npm run test:all`.
+- **Related**: `src/domain/help/helpContent.ts`, `src/services/onboardingTourService.ts`, `src/components/OnboardingTourModal.tsx`, `app/help.tsx`, `app/contact.tsx`, `app/sensor-settings.tsx`, `src/components/LegalLinksRow.tsx`, `app/_layout.tsx`
+
+### 2026-12-30 — Stage 10 Transition, Runbooks, ORR/PRR & Dead-Infra Audit (`docs/transition/`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Executed `/transition-runbooks` grounded in `HEAD` `e0a426530584af994feae7f09563349b338621fe`: created `docs/transition/` (`README.md`, `onboarding/README.md` with TNA across `P-01`–`P-05` + Diátaxis + KCS v6, `orr-checklist.md` Google SRE PRR Go/No-Go, `cutover-plan.md` phased Closed Testing pilot strategy, 5 executable runbooks under `runbooks/`, and `adoption-and-handoff.md` with read-only dead-infra ledger, RACI matrix, complaints intake check, and ADKAR/Kotter/Bridges). Registered `!docs/transition/` in `.gitignore` and governance docs. Flagged 3 runtime env keys missing from `.env.example` (`CLERK_SECRET_KEY`, `CLERK_JWT_ISSUER_DOMAINS`, `EXPO_PUBLIC_WEATHERAPI_KEY`), 5 unused Phase 2 `.env.example` keys, and 5 superseded 14-day purge helpers for owner review (zero auto-deletions).
+- **Outcome / Next Step**: Public GA remains `No-Go` (`CLOSED_TESTING_ONLY` / `AGPL-3.0` hold, Gate 5 `HOLD`). Live staging drills, complaints intake SLA, and human sign-offs remain `Pending Execution` / `Pending Human Sign-Off`.
+- **Related**: `docs/transition/README.md`, `docs/transition/orr-checklist.md`, `docs/transition/cutover-plan.md`, `docs/transition/adoption-and-handoff.md`, `docs/transition/onboarding/README.md`, `docs/transition/runbooks/`
+
 ### 2026-12-30 — Immediate Post-ACK SQLite Delete, 5-Day Warning Modal & Cloud-Only CSV Export (`ADR-005`)
 - **Type**: Decision
 - **Status**: Implemented

@@ -5,10 +5,12 @@ import { AppColorPalette } from '../theme/colors';
 import { useAppTheme } from '../providers/ThemeProvider';
 
 const LEGAL_LINKS = [
-  { id: 'privacy', label: 'Privacy Policy' },
-  { id: 'cookies', label: 'Cookies & KVKK' },
-  { id: 'terms', label: 'Terms' },
-  { id: 'gdpr', label: 'Data Safety' },
+  { id: 'help', label: 'Help & FAQ', pathname: '/help' as const },
+  { id: 'contact', label: 'Contact', pathname: '/contact' as const },
+  { id: 'privacy', label: 'Privacy Policy', pathname: '/legal' as const },
+  { id: 'cookies', label: 'Cookies & KVKK', pathname: '/legal' as const },
+  { id: 'terms', label: 'Terms', pathname: '/legal' as const },
+  { id: 'gdpr', label: 'Data Safety', pathname: '/legal' as const },
 ] as const;
 
 export function LegalLinksRow() {
@@ -25,10 +27,12 @@ export function LegalLinksRow() {
             accessibilityRole="link"
             hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             onPress={() =>
-              router.push({
-                pathname: '/legal',
-                params: { tab: item.id },
-              })
+              item.pathname === '/legal'
+                ? router.push({
+                    pathname: '/legal',
+                    params: { tab: item.id },
+                  })
+                : router.push(item.pathname)
             }
           >
             <Text style={styles.linkText}>{item.label}</Text>

@@ -24,7 +24,7 @@ WalnutIQ is a mobile-first walnut orchard app (Android & iOS) backed by Convex +
 
 ## 3. Shell & Environment Gotchas
 - On Windows PowerShell 5.1, chain commands with `;` and check `$LASTEXITCODE` — do **not** use `&&` or `||`.
-- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/testing/`, `docs/security/`, `docs/egm/`, `docs/deployment/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions (`docs/test-results/` and `docs/security-results/` track only `.gitkeep`); all other files in `docs/` remain local-only.
+- Only `docs/adrs/`, `docs/architecture/`, `docs/personas/`, `docs/ux/`, `docs/testing/`, `docs/security/`, `docs/egm/`, `docs/deployment/`, `docs/transition/`, `docs/epic/`, `docs/project-log.md`, and `docs/ai-customizations-guide.md` are tracked in `.gitignore` exceptions (`docs/test-results/` and `docs/security-results/` track only `.gitkeep`); all other files in `docs/` remain local-only.
 - Copy `.env.example` -> `.env.local`; never commit real keys or local machine paths.
 - **Agent File-Read Boundary**: Terminal sandboxing alone does **not** block built-in `read_file`. Configure explicit IDE/agent **Deny rules** for `.env`, `.env.local`, `*.keystore`, `*.jks`, and `*.pem` (never `.env.example`).
 
@@ -33,3 +33,24 @@ WalnutIQ is a mobile-first walnut orchard app (Android & iOS) backed by Convex +
 - **Project Scope & Epics**: Read [docs/epic/README.md](./docs/epic/README.md) before adding features or crossing v1-vs-v2 / MoSCoW boundaries (`ADR-003`).
 - **Decision Log & Backlog**: Record new feature requests, referrals, and key decisions in [docs/project-log.md](./docs/project-log.md).
 - **Rules & Workflows**: Follow modular rules in `.agents/rules/` (including pre-release & OWASP checks in `.agents/rules/quality-and-security.md`), repeatable domain skills in `.agents/skills/` (`walnutiq-yolo-export`), and global `github-deploy-summary` for commit/PR descriptions.
+
+<!-- BEGIN:convex-agent-rules -->
+
+## This is NOT the Convex you know
+
+<!-- prettier-ignore -->
+This version of Convex may differ from your training data: APIs, conventions and
+recommended components may all have changed. Before writing any Convex code,
+read `node_modules/convex/docs/what-to-use-when.md` first, then the relevant
+guide in `node_modules/convex/docs/`. They match the installed version.
+
+<!-- prettier-ignore -->
+If your user has no Convex account, `npx convex dev` runs a backend on this
+machine only. To put the app online without an account, follow
+`node_modules/convex/docs/auth.md`.
+
+`npx convex dev` adds this block back if it's removed, so commit it with your
+work.
+
+<!-- To turn this off, run npx convex ai-files disable. -->
+<!-- END:convex-agent-rules -->

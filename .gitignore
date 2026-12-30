@@ -34,6 +34,7 @@ docs/security-results/*
 !docs/security-results/.gitkeep
 !docs/egm/
 !docs/deployment/
+!docs/transition/
 
 # Native mobile build outputs
 android/

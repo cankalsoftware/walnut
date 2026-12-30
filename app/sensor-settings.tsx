@@ -18,13 +18,17 @@ import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
 import { useAppTheme } from '../src/providers/ThemeProvider';
 import { LockedTabNotice } from '../src/components/LockedTabNotice';
 import { HelpButton } from '../src/components/HelpModal';
+import { LegalLinksRow } from '../src/components/LegalLinksRow';
 import { ThemeModeSelectorCard } from '../src/components/ThemeModeSelectorCard';
 import {
   OrchardSensorCard,
   SensorColorLegend,
 } from '../src/components/OrchardSensorCard';
 import { getLaunchRingFlags } from '../src/config/launchRing';
-import { buildCloudHarvestLotsCsv } from '../src/domain/contracts/harvestCsv';
+import {
+  buildCloudHarvestLotsCsv,
+  type CloudHarvestBatchInput,
+} from '../src/domain/contracts/harvestCsv';
 import { loadOfflineCacheFromSqlite } from '../src/services/sqliteCache';
 
 export default function OrchardSensorSettingsScreen() {
@@ -52,8 +56,9 @@ export default function OrchardSensorSettingsScreen() {
     pendingUploadCount,
     unsyncedLocalCount,
     staleUnsyncedWarning,
-    cloudHarvestBatches,
+    fetchCloudHarvestBatches,
     syncPendingToConvex,
+    openOnboardingTour,
   } = useWalnutCloud();
   const launchRing = getLaunchRingFlags();
   const [csvExportMessage, setCsvExportMessage] = useState<string | null>(null);
@@ -81,8 +86,23 @@ export default function OrchardSensorSettingsScreen() {
       }
     }
 
+    let latestCloudBatches: CloudHarvestBatchInput[];
+    try {
+      latestCloudBatches = await fetchCloudHarvestBatches();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('Could not find public function')) {
+        setCsvExportMessage(
+          'Cloud harvest export requires syncing convex/sync.ts to your Convex deployment. Run "npx convex dev" (or "npx convex deploy") and retry.'
+        );
+      } else {
+        setCsvExportMessage(`Could not load cloud harvest lots: ${msg}`);
+      }
+      return;
+    }
+
     const { csv, rowCount, filename } =
-      buildCloudHarvestLotsCsv(cloudHarvestBatches);
+      buildCloudHarvestLotsCsv(latestCloudBatches);
     if (rowCount === 0) {
       setCsvExportMessage(
         'No synced harvest lot records exist in the cloud database yet.'
@@ -459,6 +479,47 @@ export default function OrchardSensorSettingsScreen() {
           )}
         </View>
 
+        {/* Help, How-To Guide & Contact */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Help, How-To Guide & Contact</Text>
+          <Text style={styles.cardSub}>
+            Replay the quick visual walkthrough, browse FAQs, or contact support & data protection.
+          </Text>
+          <TouchableOpacity
+            style={styles.helpBtnPrimary}
+            onPress={openOnboardingTour}
+          >
+            <Ionicons name="play-circle-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.helpBtnTextPrimary}>
+              Quick How-To Guide (Animated Tour)
+            </Text>
+          </TouchableOpacity>
+          <View style={styles.helpBtnRow}>
+            <TouchableOpacity
+              style={styles.helpBtnSecondary}
+              onPress={() => router.push('/help')}
+            >
+              <Ionicons
+                name="help-circle-outline"
+                size={18}
+                color={Colors.walnutGreen[900]}
+              />
+              <Text style={styles.helpBtnTextSecondary}>Help & FAQ</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.helpBtnSecondary}
+              onPress={() => router.push('/contact')}
+            >
+              <Ionicons
+                name="mail-outline"
+                size={18}
+                color={Colors.walnutGreen[900]}
+              />
+              <Text style={styles.helpBtnTextSecondary}>Contact & Support</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Nut Diameter Growth Progression Chart */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>
@@ -507,6 +568,8 @@ export default function OrchardSensorSettingsScreen() {
             </View>
           ))}
         </View>
+
+        <LegalLinksRow />
       </ScrollView>
     </SafeAreaView>
   );
@@ -833,5 +896,45 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+  },
+  helpBtnPrimary: {
+    minHeight: 48,
+    backgroundColor: Colors.walnutGreen[700],
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  helpBtnTextPrimary: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  helpBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  helpBtnSecondary: {
+    flex: 1,
+    minHeight: 48,
+    backgroundColor: Colors.walnutGreen[50],
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.walnutGreen[300],
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  helpBtnTextSecondary: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.walnutGreen[900],
   },
 });
