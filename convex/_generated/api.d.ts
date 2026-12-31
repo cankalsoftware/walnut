@@ -13,6 +13,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as logs from "../logs.js";
 import type * as marketplace from "../marketplace.js";
 import type * as orchardFields from "../orchardFields.js";
+import type * as passwordReset from "../passwordReset.js";
 import type * as shop from "../shop.js";
 import type * as sync from "../sync.js";
 import type * as users from "../users.js";
@@ -29,6 +30,7 @@ declare const fullApi: ApiFromModules<{
   logs: typeof logs;
   marketplace: typeof marketplace;
   orchardFields: typeof orchardFields;
+  passwordReset: typeof passwordReset;
   shop: typeof shop;
   sync: typeof sync;
   users: typeof users;

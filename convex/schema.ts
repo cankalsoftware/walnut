@@ -652,5 +652,28 @@ export default defineSchema({
     blockedUserId: v.string(),
     createdAtMs: v.number(),
   }).index('by_blocker', ['blockerUserId', 'blockedUserId']),
+
+  // Admin-assisted password recovery requests (auto-approved for Admin triage only; never self-approved for users)
+  passwordResetRequests: defineTable({
+    phone: v.string(),
+    requesterNote: v.optional(v.string()),
+    channel: v.union(v.literal('in_app'), v.literal('whatsapp')),
+    matchedUserId: v.optional(v.string()),
+    matchedDisplayName: v.optional(v.string()),
+    accountFound: v.boolean(),
+    autoApprovedForAdmin: v.boolean(),
+    status: v.union(
+      v.literal('queued_for_admin'),
+      v.literal('in_progress'),
+      v.literal('resolved'),
+      v.literal('dismissed')
+    ),
+    adminNotes: v.optional(v.string()),
+    resolvedByAdminId: v.optional(v.string()),
+    resolvedAtMs: v.optional(v.number()),
+    createdAtMs: v.number(),
+  })
+    .index('by_status_created', ['status', 'createdAtMs'])
+    .index('by_phone_created', ['phone', 'createdAtMs']),
 });
 

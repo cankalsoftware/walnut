@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,6 +8,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AppColorPalette } from '../theme/colors';
 import { useAppTheme } from '../providers/ThemeProvider';
+import { TopSheetPopup } from './TopSheetPopup';
+import { HorizontalSlidableTabs } from './HorizontalSlidableTabs';
 import {
   CareTask,
   COMMUNITY_CHANNELS,
@@ -263,6 +263,28 @@ export function OrchardNotificationCenterModal({
   const updateCount = activeAlerts.filter((a) => a.category === 'update').length;
   const messageCount = activeAlerts.filter((a) => a.category === 'message').length;
 
+  const notificationTabs = useMemo(
+    () =>
+      [
+        { key: 'all', label: `All (${activeAlerts.length})` },
+        {
+          key: 'overdue',
+          label: `Overdue (${overdueCount})`,
+          urgent: overdueCount > 0,
+        },
+        { key: 'update', label: `Updates (${updateCount})` },
+        { key: 'message', label: `Messages (${messageCount})` },
+        { key: 'archived', label: `Archived (${archivedAlerts.length})` },
+      ] as const,
+    [
+      activeAlerts.length,
+      overdueCount,
+      updateCount,
+      messageCount,
+      archivedAlerts.length,
+    ]
+  );
+
   const displayedAlerts =
     activeTab === 'archived'
       ? archivedAlerts
@@ -271,94 +293,78 @@ export function OrchardNotificationCenterModal({
         : activeAlerts.filter((a) => a.category === activeTab);
 
   return (
-    <Modal
+    <TopSheetPopup
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          {/* Header Row */}
-          <View style={styles.headerRow}>
-            <View style={styles.headerTitleWrap}>
-              <View style={styles.headerBellCircle}>
-                <Ionicons
-                  name="notifications"
-                  size={20}
-                  color={overdueCount > 0 ? '#DC2626' : Colors.walnutGreen[800]}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.title}>
-                  Orchard Notifications ({activeAlerts.length})
-                </Text>
-                <Text style={styles.subtitle}>
-                  Overdue steps, weather/sensor alerts &amp; grower messages
-                </Text>
-              </View>
+      onClose={onClose}
+      mode="overlay"
+      zIndex={100}
+      sheetBackgroundColor={Colors.walnutGreen[50]}
+      scrollResetKey={activeTab}
+      contentContainerStyle={{ paddingBottom: 12, gap: 10 }}
+      header={
+        <View style={styles.headerRow}>
+          <View style={styles.headerTitleWrap}>
+            <View style={styles.headerBellCircle}>
+              <Ionicons
+                name="notifications"
+                size={20}
+                color={overdueCount > 0 ? '#DC2626' : Colors.walnutGreen[800]}
+              />
             </View>
-
-            <TouchableOpacity
-              accessibilityLabel="Close Notification Center"
-              style={styles.headerCloseBtn}
-              onPress={onClose}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="close" size={22} color={Colors.walnutGreen[900]} />
-            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>
+                Orchard Notifications ({activeAlerts.length})
+              </Text>
+              <Text style={styles.subtitle}>
+                Overdue steps, weather/sensor alerts &amp; grower messages
+              </Text>
+            </View>
           </View>
 
-          {/* Filter Category Tabs (All / Overdue / Updates / Messages / Archived) */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabsRow}
+          <TouchableOpacity
+            accessibilityLabel="Close Notification Center"
+            style={styles.headerCloseBtn}
+            onPress={onClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            {(
-              [
-                { key: 'all', label: `All (${activeAlerts.length})` },
-                { key: 'overdue', label: `Overdue (${overdueCount})` },
-                { key: 'update', label: `Updates (${updateCount})` },
-                { key: 'message', label: `Messages (${messageCount})` },
-                { key: 'archived', label: `Archived (${archivedAlerts.length})` },
-              ] as const
-            ).map((tab) => {
-              const selected = activeTab === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[
-                    styles.tabPill,
-                    selected && styles.tabPillActive,
-                    tab.key === 'overdue' &&
-                      overdueCount > 0 &&
-                      !selected &&
-                      styles.tabPillUrgent,
-                  ]}
-                  onPress={() => setActiveTab(tab.key)}
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                >
-                  <Text
-                    style={[
-                      styles.tabPillText,
-                      selected && styles.tabPillTextActive,
-                    ]}
-                  >
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {/* Notifications Scroll List */}
-          <ScrollView
-            style={styles.scrollBody}
-            contentContainerStyle={{ paddingBottom: 16, gap: 10 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {displayedAlerts.length === 0 ? (
+            <Ionicons name="close" size={22} color={Colors.walnutGreen[900]} />
+          </TouchableOpacity>
+        </View>
+      }
+      subHeader={
+        <HorizontalSlidableTabs
+          tabs={notificationTabs}
+          activeKey={activeTab}
+          onSelect={setActiveTab}
+          resetTrigger={visible}
+        />
+      }
+      footer={
+        <View style={styles.footerRow}>
+          {activeAlerts.length > 0 && activeTab !== 'archived' && (
+            <TouchableOpacity
+              style={styles.archiveAllBtn}
+              onPress={() =>
+                onArchiveAllActive(activeAlerts.map((a) => a.id))
+              }
+            >
+              <Ionicons
+                name="archive-outline"
+                size={17}
+                color={Colors.walnutGreen[900]}
+              />
+              <Text style={styles.archiveAllBtnText}>
+                Archive All ({activeAlerts.length})
+              </Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.footerCloseBtn} onPress={onClose}>
+            <Text style={styles.footerCloseBtnText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      }
+    >
+      {displayedAlerts.length === 0 ? (
               <View style={styles.emptyBox}>
                 <Ionicons
                   name="checkmark-done-circle-outline"
@@ -539,51 +545,12 @@ export function OrchardNotificationCenterModal({
                 );
               })
             )}
-          </ScrollView>
-
-          {/* Footer Buttons */}
-          <View style={styles.footerRow}>
-            {activeAlerts.length > 0 && activeTab !== 'archived' && (
-              <TouchableOpacity
-                style={styles.archiveAllBtn}
-                onPress={() =>
-                  onArchiveAllActive(activeAlerts.map((a) => a.id))
-                }
-              >
-                <Ionicons
-                  name="archive-outline"
-                  size={17}
-                  color={Colors.walnutGreen[900]}
-                />
-                <Text style={styles.archiveAllBtnText}>
-                  Archive All ({activeAlerts.length})
-                </Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity style={styles.footerCloseBtn} onPress={onClose}>
-              <Text style={styles.footerCloseBtnText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
+    </TopSheetPopup>
   );
 }
 
 const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
   StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 26, 15, 0.62)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.walnutGreen[50],
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 16,
-    maxHeight: '90%',
-  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -626,40 +593,6 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     borderColor: Colors.walnutGreen[300],
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tabsRow: {
-    gap: 8,
-    paddingBottom: 10,
-  },
-  tabPill: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    backgroundColor: Colors.surface.card,
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabPillActive: {
-    backgroundColor: Colors.walnutGreen[700],
-    borderColor: Colors.walnutGreen[800],
-  },
-  tabPillUrgent: {
-    backgroundColor: isDark ? '#3A1515' : '#FEF2F2',
-    borderColor: isDark ? '#991B1B' : '#FCA5A5',
-  },
-  tabPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  tabPillTextActive: {
-    color: '#FFFFFF',
-  },
-  scrollBody: {
-    flexGrow: 0,
   },
   emptyBox: {
     backgroundColor: Colors.surface.card,

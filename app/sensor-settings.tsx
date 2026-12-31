@@ -15,11 +15,11 @@ import { Redirect, useRouter } from 'expo-router';
 import { AppColorPalette } from '../src/theme/colors';
 import { GROWTH_CURVE_SERIES } from '../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
+import { safeGoBack } from '../src/utils/safeGoBack';
 import { useAppTheme } from '../src/providers/ThemeProvider';
 import { LockedTabNotice } from '../src/components/LockedTabNotice';
 import { HelpButton } from '../src/components/HelpModal';
 import { LegalLinksRow } from '../src/components/LegalLinksRow';
-import { ThemeModeSelectorCard } from '../src/components/ThemeModeSelectorCard';
 import {
   OrchardSensorCard,
   SensorColorLegend,
@@ -157,7 +157,7 @@ export default function OrchardSensorSettingsScreen() {
         <View style={styles.headerActionRow}>
           <TouchableOpacity
             style={styles.backHeaderBtn}
-            onPress={() => router.back()}
+            onPress={() => safeGoBack(router)}
           >
             <Ionicons
               name="arrow-back"
@@ -186,9 +186,6 @@ export default function OrchardSensorSettingsScreen() {
             }}
           />
         </View>
-
-        {/* App Theme Mode (System / Light / Dark) */}
-        <ThemeModeSelectorCard />
 
         {/* Walnuts Orchard Sensors Menu (Gated behind EXPO_PUBLIC_LAUNCH_RING=full per ADR-003/ADR-004) */}
         {launchRing.liveWeatherAndSensorsEnabled && (

@@ -50,7 +50,16 @@ export const syncCurrentUser = mutation({
     }
 
     const clerkId = identity.subject;
-    const normalizedEmail = sanitizeEmail(args.email ?? identity.email);
+    const rawEmailArg = args.email !== undefined ? args.email.trim() : undefined;
+    if (rawEmailArg && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmailArg)) {
+      throw new Error(
+        'Enter a valid email address or leave this field blank.'
+      );
+    }
+    const normalizedEmail =
+      rawEmailArg !== undefined
+        ? sanitizeEmail(rawEmailArg)
+        : sanitizeEmail(identity.email);
     const normalizedPhone = args.phone
       ? normalizeE164Phone(args.phone)
       : undefined;
@@ -91,7 +100,7 @@ export const syncCurrentUser = mutation({
 
       await ctx.db.patch(existing._id, {
         ...(normalizedEmail ? { email: normalizedEmail } : {}),
-        ...(args.displayName.trim()
+        ...(!existing.displayName?.trim() && args.displayName.trim()
           ? { displayName: args.displayName.trim() }
           : {}),
         role: nextRole,
@@ -216,7 +225,16 @@ export const completeMarketplaceOnboarding = mutation({
     const normalizedWhatsapp = args.whatsapp?.trim()
       ? normalizeE164Phone(args.whatsapp)
       : undefined;
-    const normalizedEmail = sanitizeEmail(args.email ?? identity.email);
+    const rawEmailArg = args.email !== undefined ? args.email.trim() : undefined;
+    if (rawEmailArg && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmailArg)) {
+      throw new Error(
+        'Enter a valid email address or leave this field blank.'
+      );
+    }
+    const normalizedEmail =
+      rawEmailArg !== undefined
+        ? sanitizeEmail(rawEmailArg)
+        : sanitizeEmail(identity.email);
     const cleanName = args.displayName.trim();
     if (cleanName.length < 2) {
       throw new Error('Display name must be at least 2 characters.');
@@ -328,7 +346,16 @@ export const updateAccountSettings = mutation({
     const normalizedWhatsapp = args.whatsapp?.trim()
       ? normalizeE164Phone(args.whatsapp)
       : undefined;
-    const normalizedEmail = sanitizeEmail(args.email ?? identity.email);
+    const rawEmailArg = args.email !== undefined ? args.email.trim() : undefined;
+    if (rawEmailArg && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmailArg)) {
+      throw new Error(
+        'Enter a valid email address or leave this field blank.'
+      );
+    }
+    const normalizedEmail =
+      rawEmailArg !== undefined
+        ? sanitizeEmail(rawEmailArg)
+        : sanitizeEmail(identity.email);
     const cleanName = args.displayName.trim();
     if (cleanName.length < 2) {
       throw new Error('Display name must be at least 2 characters.');
@@ -373,7 +400,11 @@ export const updateAccountSettings = mutation({
         displayName: cleanName,
         phone: normalizedPhone,
         ...(normalizedWhatsapp ? { whatsapp: normalizedWhatsapp } : {}),
-        ...(normalizedEmail ? { email: normalizedEmail } : {}),
+        ...(rawEmailArg !== undefined
+          ? { email: normalizedEmail }
+          : normalizedEmail
+            ? { email: normalizedEmail }
+            : {}),
         accountType: args.accountType,
         enableOrchardTools: effectiveEnableOrchardTools,
         marketplaceOnboardingComplete: true,
@@ -521,8 +552,9 @@ export const listGrowersForAdmin = query({
 /**
  * Google Play Store & GDPR Art. 17 compliance:
  * - Hard-deletes single-owner tables (`trees`, `yoloScans`, `careLogs`, `tuyaSensorSnapshots`,
- *   `orchardOverrides`, `orchardFields` + `_storage` blobs, `shopOrders`, `marketplaceListings` +
- *   `_storage` blobs, `wholesalerProfiles`, `wholesalerBuyRequests`, `userBlocks`, `messages`, `users`).
+ *   `harvestBatches`, `orchardOverrides`, `orchardFields` + `_storage` blobs, `shopOrders`,
+ *   `marketplaceListings` + `_storage` blobs, `wholesalerProfiles`, `wholesalerBuyRequests`,
+ *   `passwordResetRequests`, `userBlocks`, `messages`, `users`).
  * - Tombstones 2-party `marketplaceThreads` / `marketplaceMessages` for surviving counterparty while
  *   scrubbing PII and `exact_gps_pin` coordinates and deleting sender attachments.
  * - Hard-deletes normal trust feedback; scrubs PII on `policy_removed` dispute rows with 90-day TTL.
@@ -543,6 +575,7 @@ export const deleteMyAccountData = mutation({
       'yoloScans',
       'careLogs',
       'tuyaSensorSnapshots',
+      'harvestBatches',
       'orchardOverrides',
       'shopOrders',
       'wholesalerProfiles',
@@ -693,12 +726,22 @@ export const deleteMyAccountData = mutation({
       }
     }
 
-    // Fetch caller phone before deleting user record for anonymized fraud-prevention hash
+    // Fetch caller phone before deleting user record for reset-queue cleanup & anonymized fraud-prevention hash
     const userRows = await ctx.db
       .query('users')
       .withIndex('by_clerk_id', (q) => q.eq('clerkId', clerkId))
       .collect();
     const callerPhone = userRows[0]?.phone;
+    if (callerPhone) {
+      const resetRows = await ctx.db
+        .query('passwordResetRequests')
+        .withIndex('by_phone_created', (q) => q.eq('phone', callerPhone))
+        .collect();
+      for (const row of resetRows) {
+        await ctx.db.delete(row._id);
+        deletedCount++;
+      }
+    }
     const phoneHash = callerPhone
       ? await hashStringSha256(`walnutiq-trust:${callerPhone}`)
       : undefined;

@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   TextInput,
   SafeAreaView,
-  Alert,
+  Linking,
+  Platform,
   Share,
   Modal,
 } from 'react-native';
@@ -21,9 +22,19 @@ import {
 import { useAppTheme } from '../src/providers/ThemeProvider';
 import { AccountType } from '../src/data/marketplaceDemo';
 import { HelpButton } from '../src/components/HelpModal';
-import { WalnutLoginHero } from '../src/components/WalnutLoginHero';
 import { ThemeModeSelectorCard } from '../src/components/ThemeModeSelectorCard';
 import { LegalLinksRow } from '../src/components/LegalLinksRow';
+import { CountryCodeHelpButton } from '../src/components/CountryCodeHelpButton';
+import { safeGoBack } from '../src/utils/safeGoBack';
+import {
+  buildAdminWhatsAppResetUrl,
+  getMobilePhoneValidationError,
+  isValidMobilePhoneDigits,
+  MIN_AUTH_PASSWORD_LENGTH,
+  normalizeMobilePhoneWithPlus,
+  validateRegistrationFields,
+} from '../src/domain/auth/authValidation';
+import { applyDialCodeToPhoneInput } from '../src/domain/auth/countryCallingCodes';
 
 const EXPERIENCE_LEVELS: {
   id: GrowerExperienceLevel;
@@ -67,8 +78,6 @@ export default function GrowerAccountScreen() {
     myWholesalerProfile,
     buyRequests,
     marketplaceThreads,
-    lastRecoveryCode,
-    clearLastRecoveryCode,
     trees,
     careSetup,
     localCache,
@@ -78,6 +87,7 @@ export default function GrowerAccountScreen() {
     signInWithEmail,
     registerWithPhone,
     signInWithPhone,
+    requestPasswordResetHelp,
     saveAccountSettings,
     signOutToOfflineMode,
     deleteAccountAndData,
@@ -104,6 +114,7 @@ export default function GrowerAccountScreen() {
     userProfile.displayName || ''
   );
   const [draftPhone, setDraftPhone] = useState(userProfile.phone || '');
+  const [draftEmail, setDraftEmail] = useState(userProfile.email || '');
   const [draftExperienceLevel, setDraftExperienceLevel] =
     useState<GrowerExperienceLevel>(userProfile.experienceLevel);
   const [draftNotificationTopics, setDraftNotificationTopics] = useState<string[]>(
@@ -123,18 +134,49 @@ export default function GrowerAccountScreen() {
   } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [showEditProfileCard, setShowEditProfileCard] = useState(false);
+  const [showEditCareCard, setShowEditCareCard] = useState(false);
   const [pendingNavAction, setPendingNavAction] = useState<any>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetNoteInput, setResetNoteInput] = useState('');
+  const [isSubmittingReset, setIsSubmittingReset] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [autoSaveToast, setAutoSaveToast] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const isValidPhoneDigits = (raw: string) => {
-    const d = raw.replace(/\D/g, '');
-    return d.length >= 8 && d.length <= 15;
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const flashAutoSaveToast = (
+    message: string,
+    type: 'success' | 'error' = 'success'
+  ) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setAutoSaveToast({ type, message });
+    toastTimerRef.current = setTimeout(() => {
+      setAutoSaveToast(null);
+      setSaveFeedback((prev) => (prev?.type === 'success' ? null : prev));
+    }, 3500);
   };
+
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev));
   };
 
   const allowLeaveRef = useRef(false);
-  const isDirtyRef = useRef(false);
+  const userEditedRef = useRef(false);
 
   const isPureWholesaler =
     isSignedIn &&
@@ -156,17 +198,17 @@ export default function GrowerAccountScreen() {
     [draftNotificationTopics]
   );
 
+  const comparablePhone = (val: string) => {
+    try {
+      return normalizeMobilePhoneWithPlus(val);
+    } catch {
+      return val.trim();
+    }
+  };
+
   const hasUnsavedChanges = useMemo(() => {
     if (!isSignedIn) {
-      if (authTab !== 'register') return false;
-      return Boolean(
-        nameInput.trim() ||
-        phoneInput.trim() ||
-        emailInput.trim() ||
-        passwordInput.trim() ||
-        roleChoice !== 'producer' ||
-        alsoOrchardMode
-      );
+      return false;
     }
     const effectiveDraftOrchard =
       draftRole === 'wholesaler' ? draftEnableOrchardTools : false;
@@ -178,7 +220,9 @@ export default function GrowerAccountScreen() {
       draftRole !== userProfile.accountType ||
       effectiveDraftOrchard !== effectiveSavedOrchard ||
       draftDisplayName.trim() !== userProfile.displayName.trim() ||
-      draftPhone.trim() !== (userProfile.phone || '').trim();
+      comparablePhone(draftPhone) !== comparablePhone(userProfile.phone || '') ||
+      draftEmail.trim().toLowerCase() !==
+        (userProfile.email || '').trim().toLowerCase();
     if (baseDirty) return true;
 
     if (draftRole === 'producer' || draftEnableOrchardTools) {
@@ -191,17 +235,11 @@ export default function GrowerAccountScreen() {
     return false;
   }, [
     isSignedIn,
-    authTab,
-    nameInput,
-    phoneInput,
-    emailInput,
-    passwordInput,
-    roleChoice,
-    alsoOrchardMode,
     draftRole,
     draftEnableOrchardTools,
     draftDisplayName,
     draftPhone,
+    draftEmail,
     draftExperienceLevel,
     draftPushEnabled,
     normalizedDraftTopics,
@@ -210,27 +248,76 @@ export default function GrowerAccountScreen() {
     userProfile.enableOrchardTools,
     userProfile.displayName,
     userProfile.phone,
+    userProfile.email,
     userProfile.experienceLevel,
     userProfile.pushNotificationsEnabled,
   ]);
 
-  isDirtyRef.current = hasUnsavedChanges;
-
   useEffect(() => {
-    if (!isDirtyRef.current) {
+    userEditedRef.current = false;
+    setShowEditProfileCard(false);
+    setShowEditCareCard(false);
+  }, [isSignedIn, userProfile.clerkId]);
+
+  const handleToggleEditCare = () => {
+    if (!showEditCareCard) {
+      setDraftExperienceLevel(userProfile.experienceLevel);
+      setDraftNotificationTopics(userProfile.notificationTopics);
+      setDraftPushEnabled(userProfile.pushNotificationsEnabled);
+      setShowEditCareCard(true);
+    } else {
+      setShowEditCareCard(false);
+    }
+  };
+
+  const savedExperienceLabel =
+    EXPERIENCE_LEVELS.find((lvl) => lvl.id === userProfile.experienceLevel)
+      ?.label ?? 'Experienced';
+  const savedTopicLabels = NOTIFICATION_TOPIC_OPTIONS.filter((topic) =>
+    userProfile.notificationTopics.includes(topic.id)
+  ).map((topic) => topic.label);
+
+  const handleToggleEditProfile = () => {
+    if (!showEditProfileCard) {
+      userEditedRef.current = false;
       setDraftRole(userProfile.accountType || 'producer');
       setDraftEnableOrchardTools(Boolean(userProfile.enableOrchardTools));
       setDraftDisplayName(userProfile.displayName || '');
       setDraftPhone(userProfile.phone || '');
+      setDraftEmail(userProfile.email || '');
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.draftDisplayName;
+        delete copy.draftPhone;
+        delete copy.draftEmail;
+        return copy;
+      });
+      setSaveFeedback(null);
+      setShowEditProfileCard(true);
+    } else {
+      setShowEditProfileCard(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!userEditedRef.current) {
+      setDraftRole(userProfile.accountType || 'producer');
+      setDraftEnableOrchardTools(Boolean(userProfile.enableOrchardTools));
+      setDraftDisplayName(userProfile.displayName || '');
+      setDraftPhone(userProfile.phone || '');
+      setDraftEmail(userProfile.email || '');
       setDraftExperienceLevel(userProfile.experienceLevel);
       setDraftNotificationTopics(userProfile.notificationTopics);
       setDraftPushEnabled(userProfile.pushNotificationsEnabled);
     }
   }, [
+    isSignedIn,
+    userProfile.clerkId,
     userProfile.accountType,
     userProfile.enableOrchardTools,
     userProfile.displayName,
     userProfile.phone,
+    userProfile.email,
     userProfile.experienceLevel,
     userProfile.notificationTopics,
     userProfile.pushNotificationsEnabled,
@@ -249,12 +336,14 @@ export default function GrowerAccountScreen() {
   }, [navigation, hasUnsavedChanges]);
 
   const handleDiscardDrafts = () => {
+    userEditedRef.current = false;
     setSaveFeedback(null);
     if (isSignedIn) {
       setDraftRole(userProfile.accountType || 'producer');
       setDraftEnableOrchardTools(Boolean(userProfile.enableOrchardTools));
       setDraftDisplayName(userProfile.displayName || '');
       setDraftPhone(userProfile.phone || '');
+      setDraftEmail(userProfile.email || '');
       setDraftExperienceLevel(userProfile.experienceLevel);
       setDraftNotificationTopics(userProfile.notificationTopics);
       setDraftPushEnabled(userProfile.pushNotificationsEnabled);
@@ -277,26 +366,37 @@ export default function GrowerAccountScreen() {
     router.replace(pureWholesaler ? '/(tabs)/marketplace' : '/(tabs)');
   };
 
-  const handleRegisterSubmit = async () => {
-    const errs: Record<string, string> = {};
-    if (nameInput.trim().length < 2) {
-      errs.regName = 'Enter your full name or orchard/company name (at least 2 chars).';
-    }
-    if (!isValidPhoneDigits(phoneInput)) {
-      errs.regPhone = 'Enter a valid 8–15 digit mobile number with country code (e.g. +905551234567).';
-    }
-    if (emailInput.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.trim())) {
-      errs.regEmail = 'Enter a valid email address or leave this field blank.';
-    }
-    if (passwordInput.length < 8) {
-      errs.regPassword = 'Password must be at least 8 characters.';
-    }
-    setFieldErrors(errs);
-    if (Object.keys(errs).length > 0) {
+  const handleGoogleSignIn = async () => {
+    setFieldErrors({});
+    setAuthActionFeedback(null);
+    const res = await signInWithGoogle();
+    if (!res.ok) {
       setAuthActionFeedback({
         type: 'error',
-        message: `Please fix the ${Object.keys(errs).length} required field(s) highlighted in red above.`,
+        message:
+          res.error || 'Google sign-in failed. Please try again or use Email Sign In.',
       });
+    }
+  };
+
+  const handleRegisterSubmit = async () => {
+    const errs = validateRegistrationFields({
+      displayName: nameInput,
+      phone: phoneInput,
+      email: emailInput,
+      password: passwordInput,
+    });
+    const errorList = Object.values(errs).filter(Boolean) as string[];
+    setFieldErrors(errs as Record<string, string>);
+    if (errorList.length > 0) {
+      setAuthActionFeedback(
+        errorList.length > 1
+          ? {
+              type: 'error',
+              message: `Please fix the ${errorList.length} fields highlighted in red above.`,
+            }
+          : null
+      );
       return;
     }
     setAuthActionFeedback(null);
@@ -309,38 +409,64 @@ export default function GrowerAccountScreen() {
       enableOrchardTools: roleChoice === 'wholesaler' ? alsoOrchardMode : false,
     });
     if (!res.ok) {
-      setAuthActionFeedback({
-        type: 'error',
-        message: 'Could not create account. Check the notice banner above for details.',
-      });
+      const message =
+        res.error || 'Could not create account. Please check the highlighted fields above.';
+      const nextErrs: Record<string, string> = {};
+      if (res.errorField === 'name') nextErrs.regName = message;
+      else if (res.errorField === 'phone') nextErrs.regPhone = message;
+      else if (res.errorField === 'email') nextErrs.regEmail = message;
+      else if (res.errorField === 'password') nextErrs.regPassword = message;
+      setFieldErrors(nextErrs);
+      setAuthActionFeedback(
+        Object.keys(nextErrs).length === 0
+          ? { type: 'error', message }
+          : null
+      );
     } else {
-      setThemePreference('system');
+      setFieldErrors({});
+      setThemePreference('light');
     }
   };
 
   const handlePhoneLoginSubmit = async () => {
     const errs: Record<string, string> = {};
-    if (!isValidPhoneDigits(phoneInput)) {
-      errs.loginPhone = 'Enter your registered 8–15 digit mobile number with country code.';
+    const phoneErr = getMobilePhoneValidationError(phoneInput);
+    if (phoneErr) {
+      errs.loginPhone = phoneErr;
     }
     if (!passwordInput) {
       errs.loginPassword = 'Enter your account password.';
     }
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      setAuthActionFeedback({
-        type: 'error',
-        message: 'Please enter both your mobile number and password.',
-      });
+      setAuthActionFeedback(
+        Object.keys(errs).length > 1
+          ? {
+              type: 'error',
+              message: 'Please enter both your mobile number and password.',
+            }
+          : null
+      );
       return;
     }
     setAuthActionFeedback(null);
-    const ok = await signInWithPhone(phoneInput, passwordInput);
-    if (!ok) {
-      setAuthActionFeedback({
-        type: 'error',
-        message: 'Mobile sign-in failed. Check your mobile number, password, or notice above.',
-      });
+    const res = await signInWithPhone(phoneInput, passwordInput);
+    if (!res.ok) {
+      const message =
+        res.error || 'Mobile sign-in failed. Check your mobile number and password.';
+      const nextErrs: Record<string, string> = {};
+      if (res.errorField === 'phone') nextErrs.loginPhone = message;
+      else if (res.errorField === 'password') nextErrs.loginPassword = message;
+      else {
+        nextErrs.loginPhone = 'Check your mobile number.';
+        nextErrs.loginPassword = 'Check your password.';
+      }
+      setFieldErrors(nextErrs);
+      setAuthActionFeedback(
+        res.errorField === 'phone' || res.errorField === 'password'
+          ? null
+          : { type: 'error', message }
+      );
     }
   };
 
@@ -354,14 +480,265 @@ export default function GrowerAccountScreen() {
     }
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      setAuthActionFeedback({
-        type: 'error',
-        message: 'Please enter both your email address and password.',
-      });
+      setAuthActionFeedback(
+        Object.keys(errs).length > 1
+          ? {
+              type: 'error',
+              message: 'Please enter both your email address and password.',
+            }
+          : null
+      );
       return;
     }
     setAuthActionFeedback(null);
-    await signInWithEmail(emailInput, passwordInput, nameInput);
+    const res = await signInWithEmail(emailInput, passwordInput, nameInput);
+    if (!res.ok) {
+      const message =
+        res.error || 'Email sign-in failed. Check your email address and password.';
+      const nextErrs: Record<string, string> = {};
+      if (res.errorField === 'email') nextErrs.loginEmail = message;
+      else if (res.errorField === 'password') nextErrs.loginPassword = message;
+      else {
+        nextErrs.loginEmail = 'Check your email address.';
+        nextErrs.loginPassword = 'Check your password.';
+      }
+      setFieldErrors(nextErrs);
+      setAuthActionFeedback(
+        res.errorField === 'email' || res.errorField === 'password'
+          ? null
+          : { type: 'error', message }
+      );
+    }
+  };
+
+  const resolveForgotPasswordInput = () => {
+    if (isValidMobilePhoneDigits(phoneInput)) {
+      return { phone: phoneInput.trim(), note: resetNoteInput.trim() };
+    }
+    if (isValidMobilePhoneDigits(resetNoteInput)) {
+      return { phone: resetNoteInput.trim(), note: '' };
+    }
+    return null;
+  };
+
+  const handleRequestAdminReset = async () => {
+    const resolved = resolveForgotPasswordInput();
+    if (!resolved) {
+      const msg =
+        getMobilePhoneValidationError(phoneInput || resetNoteInput) ??
+        'Enter your registered mobile number with + and country code (e.g. +44 77… or +90 57…).';
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.loginPhone;
+        copy.resetPhone = msg;
+        return copy;
+      });
+      setResetFeedback({ type: 'error', message: msg });
+      return;
+    }
+    setIsSubmittingReset(true);
+    setResetFeedback(null);
+    const res = await requestPasswordResetHelp({
+      phone: resolved.phone,
+      channel: 'in_app',
+      note: resolved.note,
+    });
+    setIsSubmittingReset(false);
+    if (!res.ok) {
+      const msg =
+        res.error || 'Could not send password reset request to Admin.';
+      if (res.errorField === 'phone') {
+        setFieldErrors((prev) => {
+          const copy = { ...prev };
+          delete copy.loginPhone;
+          copy.resetPhone = msg;
+          return copy;
+        });
+      }
+      setResetFeedback({ type: 'error', message: msg });
+      return;
+    }
+    setFieldErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.loginPhone;
+      delete copy.resetPhone;
+      return copy;
+    });
+    setResetFeedback({
+      type: 'success',
+      message: `Reset request sent to Admin for ${resolved.phone}. Admin will verify and help you reset your password.`,
+    });
+  };
+
+  const handleWhatsAppAdminReset = async () => {
+    const resolved = resolveForgotPasswordInput();
+    if (!resolved) {
+      const msg =
+        getMobilePhoneValidationError(phoneInput || resetNoteInput) ??
+        'Enter your registered mobile number with + and country code (e.g. +44 77… or +90 57…).';
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.loginPhone;
+        copy.resetPhone = msg;
+        return copy;
+      });
+      setResetFeedback({ type: 'error', message: msg });
+      return;
+    }
+    setFieldErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.loginPhone;
+      delete copy.resetPhone;
+      return copy;
+    });
+    setResetFeedback(null);
+    void requestPasswordResetHelp({
+      phone: resolved.phone,
+      channel: 'whatsapp',
+      note: resolved.note,
+    });
+    const { url, message } = buildAdminWhatsAppResetUrl({
+      adminPhoneRaw: process.env.EXPO_PUBLIC_ADMIN_WHATSAPP_NUMBER,
+      growerPhone: resolved.phone,
+      note: resolved.note,
+    });
+    try {
+      if (url && (await Linking.canOpenURL(url))) {
+        await Linking.openURL(url);
+        setResetFeedback({
+          type: 'success',
+          message: 'Opened WhatsApp with your password reset request to Admin.',
+        });
+        return;
+      }
+      await Share.share({ title: 'WalnutIQ Password Help', message });
+      setResetFeedback({
+        type: 'success',
+        message: 'Prepared your WhatsApp message to share with Admin.',
+      });
+    } catch {
+      setResetFeedback({
+        type: 'error',
+        message: 'Could not open WhatsApp on this device. Please try sending the in-app request above.',
+      });
+    }
+  };
+
+  const autoSaveAccountField = async (
+    fieldLabel: string,
+    overrides?: Partial<{
+      role: AccountType;
+      enableOrchardTools: boolean;
+      displayName: string;
+      phone: string;
+      email: string;
+      experienceLevel: GrowerExperienceLevel;
+      notificationTopics: string[];
+      pushNotificationsEnabled: boolean;
+    }>
+  ) => {
+    if (!isSignedIn) return;
+    const nextRole = overrides?.role ?? draftRole;
+    const nextEnableOrchardTools =
+      nextRole === 'wholesaler'
+        ? (overrides?.enableOrchardTools ?? draftEnableOrchardTools)
+        : false;
+    const nextName = (overrides?.displayName ?? draftDisplayName).trim();
+    const nextPhone = (overrides?.phone ?? draftPhone).trim();
+    const nextEmail = (overrides?.email ?? draftEmail).trim().toLowerCase();
+    const nextExperienceLevel =
+      overrides?.experienceLevel ?? draftExperienceLevel;
+    const nextTopics = overrides?.notificationTopics ?? draftNotificationTopics;
+    const nextPushEnabled =
+      overrides?.pushNotificationsEnabled ?? draftPushEnabled;
+
+    const errs: Record<string, string> = {};
+    if (nextName.length < 2) {
+      errs.draftDisplayName =
+        'Enter Display / Company Name (at least 2 characters).';
+    }
+    const phoneErr = getMobilePhoneValidationError(nextPhone);
+    if (phoneErr) {
+      errs.draftPhone = phoneErr;
+    }
+    if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+      errs.draftEmail = 'Enter a valid email address or leave this field blank.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...errs }));
+      setSaveFeedback(null);
+      const firstErr = Object.values(errs)[0];
+      if (firstErr) {
+        flashAutoSaveToast(firstErr, 'error');
+      }
+      return;
+    }
+
+    const savedOrchard =
+      userProfile.accountType === 'wholesaler'
+        ? userProfile.enableOrchardTools
+        : false;
+    const savedTopicsKey = [...userProfile.notificationTopics].sort().join(',');
+    const nextTopicsKey = [...nextTopics].sort().join(',');
+    const hasDiff =
+      !userProfile.isMarketplaceOnboardingComplete ||
+      nextRole !== userProfile.accountType ||
+      nextEnableOrchardTools !== savedOrchard ||
+      nextName !== userProfile.displayName.trim() ||
+      comparablePhone(nextPhone) !== comparablePhone(userProfile.phone || '') ||
+      nextEmail !== (userProfile.email || '').trim().toLowerCase() ||
+      nextExperienceLevel !== userProfile.experienceLevel ||
+      nextPushEnabled !== userProfile.pushNotificationsEnabled ||
+      nextTopicsKey !== savedTopicsKey;
+
+    if (!hasDiff) {
+      return;
+    }
+
+    const sanitizedPhone = normalizeMobilePhoneWithPlus(nextPhone);
+    if (sanitizedPhone !== draftPhone) {
+      setDraftPhone(sanitizedPhone);
+    }
+
+    setIsSavingSettings(true);
+    setSaveFeedback(null);
+    const result = await saveAccountSettings({
+      displayName: nextName,
+      phone: sanitizedPhone,
+      email: nextEmail,
+      accountType: nextRole,
+      enableOrchardTools: nextEnableOrchardTools,
+      experienceLevel: nextExperienceLevel,
+      notificationTopics: nextTopics,
+      pushNotificationsEnabled: nextPushEnabled,
+    });
+    setIsSavingSettings(false);
+
+    if (!result.ok) {
+      const msg = result.error || 'Could not save changes.';
+      if (/phone|mobile/i.test(msg)) {
+        setFieldErrors((prev) => ({ ...prev, draftPhone: msg }));
+        setSaveFeedback(null);
+      } else if (/email/i.test(msg)) {
+        setFieldErrors((prev) => ({ ...prev, draftEmail: msg }));
+        setSaveFeedback(null);
+      } else {
+        setSaveFeedback({ type: 'error', message: msg });
+      }
+      flashAutoSaveToast(msg, 'error');
+      return;
+    }
+
+    setFieldErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.draftDisplayName;
+      delete copy.draftPhone;
+      delete copy.draftEmail;
+      return copy;
+    });
+    userEditedRef.current = false;
+    setSaveFeedback({ type: 'success', message: `${fieldLabel} Saved` });
+    flashAutoSaveToast(`${fieldLabel} Saved`, 'success');
   };
 
   const handleSaveAccountSettings = async (navigateAfter = true) => {
@@ -370,8 +747,13 @@ export default function GrowerAccountScreen() {
     if (cleanName.length < 2) {
       errs.draftDisplayName = 'Enter Display / Company Name (at least 2 characters).';
     }
-    if (!isValidPhoneDigits(draftPhone)) {
-      errs.draftPhone = 'Enter a valid 8–15 digit mobile number with country code (e.g. +905551234567).';
+    const phoneErr = getMobilePhoneValidationError(draftPhone);
+    if (phoneErr) {
+      errs.draftPhone = phoneErr;
+    }
+    const cleanEmail = draftEmail.trim().toLowerCase();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      errs.draftEmail = 'Enter a valid email address or leave this field blank.';
     }
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
@@ -390,7 +772,7 @@ export default function GrowerAccountScreen() {
     const result = await saveAccountSettings({
       displayName: cleanName,
       phone: draftPhone,
-      email: userProfile.email || undefined,
+      email: cleanEmail,
       accountType: draftRole,
       enableOrchardTools: effectiveOrchard,
       experienceLevel: draftExperienceLevel,
@@ -408,7 +790,7 @@ export default function GrowerAccountScreen() {
       return;
     }
 
-    isDirtyRef.current = false;
+    userEditedRef.current = false;
     setShowUnsavedModal(false);
     setPendingNavAction(null);
     setSaveFeedback({
@@ -431,7 +813,7 @@ export default function GrowerAccountScreen() {
     if (isPureWholesaler) {
       router.replace('/(tabs)/marketplace');
     } else {
-      router.back();
+      safeGoBack(router, isPureWholesaler ? '/(tabs)/marketplace' : '/(tabs)');
     }
   };
 
@@ -472,21 +854,26 @@ export default function GrowerAccountScreen() {
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete Account & Data',
-      'This will permanently delete your WalnutIQ login, marketplace listings/profiles, messages, synced records, and local offline cache. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Permanently',
-          style: 'destructive',
-          onPress: () => {
-            setThemePreference('system');
-            void deleteAccountAndData();
-          },
-        },
-      ]
-    );
+    setDeleteError(null);
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+    setThemePreference('light');
+    const ok = await deleteAccountAndData();
+    setIsDeletingAccount(false);
+    if (ok) {
+      setShowDeleteModal(false);
+      allowLeaveRef.current = true;
+      flashAutoSaveToast('Account and all data permanently deleted.', 'success');
+    } else {
+      setDeleteError(
+        lastSyncMessage ||
+          'Could not complete account deletion. Please sign in again and retry.'
+      );
+    }
   };
 
   return (
@@ -535,20 +922,7 @@ export default function GrowerAccountScreen() {
           </View>
         </View>
 
-        {hasUnsavedChanges && (
-          <View style={styles.unsavedBanner}>
-            <Ionicons name="warning" size={18} color="#9A3412" />
-            <Text style={styles.unsavedBannerText}>
-              {isSignedIn
-                ? "You have unsaved changes (including Account Type or settings). Tap 'Save Account Settings' to apply your menus."
-                : 'You have unsaved registration details. Complete account creation below or discard changes.'}
-            </Text>
-          </View>
-        )}
-
-        {!isSignedIn ? (
-          <WalnutLoginHero />
-        ) : (
+        {isSignedIn && (
           <>
             <Text style={styles.title}>
               {isPureWholesaler
@@ -565,88 +939,269 @@ export default function GrowerAccountScreen() {
                   : 'Back up your walnut tree counts, crop listings, sensor readings, and care schedule across devices.'}
             </Text>
 
-            {/* Active Account Card */}
-            <View style={styles.profileCard}>
-              <View style={styles.profileTop}>
-                <View style={styles.avatarCircle}>
+            {/* Active Account Card (expands in-place on Edit) */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>
+                Account Type, Role & Mobile Number
+              </Text>
+              <Text style={styles.sectionDesc}>
+                {showEditProfileCard
+                  ? 'Changes save automatically when you select an option or leave a text box.'
+                  : 'Your saved account identity, role, and contact details.'}
+              </Text>
+
+              {!showEditProfileCard ? (
+                <View style={styles.careSummaryBox}>
+                  <View style={styles.profileTop}>
+                    <View style={styles.avatarCircle}>
+                      <Ionicons
+                        name={
+                          userProfile.authProvider === 'google'
+                            ? 'logo-google'
+                            : userProfile.authProvider === 'phone'
+                              ? 'call'
+                              : 'mail'
+                        }
+                        size={22}
+                        color="#FFFFFF"
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.profileName}>
+                        {userProfile.displayName}
+                      </Text>
+                      <Text style={styles.profileEmail}>
+                        {[userProfile.phone, userProfile.email].filter(Boolean).join(' • ') ||
+                          'Tap Edit to add mobile number'}
+                      </Text>
+                      <Text style={styles.profileMeta}>
+                        {`${userProfile.accountType === 'wholesaler' ? (isDualRole ? 'Wholesaler + Grower' : 'Wholesaler Buyer') : 'Producer / Grower'} • 👍 ${userProfile.trustedSellerCount + userProfile.trustedBuyerCount} Trust Badges`}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <Text style={styles.inputLabel}>Account Type *</Text>
+                  <View style={styles.roleRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.roleCard,
+                        draftRole === 'producer' && styles.roleCardActive,
+                      ]}
+                      onPress={() => {
+                        setDraftRole('producer');
+                        setSaveFeedback(null);
+                        void autoSaveAccountField('Account Type', { role: 'producer' });
+                      }}
+                    >
+                      <Text style={styles.roleTitle}>🌳 Producer (Grower)</Text>
+                      <Text style={styles.roleDesc}>
+                        Orchard fields, care calendar, Camera AI & crop listings
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.roleCard,
+                        draftRole === 'wholesaler' && styles.roleCardActive,
+                      ]}
+                      onPress={() => {
+                        setDraftRole('wholesaler');
+                        setSaveFeedback(null);
+                        void autoSaveAccountField('Account Type', { role: 'wholesaler' });
+                      }}
+                    >
+                      <Text style={styles.roleTitle}>🏪 Wholesaler (Buyer)</Text>
+                      <Text style={styles.roleDesc}>
+                        Clean Buyer Hub: Marketplace, Buyers Hall & Buyer Desk
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {draftRole === 'wholesaler' && (
+                    <TouchableOpacity
+                      style={styles.optInRow}
+                      onPress={() => {
+                        const next = !draftEnableOrchardTools;
+                        setDraftEnableOrchardTools(next);
+                        setSaveFeedback(null);
+                        void autoSaveAccountField('Grower / Orchard Mode', {
+                          enableOrchardTools: next,
+                        });
+                      }}
+                    >
+                      <Ionicons
+                        name={draftEnableOrchardTools ? 'checkbox' : 'square-outline'}
+                        size={20}
+                        color={Colors.walnutGreen[800]}
+                      />
+                      <Text style={styles.optInText}>
+                        Also Enable Grower / Orchard Mode (unlocks personal Orchard,
+                        Care Plan & Camera AI tabs alongside buying)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <Text style={styles.inputLabel}>Display / Company Name *</Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      Boolean(fieldErrors.draftDisplayName) && styles.inputError,
+                    ]}
+                    value={draftDisplayName}
+                    onChangeText={(text) => {
+                      userEditedRef.current = true;
+                      setDraftDisplayName(text);
+                      clearFieldError('draftDisplayName');
+                      setSaveFeedback(null);
+                    }}
+                    onBlur={() => void autoSaveAccountField('Display / Company Name')}
+                    placeholder="Your name or business name"
+                    placeholderTextColor={Colors.text.muted}
+                  />
+                  {Boolean(fieldErrors.draftDisplayName) && (
+                    <Text style={styles.fieldErrorText}>
+                      {fieldErrors.draftDisplayName}
+                    </Text>
+                  )}
+
+                  <View style={styles.labelWithHelpRow}>
+                    <Text style={[styles.inputLabel, { flex: 1, marginBottom: 0 }]}>
+                      Compulsory Mobile Number (with + and country code) *
+                    </Text>
+                    <CountryCodeHelpButton
+                      onSelectCode={(code) => {
+                        userEditedRef.current = true;
+                        const next = applyDialCodeToPhoneInput(draftPhone, code);
+                        setDraftPhone(next);
+                        clearFieldError('draftPhone');
+                        setSaveFeedback(null);
+                        if (isValidMobilePhoneDigits(next)) {
+                          void autoSaveAccountField('Mobile Number', { phone: next });
+                        }
+                      }}
+                    />
+                  </View>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      Boolean(fieldErrors.draftPhone) && styles.inputError,
+                    ]}
+                    value={draftPhone}
+                    onChangeText={(text) => {
+                      userEditedRef.current = true;
+                      setDraftPhone(text);
+                      clearFieldError('draftPhone');
+                      setSaveFeedback(null);
+                    }}
+                    onBlur={() => void autoSaveAccountField('Mobile Number')}
+                    keyboardType="phone-pad"
+                    placeholder="+447712345678 or +905712345678"
+                    placeholderTextColor={Colors.text.muted}
+                  />
+                  {Boolean(fieldErrors.draftPhone) ? (
+                    <Text style={styles.fieldErrorText}>{fieldErrors.draftPhone}</Text>
+                  ) : (
+                    <Text style={styles.fieldHelperText}>
+                      Use +countrycode number (e.g. +44 77… or +90 57…). Tap ? for all country codes.
+                    </Text>
+                  )}
+
+                  <Text style={styles.inputLabel}>
+                    Email Address (Optional — leave blank if no email)
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      Boolean(fieldErrors.draftEmail) && styles.inputError,
+                    ]}
+                    value={draftEmail}
+                    onChangeText={(text) => {
+                      userEditedRef.current = true;
+                      setDraftEmail(text);
+                      clearFieldError('draftEmail');
+                      setSaveFeedback(null);
+                    }}
+                    onBlur={() => void autoSaveAccountField('Email Address')}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    placeholder="Optional (e.g. you@example.com)"
+                    placeholderTextColor={Colors.text.muted}
+                  />
+                  {Boolean(fieldErrors.draftEmail) && (
+                    <Text style={styles.fieldErrorText}>{fieldErrors.draftEmail}</Text>
+                  )}
+
+                  {saveFeedback && (
+                    <View
+                      style={[
+                        styles.feedbackBox,
+                        saveFeedback.type === 'error'
+                          ? styles.feedbackError
+                          : styles.feedbackSuccess,
+                      ]}
+                    >
+                      <View style={styles.feedbackRow}>
+                        <Ionicons
+                          name={
+                            saveFeedback.type === 'error'
+                              ? 'alert-circle'
+                              : 'checkmark-circle'
+                          }
+                          size={18}
+                          color={
+                            saveFeedback.type === 'error'
+                              ? isDark
+                                ? '#FCA5A5'
+                                : '#B91C1C'
+                              : Colors.walnutGreen[700]
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.feedbackText,
+                            saveFeedback.type === 'error' && styles.feedbackTextError,
+                          ]}
+                        >
+                          {saveFeedback.message}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </>
+              )}
+
+              <View style={styles.cardCornerEditRow}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showEditProfileCard ? 'Done editing account' : 'Edit account details'
+                  }
+                  style={[
+                    styles.profileEditBtn,
+                    showEditProfileCard
+                      ? styles.profileDoneBtn
+                      : styles.profileEditBtnAmber,
+                  ]}
+                  onPress={handleToggleEditProfile}
+                >
                   <Ionicons
-                    name={
-                      userProfile.authProvider === 'google'
-                        ? 'logo-google'
-                        : userProfile.authProvider === 'phone'
-                          ? 'call'
-                          : 'mail'
-                    }
-                    size={22}
+                    name={showEditProfileCard ? 'checkmark' : 'create-outline'}
+                    size={15}
                     color="#FFFFFF"
                   />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.profileName}>
-                    {userProfile.displayName}
+                  <Text style={styles.profileEditBtnText}>
+                    {showEditProfileCard ? 'Done' : 'Edit'}
                   </Text>
-                  <Text style={styles.profileEmail}>
-                    {[userProfile.phone, userProfile.email].filter(Boolean).join(' • ') ||
-                      'Complete mobile number below'}
-                  </Text>
-                  <Text style={styles.profileMeta}>
-                    {`${userProfile.accountType === 'wholesaler' ? (isDualRole ? 'Wholesaler + Grower' : 'Wholesaler Buyer') : 'Producer / Grower'} • 👍 ${userProfile.trustedSellerCount + userProfile.trustedBuyerCount} Trust Badges`}
-                  </Text>
-                </View>
+                </TouchableOpacity>
               </View>
             </View>
           </>
         )}
 
-        {lastRecoveryCode && (
-          <View style={styles.recoveryCard}>
-            <Text style={styles.recoveryTitle}>
-              Save Your Offline Recovery Backup Code
-            </Text>
-            <Text style={styles.recoveryCode}>{lastRecoveryCode}</Text>
-            <Text style={styles.recoveryNote}>
-              No SMS fees needed: store this code safely to recover your phone
-              account if you forget your password.
-            </Text>
-            <TouchableOpacity
-              style={styles.recoveryDoneBtn}
-              onPress={clearLastRecoveryCode}
-            >
-              <Text style={styles.recoveryDoneText}>I Saved My Code</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {lastSyncMessage && (
-          <View style={styles.noticeBanner}>
-            <Ionicons
-              name="information-circle"
-              size={18}
-              color={Colors.walnutGreen[800]}
-            />
-            <Text style={styles.noticeText}>{lastSyncMessage}</Text>
-          </View>
-        )}
-
         {!isSignedIn && (
           <>
-            {/* Option 1: Google Sign-In */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Quick Sign-In</Text>
-              <Text style={styles.sectionDesc}>
-                Sign in with your Google account or register with a mobile
-                number (email is optional).
-              </Text>
-              <TouchableOpacity
-                style={styles.googleBtn}
-                onPress={signInWithGoogle}
-              >
-                <Ionicons name="logo-google" size={18} color="#FFFFFF" />
-                <Text style={styles.googleBtnText}>Continue with Google</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Option 2: Phone-First Registration / Login */}
+            {/* Phone-First Registration / Login */}
             <View style={styles.sectionCard}>
               <View style={styles.modeSwitchRow}>
                 {(
@@ -662,7 +1217,13 @@ export default function GrowerAccountScreen() {
                       styles.modePill,
                       authTab === t.id && styles.modePillActive,
                     ]}
-                    onPress={() => setAuthTab(t.id)}
+                    onPress={() => {
+                      setAuthTab(t.id);
+                      setFieldErrors({});
+                      setAuthActionFeedback(null);
+                      setShowForgotPassword(false);
+                      setResetFeedback(null);
+                    }}
                   >
                     <Text
                       style={[
@@ -743,9 +1304,20 @@ export default function GrowerAccountScreen() {
                     <Text style={styles.fieldErrorText}>{fieldErrors.regName}</Text>
                   )}
 
-                  <Text style={styles.inputLabel}>
-                    Mobile Phone Number (Compulsory, with country code) *
-                  </Text>
+                  <View style={styles.labelWithHelpRow}>
+                    <Text style={[styles.inputLabel, { flex: 1, marginBottom: 0 }]}>
+                      Mobile Phone Number (Compulsory, with + and country code) *
+                    </Text>
+                    <CountryCodeHelpButton
+                      onSelectCode={(code) => {
+                        setPhoneInput((prev) =>
+                          applyDialCodeToPhoneInput(prev, code)
+                        );
+                        clearFieldError('regPhone');
+                        setAuthActionFeedback(null);
+                      }}
+                    />
+                  </View>
                   <TextInput
                     style={[styles.input, Boolean(fieldErrors.regPhone) && styles.inputError]}
                     value={phoneInput}
@@ -755,7 +1327,7 @@ export default function GrowerAccountScreen() {
                       setAuthActionFeedback(null);
                     }}
                     keyboardType="phone-pad"
-                    placeholder="+905551234567"
+                    placeholder="+447712345678 or +905712345678"
                     placeholderTextColor={Colors.text.muted}
                   />
                   {Boolean(fieldErrors.regPhone) && (
@@ -783,7 +1355,7 @@ export default function GrowerAccountScreen() {
                   )}
 
                   <Text style={styles.inputLabel}>
-                    Password (minimum 8 characters) *
+                    Password (minimum {MIN_AUTH_PASSWORD_LENGTH} characters) *
                   </Text>
                   <TextInput
                     style={[styles.input, Boolean(fieldErrors.regPassword) && styles.inputError]}
@@ -794,7 +1366,7 @@ export default function GrowerAccountScreen() {
                       setAuthActionFeedback(null);
                     }}
                     secureTextEntry
-                    placeholder="At least 8 characters"
+                    placeholder={`At least ${MIN_AUTH_PASSWORD_LENGTH} characters`}
                     placeholderTextColor={Colors.text.muted}
                   />
                   {Boolean(fieldErrors.regPassword) && (
@@ -818,7 +1390,20 @@ export default function GrowerAccountScreen() {
                   <Text style={styles.sectionTitle}>
                     Sign In with Mobile Number
                   </Text>
-                  <Text style={styles.inputLabel}>Mobile Phone Number *</Text>
+                  <View style={styles.labelWithHelpRow}>
+                    <Text style={[styles.inputLabel, { flex: 1, marginBottom: 0 }]}>
+                      Mobile Phone Number *
+                    </Text>
+                    <CountryCodeHelpButton
+                      onSelectCode={(code) => {
+                        setPhoneInput((prev) =>
+                          applyDialCodeToPhoneInput(prev, code)
+                        );
+                        clearFieldError('loginPhone');
+                        setAuthActionFeedback(null);
+                      }}
+                    />
+                  </View>
                   <TextInput
                     style={[styles.input, Boolean(fieldErrors.loginPhone) && styles.inputError]}
                     value={phoneInput}
@@ -828,7 +1413,7 @@ export default function GrowerAccountScreen() {
                       setAuthActionFeedback(null);
                     }}
                     keyboardType="phone-pad"
-                    placeholder="+905551234567"
+                    placeholder="+447712345678 or +905712345678"
                     placeholderTextColor={Colors.text.muted}
                   />
                   {Boolean(fieldErrors.loginPhone) && (
@@ -845,7 +1430,7 @@ export default function GrowerAccountScreen() {
                       setAuthActionFeedback(null);
                     }}
                     secureTextEntry
-                    placeholder="8+ character password"
+                    placeholder="Your account password"
                     placeholderTextColor={Colors.text.muted}
                   />
                   {Boolean(fieldErrors.loginPassword) && (
@@ -859,6 +1444,126 @@ export default function GrowerAccountScreen() {
                     <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
                     <Text style={styles.emailBtnText}>Sign In with Mobile</Text>
                   </TouchableOpacity>
+
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={styles.forgotToggleBtn}
+                    onPress={() => {
+                      setShowForgotPassword((v) => !v);
+                      setResetFeedback(null);
+                    }}
+                  >
+                    <Ionicons
+                      name="help-buoy-outline"
+                      size={16}
+                      color={Colors.walnutGreen[800]}
+                    />
+                    <Text style={styles.forgotToggleText}>
+                      Forgot Password? Ask Admin for Help
+                    </Text>
+                  </TouchableOpacity>
+
+                  {showForgotPassword && (
+                    <View style={styles.forgotBox}>
+                      <Text style={styles.forgotTitle}>
+                        Forgot Password — Contact Admin
+                      </Text>
+                      <Text style={styles.forgotDesc}>
+                        Your request is saved straight to the Admin queue
+                        (auto-approved for Admin review only — never
+                        self-approved for security) or you can message Admin on
+                        WhatsApp.
+                      </Text>
+                      <TextInput
+                        style={[
+                          styles.input,
+                          Boolean(fieldErrors.resetPhone) && styles.inputError,
+                        ]}
+                        value={resetNoteInput}
+                        onChangeText={(t) => {
+                          setResetNoteInput(t);
+                          clearFieldError('resetPhone');
+                          clearFieldError('loginPhone');
+                          setResetFeedback(null);
+                        }}
+                        placeholder="Mobile number (with + and country code), name or orchard"
+                        placeholderTextColor={Colors.text.muted}
+                      />
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        disabled={isSubmittingReset}
+                        style={[
+                          styles.emailBtn,
+                          { marginTop: 4 },
+                          isSubmittingReset && { opacity: 0.7 },
+                        ]}
+                        onPress={() => void handleRequestAdminReset()}
+                      >
+                        <Ionicons
+                          name="send-outline"
+                          size={17}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.emailBtnText}>
+                          {isSubmittingReset
+                            ? 'Sending Request...'
+                            : 'Send Reset Request to Admin'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        style={styles.whatsappBtn}
+                        onPress={() => void handleWhatsAppAdminReset()}
+                      >
+                        <Ionicons
+                          name="logo-whatsapp"
+                          size={18}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.emailBtnText}>
+                          Message Admin on WhatsApp
+                        </Text>
+                      </TouchableOpacity>
+
+                      {resetFeedback && (
+                        <View
+                          style={[
+                            styles.feedbackBox,
+                            resetFeedback.type === 'error'
+                              ? styles.feedbackError
+                              : styles.feedbackSuccess,
+                          ]}
+                        >
+                          <View style={styles.feedbackRow}>
+                            <Ionicons
+                              name={
+                                resetFeedback.type === 'error'
+                                  ? 'alert-circle'
+                                  : 'checkmark-circle'
+                              }
+                              size={18}
+                              color={
+                                resetFeedback.type === 'error'
+                                  ? isDark
+                                    ? '#FCA5A5'
+                                    : '#B91C1C'
+                                  : Colors.walnutGreen[700]
+                              }
+                            />
+                            <Text
+                              style={[
+                                styles.feedbackText,
+                                resetFeedback.type === 'error' &&
+                                  styles.feedbackTextError,
+                              ]}
+                            >
+                              {resetFeedback.message}
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+                    </View>
+                  )}
                 </>
               )}
 
@@ -907,6 +1612,23 @@ export default function GrowerAccountScreen() {
                     <Ionicons name="mail-outline" size={18} color="#FFFFFF" />
                     <Text style={styles.emailBtnText}>Sign In with Email</Text>
                   </TouchableOpacity>
+
+                  <View style={styles.orDividerRow}>
+                    <View style={styles.orDividerLine} />
+                    <Text style={styles.orDividerText}>OR</Text>
+                    <View style={styles.orDividerLine} />
+                  </View>
+
+                  <View style={styles.googleInlineBox}>
+                    <Text style={styles.googleInlineLabel}>Quick Sign-In</Text>
+                    <TouchableOpacity
+                      style={styles.googleBtn}
+                      onPress={() => void handleGoogleSignIn()}
+                    >
+                      <Ionicons name="logo-google" size={18} color="#FFFFFF" />
+                      <Text style={styles.googleBtnText}>Continue with Google</Text>
+                    </TouchableOpacity>
+                  </View>
                 </>
               )}
 
@@ -919,7 +1641,32 @@ export default function GrowerAccountScreen() {
                       : styles.feedbackSuccess,
                   ]}
                 >
-                  <Text style={styles.feedbackText}>{authActionFeedback.message}</Text>
+                  <View style={styles.feedbackRow}>
+                    <Ionicons
+                      name={
+                        authActionFeedback.type === 'error'
+                          ? 'alert-circle'
+                          : 'checkmark-circle'
+                      }
+                      size={18}
+                      color={
+                        authActionFeedback.type === 'error'
+                          ? isDark
+                            ? '#FCA5A5'
+                            : '#B91C1C'
+                          : Colors.walnutGreen[700]
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.feedbackText,
+                        authActionFeedback.type === 'error' &&
+                          styles.feedbackTextError,
+                      ]}
+                    >
+                      {authActionFeedback.message}
+                    </Text>
+                  </View>
                 </View>
               )}
             </View>
@@ -938,173 +1685,6 @@ export default function GrowerAccountScreen() {
               </Text>
             </TouchableOpacity>
           </>
-        )}
-
-        {/* App Theme / Dark-Light-System Appearance Selector */}
-        <ThemeModeSelectorCard />
-
-        {/* Signed-In Account Role, Mobile & Dynamic Menu Setup */}
-        {isSignedIn && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>
-              Account Type, Role & Mobile Number
-            </Text>
-            <Text style={styles.sectionDesc}>
-              {!userProfile.isMarketplaceOnboardingComplete
-                ? 'Choose your role and enter your compulsory mobile number to unlock tailored Marketplace menus.'
-                : 'Adjust your account mode or mobile number below, then tap "Save Account Settings" to dynamically update all tabs and menus.'}
-            </Text>
-
-            <Text style={styles.inputLabel}>Account Type *</Text>
-            <View style={styles.roleRow}>
-              <TouchableOpacity
-                style={[
-                  styles.roleCard,
-                  draftRole === 'producer' && styles.roleCardActive,
-                ]}
-                onPress={() => {
-                  setDraftRole('producer');
-                  setSaveFeedback(null);
-                }}
-              >
-                <Text style={styles.roleTitle}>🌳 Producer (Grower)</Text>
-                <Text style={styles.roleDesc}>
-                  Orchard fields, care calendar, Camera AI & crop listings
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.roleCard,
-                  draftRole === 'wholesaler' && styles.roleCardActive,
-                ]}
-                onPress={() => {
-                  setDraftRole('wholesaler');
-                  setSaveFeedback(null);
-                }}
-              >
-                <Text style={styles.roleTitle}>🏪 Wholesaler (Buyer)</Text>
-                <Text style={styles.roleDesc}>
-                  Clean Buyer Hub: Marketplace, Buyers Hall & Buyer Desk
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {draftRole === 'wholesaler' && (
-              <TouchableOpacity
-                style={styles.optInRow}
-                onPress={() => {
-                  setDraftEnableOrchardTools((v) => !v);
-                  setSaveFeedback(null);
-                }}
-              >
-                <Ionicons
-                  name={draftEnableOrchardTools ? 'checkbox' : 'square-outline'}
-                  size={20}
-                  color={Colors.walnutGreen[800]}
-                />
-                <Text style={styles.optInText}>
-                  Also Enable Grower / Orchard Mode (unlocks personal Orchard,
-                  Care Plan & Camera AI tabs alongside buying)
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            <Text style={styles.inputLabel}>Display / Company Name *</Text>
-            <TextInput
-              style={[
-                styles.input,
-                Boolean(fieldErrors.draftDisplayName) && styles.inputError,
-              ]}
-              value={draftDisplayName}
-              onChangeText={(text) => {
-                setDraftDisplayName(text);
-                clearFieldError('draftDisplayName');
-                setSaveFeedback(null);
-              }}
-              placeholder="Your name or business name"
-              placeholderTextColor={Colors.text.muted}
-            />
-            {Boolean(fieldErrors.draftDisplayName) && (
-              <Text style={styles.fieldErrorText}>
-                {fieldErrors.draftDisplayName}
-              </Text>
-            )}
-
-            <Text style={styles.inputLabel}>
-              Compulsory Mobile Number (E.164 with country code) *
-            </Text>
-            <TextInput
-              style={[
-                styles.input,
-                Boolean(fieldErrors.draftPhone) && styles.inputError,
-              ]}
-              value={draftPhone}
-              onChangeText={(text) => {
-                setDraftPhone(text);
-                clearFieldError('draftPhone');
-                setSaveFeedback(null);
-              }}
-              keyboardType="phone-pad"
-              placeholder="+905551234567"
-              placeholderTextColor={Colors.text.muted}
-            />
-            {Boolean(fieldErrors.draftPhone) && (
-              <Text style={styles.fieldErrorText}>{fieldErrors.draftPhone}</Text>
-            )}
-
-            {!draftShowOrchardTools && (
-              <>
-                {hasUnsavedChanges && (
-                  <View style={styles.unsavedBanner}>
-                    <Ionicons name="warning" size={16} color="#9A3412" />
-                    <Text style={styles.unsavedBannerText}>
-                      Unsaved changes pending — tap Save Account Settings to update menus.
-                    </Text>
-                  </View>
-                )}
-
-                <View style={styles.saveBtnRow}>
-                  {hasUnsavedChanges && (
-                    <TouchableOpacity
-                      style={styles.resetDraftBtn}
-                      onPress={handleDiscardDrafts}
-                    >
-                      <Text style={styles.resetDraftBtnText}>Reset</Text>
-                    </TouchableOpacity>
-                  )}
-                  <TouchableOpacity
-                    style={[
-                      styles.emailBtn,
-                      { flex: 1, marginTop: 0 },
-                      isSavingSettings && { opacity: 0.7 },
-                    ]}
-                    disabled={isSavingSettings}
-                    onPress={() => void handleSaveAccountSettings(true)}
-                  >
-                    <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
-                    <Text style={styles.emailBtnText}>
-                      {isSavingSettings
-                        ? 'Saving Settings...'
-                        : 'Save Account Settings'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {saveFeedback && (
-                  <View
-                    style={[
-                      styles.feedbackBox,
-                      saveFeedback.type === 'error'
-                        ? styles.feedbackError
-                        : styles.feedbackSuccess,
-                    ]}
-                  >
-                    <Text style={styles.feedbackText}>{saveFeedback.message}</Text>
-                  </View>
-                )}
-              </>
-            )}
-          </View>
         )}
 
         {/* Grower Care Level & Notification Preferences (Producer or Opt-in Orchard Mode) */}
@@ -1128,307 +1708,356 @@ export default function GrowerAccountScreen() {
                   howToDoIt: [
                     'Tap Beginner, Experienced, or Expert to tailor guidance complexity.',
                     'Toggle Push Alerts On/Off and tap topic chips (Weather, Fertilizing Season, Blight, Seminars & Expos, Maintenance, News).',
-                    'Tap "Save Account Settings" below to commit all role & care changes.',
+                    'Changes save automatically as soon as you select a level or alert topic.',
                   ],
                   whatToExpect:
-                    'Saving commits your preferences to Convex and updates your navigation menus immediately.',
+                    'Changes save immediately to your account profile and update your alert preferences.',
                 }}
               />
             </View>
             <Text style={styles.sectionDesc}>
-              Choose your orchard experience tier and which WalnutIQ alerts you
-              want pushed to your phone.
+              {showEditCareCard
+                ? 'Choose your orchard experience tier and which WalnutIQ alerts you want pushed to your phone.'
+                : 'Your current orchard experience tier and notification alert settings.'}
             </Text>
 
-            <Text style={styles.prefSubheading}>Experience Level</Text>
-            <View style={styles.levelRow}>
-              {EXPERIENCE_LEVELS.map((lvl) => {
-                const active = draftExperienceLevel === lvl.id;
-                return (
+            {!showEditCareCard ? (
+              <View style={styles.careSummaryBox}>
+                <View style={styles.careSummaryRow}>
+                  <Text style={styles.careSummaryLabel}>Experience Level</Text>
+                  <Text style={styles.careSummaryValue}>
+                    {savedExperienceLabel}
+                  </Text>
+                </View>
+                <View style={styles.careSummaryRow}>
+                  <Text style={styles.careSummaryLabel}>Push Alerts</Text>
+                  <Text style={styles.careSummaryValue}>
+                    {userProfile.pushNotificationsEnabled
+                      ? 'Enabled (ON)'
+                      : 'Paused'}
+                  </Text>
+                </View>
+                <View style={styles.careSummaryRow}>
+                  <Text style={styles.careSummaryLabel}>
+                    Active Topics ({savedTopicLabels.length})
+                  </Text>
+                  <Text style={[styles.careSummaryValue, { flex: 1, textAlign: 'right' }]}>
+                    {savedTopicLabels.length > 0
+                      ? savedTopicLabels.join(' • ')
+                      : 'None selected'}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.prefSubheading}>Experience Level</Text>
+                <View style={styles.levelRow}>
+                  {EXPERIENCE_LEVELS.map((lvl) => {
+                    const active = draftExperienceLevel === lvl.id;
+                    return (
+                      <TouchableOpacity
+                        key={lvl.id}
+                        style={[styles.levelBtn, active && styles.levelBtnActive]}
+                        onPress={() => {
+                          setDraftExperienceLevel(lvl.id);
+                          setSaveFeedback(null);
+                          void autoSaveAccountField('Experience Level', {
+                            experienceLevel: lvl.id,
+                          });
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.levelBtnTitle,
+                            active && styles.levelBtnTitleActive,
+                          ]}
+                        >
+                          {lvl.label}
+                        </Text>
+                        <Text style={styles.levelBtnDesc}>{lvl.desc}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.pushToggleRow}>
+                  <Text style={styles.prefSubheading}>
+                    Notification Topics ({draftPushEnabled ? 'Enabled' : 'Paused'})
+                  </Text>
                   <TouchableOpacity
-                    key={lvl.id}
-                    style={[styles.levelBtn, active && styles.levelBtnActive]}
+                    style={[
+                      styles.pushPill,
+                      draftPushEnabled && styles.pushPillActive,
+                    ]}
                     onPress={() => {
-                      setDraftExperienceLevel(lvl.id);
+                      const next = !draftPushEnabled;
+                      setDraftPushEnabled(next);
                       setSaveFeedback(null);
+                      void autoSaveAccountField('Notification Alerts', {
+                        pushNotificationsEnabled: next,
+                      });
                     }}
                   >
                     <Text
                       style={[
-                        styles.levelBtnTitle,
-                        active && styles.levelBtnTitleActive,
+                        styles.pushPillText,
+                        draftPushEnabled && styles.pushPillTextActive,
                       ]}
                     >
-                      {lvl.label}
+                      {draftPushEnabled ? 'Alerts ON' : 'Paused'}
                     </Text>
-                    <Text style={styles.levelBtnDesc}>{lvl.desc}</Text>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
+                </View>
 
-            <View style={styles.pushToggleRow}>
-              <Text style={styles.prefSubheading}>
-                Notification Topics ({draftPushEnabled ? 'Enabled' : 'Paused'})
-              </Text>
+                <View style={styles.topicWrap}>
+                  {NOTIFICATION_TOPIC_OPTIONS.map((topic) => {
+                    const selected = draftNotificationTopics.includes(topic.id);
+                    return (
+                      <TouchableOpacity
+                        key={topic.id}
+                        style={[styles.topicChip, selected && styles.topicChipActive]}
+                        onPress={() => {
+                          const next = selected
+                            ? draftNotificationTopics.filter((t) => t !== topic.id)
+                            : [...draftNotificationTopics, topic.id];
+                          setDraftNotificationTopics(next);
+                          setSaveFeedback(null);
+                          void autoSaveAccountField('Notification Topics', {
+                            notificationTopics: next,
+                          });
+                        }}
+                      >
+                        <Ionicons
+                          name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={14}
+                          color={
+                            selected
+                              ? Colors.walnutGreen[800]
+                              : Colors.walnutShell[500]
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.topicChipText,
+                            selected && styles.topicChipTextActive,
+                          ]}
+                        >
+                          {topic.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            <View style={styles.cardCornerEditRow}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={
+                  showEditCareCard
+                    ? 'Done editing care level and notifications'
+                    : 'Edit care level and notifications'
+                }
                 style={[
-                  styles.pushPill,
-                  draftPushEnabled && styles.pushPillActive,
+                  styles.profileEditBtn,
+                  showEditCareCard
+                    ? styles.profileDoneBtn
+                    : styles.profileEditBtnAmber,
                 ]}
-                onPress={() => {
-                  setDraftPushEnabled((prev) => !prev);
-                  setSaveFeedback(null);
-                }}
+                onPress={handleToggleEditCare}
               >
-                <Text
-                  style={[
-                    styles.pushPillText,
-                    draftPushEnabled && styles.pushPillTextActive,
-                  ]}
-                >
-                  {draftPushEnabled ? 'Alerts ON' : 'Paused'}
+                <Ionicons
+                  name={showEditCareCard ? 'checkmark' : 'create-outline'}
+                  size={15}
+                  color="#FFFFFF"
+                />
+                <Text style={styles.profileEditBtnText}>
+                  {showEditCareCard ? 'Done' : 'Edit'}
                 </Text>
               </TouchableOpacity>
             </View>
-
-            <View style={styles.topicWrap}>
-              {NOTIFICATION_TOPIC_OPTIONS.map((topic) => {
-                const selected = draftNotificationTopics.includes(topic.id);
-                return (
-                  <TouchableOpacity
-                    key={topic.id}
-                    style={[styles.topicChip, selected && styles.topicChipActive]}
-                    onPress={() => {
-                      const next = selected
-                        ? draftNotificationTopics.filter((t) => t !== topic.id)
-                        : [...draftNotificationTopics, topic.id];
-                      setDraftNotificationTopics(next);
-                      setSaveFeedback(null);
-                    }}
-                  >
-                    <Ionicons
-                      name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={14}
-                      color={
-                        selected
-                          ? Colors.walnutGreen[800]
-                          : Colors.walnutShell[500]
-                      }
-                    />
-                    <Text
-                      style={[
-                        styles.topicChipText,
-                        selected && styles.topicChipTextActive,
-                      ]}
-                    >
-                      {topic.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {hasUnsavedChanges && (
-              <View style={[styles.unsavedBanner, { marginTop: 12, marginBottom: 4 }]}>
-                <Ionicons name="warning" size={16} color="#9A3412" />
-                <Text style={styles.unsavedBannerText}>
-                  Unsaved changes pending — tap Save Account Settings to apply.
-                </Text>
-              </View>
-            )}
-
-            <View style={[styles.saveBtnRow, { marginTop: 10 }]}>
-              {hasUnsavedChanges && (
-                <TouchableOpacity
-                  style={styles.resetDraftBtn}
-                  onPress={handleDiscardDrafts}
-                >
-                  <Text style={styles.resetDraftBtnText}>Reset</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={[
-                  styles.emailBtn,
-                  { flex: 1, marginTop: 0 },
-                  isSavingSettings && { opacity: 0.7 },
-                ]}
-                disabled={isSavingSettings}
-                onPress={() => void handleSaveAccountSettings(true)}
-              >
-                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
-                <Text style={styles.emailBtnText}>
-                  {isSavingSettings
-                    ? 'Saving Settings...'
-                    : 'Save Account Settings'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {saveFeedback && (
-              <View
-                style={[
-                  styles.feedbackBox,
-                  saveFeedback.type === 'error'
-                    ? styles.feedbackError
-                    : styles.feedbackSuccess,
-                ]}
-              >
-                <Text style={styles.feedbackText}>{saveFeedback.message}</Text>
-              </View>
-            )}
           </View>
         )}
 
         {/* Account Data, Export & Backup Controls */}
-        <View style={styles.sectionCard}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={styles.sectionTitle}>
+        {isSignedIn && (
+          <View style={styles.sectionCard}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.sectionTitle}>
+                {isPureWholesaler
+                  ? 'Account Data, Export & Security'
+                  : 'Orchard & Trade Cloud Backup'}
+              </Text>
+              <HelpButton
+                help={{
+                  title: isPureWholesaler
+                    ? 'Account Data, GDPR Export & Deletion'
+                    : 'Cloud Backup, GDPR Export & Deletion',
+                  whatItDoes: isPureWholesaler
+                    ? 'Manages GDPR JSON export of your Wholesaler profile, Buy Requests, and trade threads, plus Log Out and permanent account deletion.'
+                    : 'Manages manual Convex backup, GDPR JSON data export, Log Out, and permanent account deletion.',
+                  howToDoIt: isPureWholesaler
+                    ? [
+                      'Tap "Export My Buyer Data (GDPR JSON)" to download or share your marketplace records.',
+                      'Tap "Log Out" to sign out safely, or "Delete Account & Data" to erase all cloud + local records.',
+                    ]
+                    : [
+                      'Tap "Back Up Pending Orchard Logs" to upload queued SQLite records immediately.',
+                      'Tap "Export My Orchard & Trade Data (GDPR JSON)" to download or share a copy of your records.',
+                      'Tap "Log Out" to lock orchard menus, or "Delete Account & Data" to erase all cloud + local records.',
+                    ],
+                  whatToExpect:
+                    'Account deletion permanently removes your Convex records, marketplace listings/profiles, messages, local SQLite cache, and Clerk login.',
+                }}
+              />
+            </View>
+            <Text style={styles.sectionDesc}>
               {isPureWholesaler
-                ? 'Account Data, Export & Security'
-                : 'Orchard & Trade Cloud Backup'}
+                ? 'Your buyer profile, buy requests, and trade messages sync securely with Convex Cloud.'
+                : 'Your tree counts, crop drafts, and care logs work offline in the grove and back up automatically when signal returns.'}
             </Text>
-            <HelpButton
-              help={{
-                title: isPureWholesaler
-                  ? 'Account Data, GDPR Export & Deletion'
-                  : 'Cloud Backup, GDPR Export & Deletion',
-                whatItDoes: isPureWholesaler
-                  ? 'Manages GDPR JSON export of your Wholesaler profile, Buy Requests, and trade threads, plus Log Out and permanent account deletion.'
-                  : 'Manages manual Convex backup, GDPR JSON data export, Log Out, and permanent account deletion.',
-                howToDoIt: isPureWholesaler
-                  ? [
-                    'Tap "Export My Buyer Data (GDPR JSON)" to download or share your marketplace records.',
-                    'Tap "Log Out" to sign out safely, or "Delete Account & Data" to erase all cloud + local records.',
-                  ]
-                  : [
-                    'Tap "Back Up Pending Orchard Logs" to upload queued SQLite records immediately.',
-                    'Tap "Export My Orchard & Trade Data (GDPR JSON)" to download or share a copy of your records.',
-                    'Tap "Log Out" to lock orchard menus, or "Delete Account & Data" to erase all cloud + local records.',
-                  ],
-                whatToExpect:
-                  'Account deletion permanently removes your Convex records, marketplace listings/profiles, messages, local SQLite cache, and Clerk login.',
-              }}
-            />
-          </View>
-          <Text style={styles.sectionDesc}>
-            {isPureWholesaler
-              ? 'Your buyer profile, buy requests, and trade messages sync securely with Convex Cloud.'
-              : 'Your tree counts, crop drafts, and care logs work offline in the grove and back up automatically when signal returns.'}
-          </Text>
 
-          {!isPureWholesaler && (
+            {!isPureWholesaler && (
+              <TouchableOpacity
+                style={styles.syncActionBtn}
+                onPress={() => void syncPendingToConvex()}
+              >
+                <Ionicons name="cloud-upload" size={16} color="#FFFFFF" />
+                <Text style={styles.syncActionBtnText}>
+                  Back Up Pending Orchard Logs ({pendingUploadCount})
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity
-              style={styles.syncActionBtn}
-              onPress={() => void syncPendingToConvex()}
+              style={[
+                styles.offlineToggleBtn,
+                !isPureWholesaler && { marginTop: 10 },
+              ]}
+              onPress={() => void handleExportData()}
             >
-              <Ionicons name="cloud-upload" size={16} color="#FFFFFF" />
-              <Text style={styles.syncActionBtnText}>
-                Back Up Pending Orchard Logs ({pendingUploadCount})
+              <Ionicons
+                name="download-outline"
+                size={16}
+                color={Colors.walnutGreen[800]}
+              />
+              <Text style={styles.offlineToggleText}>
+                {isPureWholesaler
+                  ? 'Export My Buyer Data (GDPR JSON)'
+                  : 'Export My Orchard & Trade Data (GDPR JSON)'}
               </Text>
             </TouchableOpacity>
-          )}
 
-          <TouchableOpacity
-            style={[
-              styles.offlineToggleBtn,
-              !isPureWholesaler && { marginTop: 10 },
-            ]}
-            onPress={() => void handleExportData()}
-          >
-            <Ionicons
-              name="download-outline"
-              size={16}
-              color={Colors.walnutGreen[800]}
-            />
-            <Text style={styles.offlineToggleText}>
-              {isPureWholesaler
-                ? 'Export My Buyer Data (GDPR JSON)'
-                : 'Export My Orchard & Trade Data (GDPR JSON)'}
-            </Text>
-          </TouchableOpacity>
-
-          {isSignedIn && (
-            <>
-              <TouchableOpacity
-                style={styles.offlineToggleBtn}
-                onPress={() => void signOutToOfflineMode()}
-              >
-                <Ionicons
-                  name="log-out-outline"
-                  size={16}
-                  color={Colors.walnutShell[700]}
-                />
-                <Text style={styles.offlineToggleText}>
-                  {isPureWholesaler ? 'Log Out' : 'Log Out (Lock Orchard Menus)'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.deleteDangerBtn}
-                onPress={handleDeleteAccount}
-              >
-                <Ionicons
-                  name="trash-outline"
-                  size={16}
-                  color={isDark ? '#FCA5A5' : '#9B1C1C'}
-                />
-                <Text style={styles.deleteDangerBtnText}>
-                  Delete Account &amp; Data
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-
-        {/* Quick How-To Guide, Help & Contact */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Quick How-To Guide &amp; Help</Text>
-          <Text style={styles.sectionDesc}>
-            Review the animated onboarding walkthrough anytime, browse FAQs, or reach support.
-          </Text>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.guidePrimaryBtn}
-            onPress={openOnboardingTour}
-          >
-            <Ionicons name="play-circle-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.guidePrimaryBtnText}>
-              Replay Onboarding Slides (How-To Guide)
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.guideSecondaryRow}>
             <TouchableOpacity
-              accessibilityRole="button"
-              style={styles.guideSecondaryBtn}
-              onPress={() => router.push('/help')}
+              style={styles.offlineToggleBtn}
+              onPress={() => {
+                setThemePreference('light');
+                void signOutToOfflineMode();
+              }}
             >
               <Ionicons
-                name="help-circle-outline"
-                size={18}
-                color={Colors.walnutGreen[900]}
+                name="log-out-outline"
+                size={16}
+                color={Colors.walnutShell[700]}
               />
-              <Text style={styles.guideSecondaryBtnText}>Help &amp; FAQ</Text>
+              <Text style={styles.offlineToggleText}>
+                {isPureWholesaler ? 'Log Out' : 'Log Out (Lock Orchard Menus)'}
+              </Text>
             </TouchableOpacity>
+
             <TouchableOpacity
-              accessibilityRole="button"
-              style={styles.guideSecondaryBtn}
-              onPress={() => router.push('/contact')}
+              style={styles.deleteDangerBtn}
+              onPress={handleDeleteAccount}
             >
               <Ionicons
-                name="mail-outline"
-                size={18}
-                color={Colors.walnutGreen[900]}
+                name="trash-outline"
+                size={16}
+                color={isDark ? '#FCA5A5' : '#9B1C1C'}
               />
-              <Text style={styles.guideSecondaryBtnText}>Contact &amp; Support</Text>
+              <Text style={styles.deleteDangerBtnText}>
+                Delete Account &amp; Data
+              </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        )}
+
+        {/* Quick How-To Guide, Help & Contact */}
+        {isSignedIn && (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>Quick How-To Guide &amp; Help</Text>
+            <Text style={styles.sectionDesc}>
+              Review the animated onboarding walkthrough anytime, browse FAQs, or reach support.
+            </Text>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.guidePrimaryBtn}
+              onPress={openOnboardingTour}
+            >
+              <Ionicons name="play-circle-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.guidePrimaryBtnText}>
+                Replay Onboarding Slides (How-To Guide)
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.guideSecondaryRow}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.guideSecondaryBtn}
+                onPress={() => router.push('/help')}
+              >
+                <Ionicons
+                  name="help-circle-outline"
+                  size={18}
+                  color={Colors.walnutGreen[900]}
+                />
+                <Text style={styles.guideSecondaryBtnText}>Help &amp; FAQ</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.guideSecondaryBtn}
+                onPress={() => router.push('/contact')}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={18}
+                  color={Colors.walnutGreen[900]}
+                />
+                <Text style={styles.guideSecondaryBtnText}>Contact &amp; Support</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* App Appearance & Theme (below Quick How-To Guide & Help) */}
+        {isSignedIn && <ThemeModeSelectorCard />}
 
         <LegalLinksRow />
       </ScrollView>
+
+      {autoSaveToast && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.autoSaveToast,
+            autoSaveToast.type === 'error'
+              ? styles.autoSaveToastError
+              : styles.autoSaveToastSuccess,
+          ]}
+        >
+          <Ionicons
+            name={
+              autoSaveToast.type === 'error'
+                ? 'alert-circle'
+                : 'checkmark-circle'
+            }
+            size={18}
+            color="#FFFFFF"
+          />
+          <Text style={styles.autoSaveToastText}>{autoSaveToast.message}</Text>
+        </View>
+      )}
 
       {/* Cross-Platform Unsaved Changes Confirmation Modal */}
       <Modal
@@ -1459,7 +2088,7 @@ export default function GrowerAccountScreen() {
                 onPress={() => void handleSaveAccountSettings(true)}
               >
                 <Text style={styles.modalPrimaryText}>
-                  {isSavingSettings ? 'Saving...' : 'Save & Apply Now'}
+                  {isSavingSettings ? 'Saving...' : 'Save Changes & Leave'}
                 </Text>
               </TouchableOpacity>
             )}
@@ -1477,7 +2106,7 @@ export default function GrowerAccountScreen() {
                 } else if (isPureWholesaler) {
                   router.replace('/(tabs)/marketplace');
                 } else {
-                  router.back();
+                  safeGoBack(router, isPureWholesaler ? '/(tabs)/marketplace' : '/(tabs)');
                 }
               }}
             >
@@ -1492,6 +2121,72 @@ export default function GrowerAccountScreen() {
               }}
             >
               <Text style={styles.modalSecondaryText}>Keep Editing</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Cross-Platform Delete Account Confirmation Modal (Web, Android & iOS) */}
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeletingAccount) {
+            setShowDeleteModal(false);
+          }
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="trash" size={22} color="#DC2626" />
+              <Text style={styles.modalTitle}>Delete Account &amp; All Data?</Text>
+            </View>
+            <Text style={styles.modalDesc}>
+              This will permanently delete your WalnutIQ login, orchard fields,
+              harvest batches, scans, care logs, marketplace records, password
+              reset requests, and local offline data. This cannot be undone.
+            </Text>
+
+            {deleteError && (
+              <View style={[styles.feedbackBox, styles.feedbackError]}>
+                <View style={styles.feedbackRow}>
+                  <Ionicons
+                    name="alert-circle"
+                    size={18}
+                    color={isDark ? '#FCA5A5' : '#B91C1C'}
+                  />
+                  <Text style={[styles.feedbackText, styles.feedbackTextError]}>
+                    {deleteError}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={isDeletingAccount}
+              style={[
+                styles.modalDangerBtn,
+                isDeletingAccount && { opacity: 0.7 },
+              ]}
+              onPress={() => void handleConfirmDeleteAccount()}
+            >
+              <Text style={styles.modalDangerText}>
+                {isDeletingAccount
+                  ? 'Deleting Account & Data...'
+                  : 'Delete Permanently'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={isDeletingAccount}
+              style={styles.modalSecondaryBtn}
+              onPress={() => setShowDeleteModal(false)}
+            >
+              <Text style={styles.modalSecondaryText}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1574,8 +2269,30 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     },
     profileTop: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: 12,
+    },
+    profileEditBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    profileEditBtnAmber: {
+      backgroundColor: '#D97706',
+      borderColor: '#B45309',
+    },
+    profileDoneBtn: {
+      backgroundColor: Colors.walnutGreen[700],
+      borderColor: Colors.walnutGreen[800],
+    },
+    profileEditBtnText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#FFFFFF',
     },
     avatarCircle: {
       width: 46,
@@ -1944,23 +2661,58 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
       color: Colors.walnutShell[700],
     },
     feedbackBox: {
-      marginTop: 10,
-      padding: 10,
+      marginTop: 12,
+      padding: 12,
       borderRadius: 10,
-      borderWidth: 1,
+      borderWidth: 1.5,
     },
     feedbackError: {
-      backgroundColor: isDark ? '#3A1515' : '#FEE2E2',
-      borderColor: '#F87171',
+      backgroundColor: isDark ? '#3A1515' : '#FEF2F2',
+      borderColor: '#DC2626',
     },
     feedbackSuccess: {
       backgroundColor: isDark ? '#12311E' : '#DCFCE7',
       borderColor: '#4ADE80',
     },
+    feedbackRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
     feedbackText: {
+      flex: 1,
       fontSize: 12,
       fontWeight: '700',
       color: Colors.walnutGreen[900],
+      lineHeight: 17,
+    },
+    feedbackTextError: {
+      color: isDark ? '#FCA5A5' : '#991B1B',
+    },
+    orDividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 14,
+      marginBottom: 10,
+    },
+    orDividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: Colors.surface.border,
+    },
+    orDividerText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: Colors.text.muted,
+    },
+    googleInlineBox: {
+      gap: 6,
+    },
+    googleInlineLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.text.secondary,
     },
     deleteDangerBtn: {
       marginTop: 10,
@@ -2041,7 +2793,7 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     },
     inputError: {
       borderColor: '#DC2626',
-      borderWidth: 1.5,
+      borderWidth: 2,
       backgroundColor: isDark ? '#321414' : '#FEF2F2',
     },
     fieldErrorText: {
@@ -2090,5 +2842,118 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
       fontSize: 12,
       fontWeight: '800',
       color: Colors.walnutGreen[900],
+    },
+    forgotToggleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      marginTop: 12,
+      paddingVertical: 8,
+    },
+    forgotToggleText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: Colors.walnutGreen[800],
+      textDecorationLine: 'underline',
+    },
+    forgotBox: {
+      marginTop: 8,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[300],
+      backgroundColor: Colors.walnutGreen[50],
+      gap: 6,
+    },
+    forgotTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    forgotDesc: {
+      fontSize: 12,
+      color: Colors.text.secondary,
+      lineHeight: 17,
+      marginBottom: 4,
+    },
+    whatsappBtn: {
+      minHeight: 48,
+      backgroundColor: '#15803D',
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 6,
+    },
+    autoSaveToast: {
+      position: Platform.OS === 'web' ? ('fixed' as any) : 'absolute',
+      bottom: 24,
+      left: 16,
+      right: 16,
+      zIndex: 9999,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      elevation: 10,
+    },
+    autoSaveToastSuccess: {
+      backgroundColor: Colors.walnutGreen[800],
+    },
+    autoSaveToastError: {
+      backgroundColor: '#B91C1C',
+    },
+    autoSaveToastText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    labelWithHelpRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      marginBottom: 5,
+    },
+    fieldHelperText: {
+      fontSize: 11,
+      color: Colors.text.muted,
+      marginTop: -6,
+      marginBottom: 8,
+    },
+    careSummaryBox: {
+      backgroundColor: Colors.walnutGreen[50],
+      borderWidth: 1,
+      borderColor: Colors.walnutGreen[200],
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+    },
+    careSummaryRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    careSummaryLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.text.secondary,
+    },
+    careSummaryValue: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: Colors.walnutGreen[900],
+    },
+    cardCornerEditRow: {
+      marginTop: 12,
+      alignItems: 'flex-end',
     },
   });

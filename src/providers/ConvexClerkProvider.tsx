@@ -77,6 +77,14 @@ import {
 } from '../services/sqliteCache';
 import { type CloudHarvestBatchInput } from '../domain/contracts/harvestCsv';
 import {
+  type AuthActionResult,
+  classifyAuthErrorField,
+  MIN_AUTH_PASSWORD_LENGTH,
+  normalizeAuthErrorMessage,
+  normalizeMobilePhoneWithPlus,
+  toClerkPhoneUsername,
+} from '../domain/auth/authValidation';
+import {
   BoundaryPin,
   buildFieldSections,
   DEFAULT_TREE_SPACING_METERS,
@@ -536,12 +544,12 @@ export interface WalnutCloudContextValue {
   fetchCloudHarvestBatches: () => Promise<CloudHarvestBatchInput[]>;
   eligibleForPurgeCount: number;
   lastSyncMessage: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<AuthActionResult>;
   signInWithEmail: (
     email: string,
     password?: string,
     displayName?: string
-  ) => Promise<void>;
+  ) => Promise<AuthActionResult>;
   registerWithPhone: (params: {
     displayName: string;
     phone: string;
@@ -549,8 +557,13 @@ export interface WalnutCloudContextValue {
     email?: string;
     accountType: AccountType;
     enableOrchardTools?: boolean;
-  }) => Promise<{ ok: boolean; recoveryCode?: string }>;
-  signInWithPhone: (phone: string, password: string) => Promise<boolean>;
+  }) => Promise<AuthActionResult>;
+  signInWithPhone: (phone: string, password: string) => Promise<AuthActionResult>;
+  requestPasswordResetHelp: (params: {
+    phone: string;
+    channel: 'in_app' | 'whatsapp';
+    note?: string;
+  }) => Promise<AuthActionResult>;
   completeMarketplaceOnboarding: (params: {
     displayName: string;
     phone: string;
@@ -719,11 +732,7 @@ function generateRecoveryCode(): string {
 }
 
 function normalizePhoneDigits(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length < 8 || digits.length > 15) {
-    throw new Error('Enter a valid mobile number with country code (8–15 digits).');
-  }
-  return `+${digits}`;
+  return normalizeMobilePhoneWithPlus(raw);
 }
 
 const rawConvexUrl = process.env.EXPO_PUBLIC_CONVEX_URL ?? '';
@@ -988,6 +997,9 @@ function LiveClerkConvexStateProvider({
   const syncUserMutation = useMutation(anyApi.users.syncCurrentUser);
   const completeOnboardingMutation = useMutation(
     anyApi.users.completeMarketplaceOnboarding
+  );
+  const requestAdminPasswordResetMutation = useMutation(
+    anyApi.passwordReset.requestAdminPasswordReset
   );
   const updateDualRoleMutation = useMutation(
     anyApi.users.updateDualRolePreference
@@ -1274,11 +1286,14 @@ function LiveClerkConvexStateProvider({
     const hasGoogle = user.externalAccounts?.some(
       (acc) => acc.provider === 'google'
     );
+    const clerkFallbackPhone = user.username?.startsWith('phone_')
+      ? `+${user.username.slice('phone_'.length)}`
+      : '';
     return {
       clerkId: user.id,
       displayName: name,
       email: safeEmail,
-      phone: liveUserRoleInfo?.phone ?? '',
+      phone: liveUserRoleInfo?.phone ?? clerkFallbackPhone,
       whatsapp: liveUserRoleInfo?.whatsapp ?? undefined,
       authProvider: hasGoogle ? 'google' : user.username?.startsWith('phone_') ? 'phone' : 'email',
       accountType: currentAccountType,
@@ -1362,7 +1377,31 @@ function LiveClerkConvexStateProvider({
     setCareSetup(DEFAULT_CARE_SETUP);
   };
 
-  const signInWithGoogle = async () => {
+  const extractClerkError = (
+    errorObj: unknown,
+    defaultIdentifierField: 'phone' | 'email' = 'phone'
+  ): { message: string; field: AuthActionResult['errorField'] } => {
+    const e = errorObj as {
+      longMessage?: string;
+      message?: string;
+      meta?: { paramName?: string };
+    };
+    const raw = e?.longMessage || e?.message || 'Authentication failed.';
+    const param = e?.meta?.paramName;
+    let field = classifyAuthErrorField(raw, param);
+    if (
+      (param === 'identifier' || param === 'email_address') &&
+      defaultIdentifierField === 'email'
+    ) {
+      field = 'email';
+    }
+    return {
+      message: normalizeAuthErrorMessage(raw),
+      field,
+    };
+  };
+
+  const signInWithGoogle = async (): Promise<AuthActionResult> => {
     try {
       const redirectUrl = Linking.createURL('/auth', { scheme: 'walnutiq' });
       const { createdSessionId, setActive: setOAuthActive } =
@@ -1372,27 +1411,44 @@ function LiveClerkConvexStateProvider({
         setLastSyncMessage(
           'Signed in with Google • Complete mobile number & role setup if prompted.'
         );
-      } else {
-        setLastSyncMessage(
-          'Google sign-in was cancelled or needs additional verification.'
-        );
+        return { ok: true };
       }
+      return {
+        ok: false,
+        error: 'Google sign-in was cancelled or needs additional verification.',
+        errorField: 'general',
+      };
     } catch (err) {
-      setLastSyncMessage(
-        `Clerk Google sign-in error: ${err instanceof Error ? err.message : 'Check Clerk redirect URLs'}`
-      );
+      const raw =
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in failed. Check Clerk redirect URLs.';
+      return {
+        ok: false,
+        error: normalizeAuthErrorMessage(raw),
+        errorField: 'general',
+      };
     }
   };
 
-  const signInWithEmail = async (email: string, password?: string) => {
+  const signInWithEmail = async (
+    email: string,
+    password?: string
+  ): Promise<AuthActionResult> => {
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setLastSyncMessage('Please enter your email address.');
-      return;
+      return {
+        ok: false,
+        error: 'Please enter your email address.',
+        errorField: 'email',
+      };
     }
     if (!signIn) {
-      setLastSyncMessage('Clerk authentication is still loading...');
-      return;
+      return {
+        ok: false,
+        error: 'Authentication is still loading. Please try again in a moment.',
+        errorField: 'general',
+      };
     }
     try {
       const { error } = await signIn.password({
@@ -1400,21 +1456,30 @@ function LiveClerkConvexStateProvider({
         password: password || '',
       });
       if (error) {
-        setLastSyncMessage(
-          `Sign-in failed: ${error.longMessage || error.message}`
-        );
-        return;
+        const parsed = extractClerkError(error, 'email');
+        return {
+          ok: false,
+          error: parsed.message,
+          errorField: parsed.field,
+        };
       }
       if (signIn.status === 'complete') {
         await signIn.finalize();
         setLastSyncMessage(`Signed in via Clerk • Convex sync active.`);
-      } else {
-        setLastSyncMessage('Complete verification steps to finish signing in.');
+        return { ok: true };
       }
+      return {
+        ok: false,
+        error: 'Complete verification steps to finish signing in.',
+        errorField: 'general',
+      };
     } catch (err) {
-      setLastSyncMessage(
-        `Sign-in failed: ${err instanceof Error ? err.message : 'Invalid credentials'}`
-      );
+      const parsed = extractClerkError(err, 'email');
+      return {
+        ok: false,
+        error: parsed.message,
+        errorField: parsed.field,
+      };
     }
   };
 
@@ -1425,21 +1490,31 @@ function LiveClerkConvexStateProvider({
     email?: string;
     accountType: AccountType;
     enableOrchardTools?: boolean;
-  }): Promise<{ ok: boolean; recoveryCode?: string }> => {
+  }): Promise<AuthActionResult> => {
     if (!signUp) {
-      setLastSyncMessage('Clerk registration is still initializing...');
-      return { ok: false };
+      return {
+        ok: false,
+        error: 'Registration is still initializing. Please try again in a moment.',
+        errorField: 'general',
+      };
     }
     try {
       const normalizedPhone = normalizePhoneDigits(params.phone);
-      const digitsOnly = normalizedPhone.slice(1);
-      const username = `phone_${digitsOnly}`;
+      const username = toClerkPhoneUsername(normalizedPhone);
       const cleanName = params.displayName.trim();
       if (cleanName.length < 2) {
-        throw new Error('Enter your full name or orchard/company name.');
+        return {
+          ok: false,
+          error: 'Enter your full name or orchard/company name (at least 2 characters).',
+          errorField: 'name',
+        };
       }
-      if (params.password.length < 8) {
-        throw new Error('Password must be at least 8 characters.');
+      if (params.password.length < MIN_AUTH_PASSWORD_LENGTH) {
+        return {
+          ok: false,
+          error: `Password must be at least ${MIN_AUTH_PASSWORD_LENGTH} characters.`,
+          errorField: 'password',
+        };
       }
 
       const { error } = await signUp.password({
@@ -1448,22 +1523,24 @@ function LiveClerkConvexStateProvider({
         firstName: cleanName,
       });
       if (error) {
-        setLastSyncMessage(
-          `Registration failed: ${error.longMessage || error.message}`
-        );
-        return { ok: false };
+        const parsed = extractClerkError(error, 'phone');
+        return {
+          ok: false,
+          error: parsed.message,
+          errorField: parsed.field,
+        };
       }
 
       if (signUp.status !== 'complete') {
-        setLastSyncMessage(
-          `Registration requires additional Clerk check (${signUp.status}). Ensure Username + Password auth is enabled in Clerk.`
-        );
-        return { ok: false };
+        return {
+          ok: false,
+          error: `Registration requires additional verification (${signUp.status}). Ensure Username + Password auth is enabled in Clerk.`,
+          errorField: 'general',
+        };
       }
 
       await signUp.finalize();
       const recoveryCode = generateRecoveryCode();
-      setLastRecoveryCode(recoveryCode);
       setOptimisticAccountType(params.accountType);
       setOptimisticOrchardTools(params.enableOrchardTools ?? false);
 
@@ -1482,50 +1559,109 @@ function LiveClerkConvexStateProvider({
       }, 600);
 
       setLastSyncMessage(
-        `Account created for ${normalizedPhone} as ${params.accountType.toUpperCase()}. Save your recovery code!`
+        `Account created for ${normalizedPhone} as ${params.accountType.toUpperCase()}.`
       );
-      return { ok: true, recoveryCode };
+      return { ok: true };
     } catch (err) {
-      setLastSyncMessage(
-        err instanceof Error ? err.message : 'Phone registration failed'
-      );
-      return { ok: false };
+      const raw = err instanceof Error ? err.message : 'Phone registration failed.';
+      return {
+        ok: false,
+        error: normalizeAuthErrorMessage(raw),
+        errorField: classifyAuthErrorField(raw),
+      };
     }
   };
 
   const signInWithPhone = async (
     phone: string,
     password: string
-  ): Promise<boolean> => {
+  ): Promise<AuthActionResult> => {
     if (!signIn) {
-      setLastSyncMessage('Clerk authentication is still loading...');
-      return false;
+      return {
+        ok: false,
+        error: 'Authentication is still loading. Please try again in a moment.',
+        errorField: 'general',
+      };
     }
     try {
       const normalizedPhone = normalizePhoneDigits(phone);
-      const username = `phone_${normalizedPhone.slice(1)}`;
+      const username = toClerkPhoneUsername(normalizedPhone);
       const { error } = await signIn.password({
         identifier: username,
         password,
       });
       if (error) {
-        setLastSyncMessage(
-          `Phone sign-in failed: ${error.longMessage || error.message}`
-        );
-        return false;
+        const parsed = extractClerkError(error, 'phone');
+        return {
+          ok: false,
+          error: parsed.message,
+          errorField: parsed.field,
+        };
       }
       if (signIn.status === 'complete') {
         await signIn.finalize();
         setLastSyncMessage(`Signed in with ${normalizedPhone} • Cloud active.`);
-        return true;
+        return { ok: true };
       }
-      setLastSyncMessage(`Sign-in status: ${signIn.status}`);
-      return false;
+      return {
+        ok: false,
+        error: `Sign-in requires additional verification (${signIn.status}).`,
+        errorField: 'general',
+      };
     } catch (err) {
-      setLastSyncMessage(
-        err instanceof Error ? err.message : 'Phone sign-in failed'
-      );
-      return false;
+      const raw = err instanceof Error ? err.message : 'Phone sign-in failed.';
+      return {
+        ok: false,
+        error: normalizeAuthErrorMessage(raw),
+        errorField: classifyAuthErrorField(raw),
+      };
+    }
+  };
+
+  const requestPasswordResetHelp = async (params: {
+    phone: string;
+    channel: 'in_app' | 'whatsapp';
+    note?: string;
+  }): Promise<AuthActionResult> => {
+    let normalizedPhone: string;
+    try {
+      normalizedPhone = normalizePhoneDigits(params.phone);
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Enter a valid mobile number with + and country code.',
+        errorField: 'phone',
+      };
+    }
+
+    try {
+      await requestAdminPasswordResetMutation({
+        phone: normalizedPhone,
+        channel: params.channel,
+        requesterNote: params.note?.trim() || undefined,
+      });
+      return { ok: true };
+    } catch (err) {
+      const raw =
+        err instanceof Error
+          ? err.message
+          : 'Could not submit reset request to Admin.';
+      if (raw.includes('Could not find public function')) {
+        return {
+          ok: false,
+          error:
+            'Admin password-reset queue is not synced to Convex yet. Run "pnpx convex dev" or message Admin on WhatsApp.',
+          errorField: 'general',
+        };
+      }
+      return {
+        ok: false,
+        error: normalizeAuthErrorMessage(raw),
+        errorField: classifyAuthErrorField(raw),
+      };
     }
   };
 
@@ -1552,14 +1688,15 @@ function LiveClerkConvexStateProvider({
       });
       setOptimisticAccountType(params.accountType);
       setOptimisticOrchardTools(params.enableOrchardTools ?? false);
-      setLastRecoveryCode(recoveryCode);
       setLastSyncMessage(
         `Saved Marketplace profile (${params.accountType.toUpperCase()} • ${normalizePhoneDigits(params.phone)}).`
       );
       return true;
     } catch (err) {
       setLastSyncMessage(
-        err instanceof Error ? err.message : 'Could not save onboarding details'
+        normalizeAuthErrorMessage(
+          err instanceof Error ? err.message : 'Could not save onboarding details'
+        )
       );
       return false;
     }
@@ -1595,6 +1732,31 @@ function LiveClerkConvexStateProvider({
         const normalizedWhatsapp = params.whatsapp?.trim()
           ? normalizePhoneDigits(params.whatsapp)
           : undefined;
+
+        let previousNormalizedPhone = '';
+        if (userProfile.phone?.trim()) {
+          try {
+            previousNormalizedPhone = normalizePhoneDigits(userProfile.phone);
+          } catch {
+            previousNormalizedPhone = '';
+          }
+        }
+        const phoneActuallyChanged = previousNormalizedPhone !== normalizedPhone;
+
+        if (user?.username?.startsWith('phone_') && phoneActuallyChanged) {
+          const nextClerkUsername = toClerkPhoneUsername(normalizedPhone);
+          if (user.username !== nextClerkUsername) {
+            try {
+              await user.update({ username: nextClerkUsername });
+            } catch (clerkErr) {
+              const raw =
+                clerkErr instanceof Error
+                  ? clerkErr.message
+                  : 'Could not update mobile number login.';
+              throw new Error(normalizeAuthErrorMessage(raw));
+            }
+          }
+        }
 
         setOptimisticAccountType(params.accountType);
         setOptimisticOrchardTools(effectiveOrchard);
@@ -1632,18 +1794,17 @@ function LiveClerkConvexStateProvider({
               orchardName: `${cleanName}'s Walnut Orchard`,
             }).catch(() => {});
           }
-          setLastRecoveryCode(recoveryCode);
           setLastSyncMessage(
-            `Saved account settings (${params.accountType.toUpperCase()}). Save your recovery code!`
+            `Saved account settings (${params.accountType.toUpperCase()}).`
           );
-          return { ok: true, recoveryCode };
+          return { ok: true };
         }
 
         await updateAccountSettingsMutation({
           displayName: cleanName,
           phone: normalizedPhone,
           whatsapp: normalizedWhatsapp,
-          email: params.email?.trim() || undefined,
+          email: params.email !== undefined ? params.email.trim() : undefined,
           accountType: params.accountType,
           enableOrchardTools: effectiveOrchard,
           experienceLevel: params.experienceLevel,
@@ -1657,10 +1818,11 @@ function LiveClerkConvexStateProvider({
       } catch (err) {
         setOptimisticAccountType(null);
         setOptimisticOrchardTools(null);
-        const msg =
+        const msg = normalizeAuthErrorMessage(
           err instanceof Error
             ? err.message
-            : 'Could not save account settings.';
+            : 'Could not save account settings.'
+        );
         setLastSyncMessage(msg);
         return { ok: false, error: msg };
       }
@@ -1728,9 +1890,10 @@ function LiveClerkConvexStateProvider({
       );
       return true;
     } catch (err) {
-      setLastSyncMessage(
-        `Account deletion failed: ${err instanceof Error ? err.message : 'Please try again'}`
+      const cleanMsg = normalizeAuthErrorMessage(
+        err instanceof Error ? err.message : 'Please try again'
       );
+      setLastSyncMessage(`Account deletion failed: ${cleanMsg}`);
       return false;
     }
   };
@@ -2420,6 +2583,7 @@ function LiveClerkConvexStateProvider({
     signInWithEmail,
     registerWithPhone,
     signInWithPhone,
+    requestPasswordResetHelp,
     completeMarketplaceOnboarding,
     setEnableOrchardTools,
     saveAccountSettings,
@@ -2861,9 +3025,17 @@ function FallbackLocalStateProvider({
     signInWithGoogle: async () => {
       setIsSignedIn(true);
       setLastSyncMessage('Signed in (Local Demo Mode).');
+      return { ok: true };
     },
     signInWithEmail: async (email) => {
       const cleanEmail = email.trim();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        return {
+          ok: false,
+          error: 'Enter a valid email address.',
+          errorField: 'email',
+        };
+      }
       setUserProfile((p) => ({
         ...p,
         email: cleanEmail,
@@ -2872,14 +3044,37 @@ function FallbackLocalStateProvider({
       }));
       setIsSignedIn(true);
       setLastSyncMessage('Signed in (Local Demo Mode).');
+      return { ok: true };
     },
     registerWithPhone: async (params) => {
-      const code = generateRecoveryCode();
-      setLastRecoveryCode(code);
+      if (params.displayName.trim().length < 2) {
+        return {
+          ok: false,
+          error: 'Enter your full name or orchard/company name (at least 2 characters).',
+          errorField: 'name',
+        };
+      }
+      if (params.password.length < MIN_AUTH_PASSWORD_LENGTH) {
+        return {
+          ok: false,
+          error: `Password must be at least ${MIN_AUTH_PASSWORD_LENGTH} characters.`,
+          errorField: 'password',
+        };
+      }
+      let normalizedPhone: string;
+      try {
+        normalizedPhone = normalizePhoneDigits(params.phone);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Enter a valid mobile number.',
+          errorField: 'phone',
+        };
+      }
       setUserProfile((p) => ({
         ...p,
         displayName: params.displayName.trim(),
-        phone: normalizePhoneDigits(params.phone),
+        phone: normalizedPhone,
         email: params.email?.trim() || '',
         authProvider: 'phone',
         accountType: params.accountType,
@@ -2888,22 +3083,45 @@ function FallbackLocalStateProvider({
       }));
       setIsSignedIn(true);
       setLastSyncMessage(
-        `Registered ${params.phone} as ${params.accountType.toUpperCase()} (Local Demo).`
+        `Registered ${normalizedPhone} as ${params.accountType.toUpperCase()} (Local Demo).`
       );
-      return { ok: true, recoveryCode: code };
+      return { ok: true };
     },
     signInWithPhone: async (phone) => {
+      let normalizedPhone: string;
+      try {
+        normalizedPhone = normalizePhoneDigits(phone);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Enter a valid mobile number.',
+          errorField: 'phone',
+        };
+      }
       setUserProfile((p) => ({
         ...p,
-        phone: normalizePhoneDigits(phone),
+        phone: normalizedPhone,
         authProvider: 'phone',
       }));
       setIsSignedIn(true);
-      return true;
+      return { ok: true };
+    },
+    requestPasswordResetHelp: async (params) => {
+      try {
+        normalizePhoneDigits(params.phone);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Enter a valid mobile number with + and country code.',
+          errorField: 'phone',
+        };
+      }
     },
     completeMarketplaceOnboarding: async (params) => {
-      const code = generateRecoveryCode();
-      setLastRecoveryCode(code);
       setUserProfile((p) => ({
         ...p,
         displayName: params.displayName.trim(),
@@ -2937,7 +3155,7 @@ function FallbackLocalStateProvider({
           whatsapp: params.whatsapp?.trim()
             ? normalizePhoneDigits(params.whatsapp)
             : p.whatsapp,
-          email: params.email?.trim() || p.email,
+          email: params.email !== undefined ? params.email.trim() : p.email,
           accountType: params.accountType,
           enableOrchardTools: effectiveOrchard,
           isMarketplaceOnboardingComplete: true,

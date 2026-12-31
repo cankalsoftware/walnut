@@ -38,13 +38,66 @@ export function isVerifiedAdminIdentity(identity: {
 export type ConvexAuthCtx = QueryCtx | MutationCtx;
 
 /**
- * Normalizes a phone input string to E.164 (`+<digits>`) and validates length (8–15 digits).
+ * Normalizes a phone input string to international `+` format (`+<digits>`) and
+ * strips any spaces, hyphens, or leading trunk `0` after a separator.
  */
 export function normalizeE164Phone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new Error(
+      'Enter your mobile number starting with + and your country code (e.g. +44 77… or +90 57…).'
+    );
+  }
+  if (!/^\+?[\d\s\-()]+$/.test(trimmed)) {
+    throw new Error(
+      'Use only + and digits (e.g. +447712345678 or +905712345678).'
+    );
+  }
+  if (!trimmed.startsWith('+')) {
+    if (trimmed.startsWith('0')) {
+      throw new Error(
+        'Start with + and your country code, and remove the leading 0 (e.g. +44 77… or +90 57…). Tap ? for country codes.'
+      );
+    }
+    throw new Error(
+      'Start with + followed by your country code (e.g. +44 77… or +90 57…).'
+    );
+  }
+  const sepIdx = trimmed.search(/[-\s]/);
+  let digits: string;
+  if (sepIdx > 0) {
+    const countryDigits = trimmed.slice(1, sepIdx).replace(/\D/g, '');
+    const localDigits = trimmed
+      .slice(sepIdx + 1)
+      .replace(/\D/g, '')
+      .replace(/^0+/, '');
+    if (!countryDigits || countryDigits.startsWith('0')) {
+      throw new Error(
+        'Country code cannot start with 0. Use + and your country code (e.g. +44 77… or +90 57…).'
+      );
+    }
+    if (countryDigits.length > 4) {
+      throw new Error(
+        'Check your 1–4 digit country code after + (e.g. +44 77… or +90 57…).'
+      );
+    }
+    if (!localDigits) {
+      throw new Error(
+        'Enter your phone number after the country code (e.g. +44 77… or +90 57…).'
+      );
+    }
+    digits = `${countryDigits}${localDigits}`;
+  } else {
+    digits = trimmed.slice(1).replace(/\D/g, '');
+    if (digits.startsWith('0')) {
+      throw new Error(
+        'Country code cannot start with 0. Use + and your country code (e.g. +44 77… or +90 57…).'
+      );
+    }
+  }
   if (digits.length < 8 || digits.length > 15) {
     throw new Error(
-      'Enter a valid mobile phone number with country code (8–15 digits).'
+      'Enter 8–15 digits including country code after + (e.g. +44 77… or +90 57…).'
     );
   }
   return `+${digits}`;

@@ -79,47 +79,50 @@ export class YieldInferenceAdapter implements YieldInferencePort {
     mode: ScannerMode,
     frameSeed: number
   ): YoloBoundingBox[] {
+    const jitter = (offset: number) =>
+      frameSeed <= 1 ? 0 : (((frameSeed + offset) % 3) - 1) * 0.4;
+
     if (mode === 'canopy') {
       const baseBoxes: Omit<YoloBoundingBox, 'id'>[] = [
-        { xPct: 18, yPct: 22, widthPct: 11, heightPct: 9, className: 'walnut_green', label: 'Walnut 94%', confidence: 0.94, color: this.palette.canopyHealthy, estimatedDiameterMm: 36.2 },
-        { xPct: 32, yPct: 26, widthPct: 10, heightPct: 8.5, className: 'walnut_green', label: 'Walnut 91%', confidence: 0.91, color: this.palette.canopyHealthy, estimatedDiameterMm: 35.8 },
-        { xPct: 58, yPct: 19, widthPct: 12, heightPct: 10, className: 'walnut_hull_split', label: 'Hull Split 89%', confidence: 0.89, color: this.palette.canopyHullSplit, estimatedDiameterMm: 37.5 },
-        { xPct: 71, yPct: 34, widthPct: 10, heightPct: 8.5, className: 'walnut_green', label: 'Walnut 92%', confidence: 0.92, color: this.palette.canopyHealthy, estimatedDiameterMm: 36.0 },
-        { xPct: 24, yPct: 48, widthPct: 11.5, heightPct: 9.5, className: 'walnut_green', label: 'Walnut 88%', confidence: 0.88, color: this.palette.canopyHealthy, estimatedDiameterMm: 36.9 },
-        { xPct: 46, yPct: 44, widthPct: 11, heightPct: 9, className: 'walnut_hull_split', label: 'Hull Split 95%', confidence: 0.95, color: this.palette.canopyHullSplit, estimatedDiameterMm: 38.0 },
-        { xPct: 65, yPct: 56, widthPct: 9.5, heightPct: 8, className: 'walnut_green', label: 'Walnut 86%', confidence: 0.86, color: this.palette.canopyHealthy, estimatedDiameterMm: 34.7 },
+        { xPct: 15.8, yPct: 43.5, widthPct: 8.5, heightPct: 10.0, className: 'walnut_green', label: 'Walnut 94%', confidence: 0.94, color: this.palette.canopyHealthy, estimatedDiameterMm: 36.2 },
+        { xPct: 20.8, yPct: 50.8, widthPct: 7.8, heightPct: 10.5, className: 'walnut_hull_split', label: 'Hull Split 91%', confidence: 0.91, color: this.palette.canopyHullSplit, estimatedDiameterMm: 37.5 },
+        { xPct: 49.0, yPct: 61.0, widthPct: 7.5, heightPct: 10.6, className: 'walnut_green', label: 'Walnut 90%', confidence: 0.90, color: this.palette.canopyHealthy, estimatedDiameterMm: 35.4 },
+        { xPct: 53.7, yPct: 54.0, widthPct: 7.8, heightPct: 10.2, className: 'walnut_hull_split', label: 'Hull Split 89%', confidence: 0.89, color: this.palette.canopyHullSplit, estimatedDiameterMm: 37.8 },
+        { xPct: 64.5, yPct: 46.8, widthPct: 8.2, heightPct: 10.2, className: 'walnut_green', label: 'Walnut 96%', confidence: 0.96, color: this.palette.canopyHealthy, estimatedDiameterMm: 36.6 },
+        { xPct: 70.8, yPct: 51.8, widthPct: 8.8, heightPct: 10.8, className: 'walnut_green', label: 'Walnut 92%', confidence: 0.92, color: this.palette.canopyHealthy, estimatedDiameterMm: 36.0 },
       ];
       return baseBoxes.map((b, idx) => ({
         ...b,
         id: `canopy-${frameSeed}-${idx}`,
-        xPct: b.xPct + ((frameSeed + idx) % 3) - 1,
-        yPct: b.yPct + ((frameSeed * 2 + idx) % 3) - 1,
+        xPct: b.xPct + jitter(idx),
+        yPct: b.yPct + jitter(idx + 2),
       }));
     }
 
     if (mode === 'ground') {
       const groundBoxes: Omit<YoloBoundingBox, 'id'>[] = [
-        { xPct: 15, yPct: 30, widthPct: 12, heightPct: 10, className: 'walnut_in_shell', label: 'Ground Nut 96%', confidence: 0.96, color: this.palette.groundClean },
-        { xPct: 28, yPct: 35, widthPct: 11, heightPct: 9, className: 'walnut_in_shell', label: 'Ground Nut 92%', confidence: 0.92, color: this.palette.groundClean },
-        { xPct: 22, yPct: 44, widthPct: 12, heightPct: 10, className: 'walnut_in_hull', label: 'In-Hull 89%', confidence: 0.89, color: this.palette.groundInHull },
-        { xPct: 62, yPct: 28, widthPct: 11, heightPct: 9, className: 'walnut_in_shell', label: 'Ground Nut 94%', confidence: 0.94, color: this.palette.groundClean },
-        { xPct: 74, yPct: 52, widthPct: 12.5, heightPct: 10.5, className: 'walnut_in_shell', label: 'Ground Nut 97%', confidence: 0.97, color: this.palette.groundClean },
-        { xPct: 48, yPct: 64, widthPct: 11, heightPct: 9, className: 'walnut_in_hull', label: 'Under Leaves 85%', confidence: 0.85, color: this.palette.groundInHull },
+        { xPct: 33.8, yPct: 28.2, widthPct: 8.8, heightPct: 12.2, className: 'walnut_in_shell', label: 'Ground Nut 96%', confidence: 0.96, color: this.palette.groundClean },
+        { xPct: 23.0, yPct: 50.4, widthPct: 9.8, heightPct: 11.2, className: 'walnut_in_shell', label: 'Ground Nut 94%', confidence: 0.94, color: this.palette.groundClean },
+        { xPct: 39.0, yPct: 51.6, widthPct: 9.4, heightPct: 11.8, className: 'walnut_in_shell', label: 'Ground Nut 92%', confidence: 0.92, color: this.palette.groundClean },
+        { xPct: 53.2, yPct: 65.5, widthPct: 9.4, heightPct: 12.8, className: 'walnut_in_shell', label: 'Ground Nut 97%', confidence: 0.97, color: this.palette.groundClean },
+        { xPct: 50.8, yPct: 32.5, widthPct: 12.8, heightPct: 15.0, className: 'walnut_in_hull', label: 'In-Hull 89%', confidence: 0.89, color: this.palette.groundInHull },
+        { xPct: 62.5, yPct: 47.4, widthPct: 12.0, heightPct: 15.8, className: 'walnut_in_hull', label: 'Under Leaves 85%', confidence: 0.85, color: this.palette.groundInHull },
       ];
       return groundBoxes.map((b, idx) => ({
         ...b,
         id: `ground-${frameSeed}-${idx}`,
-        xPct: b.xPct + ((frameSeed + idx) % 3) - 1,
+        xPct: b.xPct + jitter(idx),
+        yPct: b.yPct + jitter(idx + 1),
       }));
     }
 
     return [
       {
         id: `growth-${frameSeed}-0`,
-        xPct: 34,
-        yPct: 32,
-        widthPct: 28,
-        heightPct: 24,
+        xPct: 32.6 + jitter(0),
+        yPct: 31.2 + jitter(1),
+        widthPct: 33.6,
+        heightPct: 47.2,
         className: 'walnut_green',
         label: '36.8 mm • Healthy Husk',
         confidence: 0.96,

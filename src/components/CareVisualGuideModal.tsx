@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,6 +9,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AppColorPalette } from '../theme/colors';
 import { useAppTheme } from '../providers/ThemeProvider';
+import { TopSheetPopup } from './TopSheetPopup';
+import { HorizontalSlidableTabs } from './HorizontalSlidableTabs';
 import {
   CareTask,
   CareVisualGuideType,
@@ -105,6 +105,15 @@ export function CareVisualGuideModal({
   const { liveWeather, careSetup } = useWalnutCloud();
   const { colors: Colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(Colors, isDark), [Colors, isDark]);
+  const guideTabs = useMemo(
+    () =>
+      GUIDE_TOPICS.map((item) => ({
+        key: item.type,
+        label: item.label,
+        icon: item.icon,
+      })),
+    []
+  );
   const [selectedType, setSelectedType] =
     useState<CareVisualGuideType>(initialGuideType);
 
@@ -163,69 +172,40 @@ export function CareVisualGuideModal({
   )[advice.status];
 
   return (
-    <Modal
+    <TopSheetPopup
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>
-                CHANDLER GROWER GUIDE • STEP-BY-STEP
-              </Text>
-              <Text style={styles.title}>{activeGuide.title}</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.closeBtn}
-              onPress={onClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Text style={styles.closeBtnText}>Close</Text>
-            </TouchableOpacity>
+      onClose={onClose}
+      mode="overlay"
+      zIndex={110}
+      sheetBackgroundColor={Colors.surface.card}
+      scrollResetKey={selectedType}
+      contentContainerStyle={{ paddingBottom: 18 }}
+      header={
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.eyebrow}>
+              CHANDLER GROWER GUIDE • STEP-BY-STEP
+            </Text>
+            <Text style={styles.title}>{activeGuide.title}</Text>
           </View>
-
-          {/* Topic Switcher Tabs */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.topicStrip}
+          <TouchableOpacity
+            style={styles.closeBtn}
+            onPress={onClose}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            {GUIDE_TOPICS.map((item) => {
-              const active = item.type === selectedType;
-              return (
-                <TouchableOpacity
-                  key={item.type}
-                  style={[styles.topicPill, active && styles.topicPillActive]}
-                  onPress={() => setSelectedType(item.type)}
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={13}
-                    color={active ? '#FFFFFF' : Colors.walnutGreen[900]}
-                  />
-                  <Text
-                    style={[
-                      styles.topicPillText,
-                      active && styles.topicPillTextActive,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          <ScrollView
-            style={styles.scrollBody}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            showsVerticalScrollIndicator={false}
-          >
+            <Text style={styles.closeBtnText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      }
+      subHeader={
+        <HorizontalSlidableTabs
+          tabs={guideTabs}
+          activeKey={selectedType}
+          onSelect={setSelectedType}
+          resetTrigger={visible}
+        />
+      }
+    >
             {/* Live Weather-Adaptive Suggestion Banner */}
             <View
               style={[
@@ -467,27 +447,12 @@ export function CareVisualGuideModal({
                 </View>
               ))}
             </View>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </TopSheetPopup>
   );
 }
 
 const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
   StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 28, 16, 0.58)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.surface.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 16,
-    maxHeight: '92%',
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -523,38 +488,6 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     fontSize: 13,
     fontWeight: '800',
     color: Colors.walnutGreen[900],
-  },
-  topicStrip: {
-    gap: 8,
-    paddingBottom: 10,
-  },
-  topicPill: {
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    backgroundColor: Colors.walnutGreen[50],
-    borderWidth: 1,
-    borderColor: Colors.walnutGreen[200],
-    borderRadius: 999,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-  },
-  topicPillActive: {
-    backgroundColor: Colors.walnutGreen[700],
-    borderColor: Colors.walnutGreen[800],
-  },
-  topicPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.walnutGreen[900],
-  },
-  topicPillTextActive: {
-    color: '#FFFFFF',
-  },
-  scrollBody: {
-    flexGrow: 0,
   },
   weatherBox: {
     borderWidth: 1,

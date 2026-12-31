@@ -7,6 +7,7 @@ import {
   SafeAreaView,
   ScrollView,
   Platform,
+  Image,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -26,6 +27,27 @@ import { LockedTabNotice } from '../../src/components/LockedTabNotice';
 import { HelpButton } from '../../src/components/HelpModal';
 
 const QUADRANTS: CanopyQuadrant[] = ['North', 'East', 'South', 'West'];
+
+const SCANNER_PREVIEW_IMAGES: Record<ScannerMode, number> = {
+  canopy: require('../../assets/scanner/canopy-preview.jpg'),
+  ground: require('../../assets/scanner/ground-preview.jpg'),
+  growth: require('../../assets/scanner/growth-preview.jpg'),
+};
+
+function shouldPlacePillBelow(
+  mode: ScannerMode,
+  idx: number,
+  isSimulated: boolean
+): boolean {
+  if (!isSimulated) return false;
+  if (mode === 'canopy') {
+    return idx === 1 || idx === 2 || idx === 5;
+  }
+  if (mode === 'ground') {
+    return idx === 5;
+  }
+  return false;
+}
 
 export default function CameraAiScreen() {
   const router = useRouter();
@@ -293,17 +315,18 @@ export default function CameraAiScreen() {
           </View>
         </View>
 
-        {/* Live Camera Viewfinder with AR YOLO Bounding Boxes Overlay */}
+        {/* Camera Viewfinder / Placeholder Preview Stage with Detection Boxes */}
         <View
           style={[
             styles.viewfinder,
+            !showLiveCamera && styles.viewfinderPreviewMode,
             mode === 'ground' && styles.viewfinderGround,
           ]}
         >
           {showLiveCamera ? (
             <CameraView
               ref={cameraRef}
-              style={StyleSheet.absoluteFill}
+              style={styles.absoluteFillBox}
               facing="back"
             />
           ) : null}
@@ -311,7 +334,10 @@ export default function CameraAiScreen() {
           {/* Background Context / Permission Prompt Hint */}
           <View style={styles.viewfinderTopOverlay}>
             <Text style={styles.viewfinderWatermark}>
-              {inferenceResult.engineLabel.toUpperCase()} •{' '}
+              {showLiveCamera
+                ? inferenceResult.engineLabel.toUpperCase()
+                : 'SAMPLE PREVIEW • WAITING FOR TRAINED MODEL WEIGHTS'}{' '}
+              •{' '}
               {mode === 'canopy'
                 ? 'POINT AT TREE BRANCHES'
                 : mode === 'ground'
@@ -329,37 +355,98 @@ export default function CameraAiScreen() {
                 </Text>
               </TouchableOpacity>
             )}
-            {inferenceResult.isSimulated && (
+            {showLiveCamera && inferenceResult.isSimulated && (
               <Text style={styles.weightNoticeText}>
                 {weightsStatus.canopyReady || weightsStatus.groundReady
-                  ? 'Link react-native-fast-tflite in EAS build for tensor execution'
-                  : 'Waiting for exported .tflite weights (calibration boxes shown)'}
+                  ? 'Link native tensor runtime in EAS build for live execution'
+                  : 'Waiting for exported model weights (calibration boxes shown)'}
               </Text>
             )}
           </View>
 
-          {/* Render YOLO Bounding Boxes */}
-          {detections.map((box) => (
-            <View
-              key={box.id}
-              style={[
-                styles.bbox,
-                {
-                  left: `${box.xPct}%`,
-                  top: `${box.yPct}%`,
-                  width: `${box.widthPct}%`,
-                  height: `${box.heightPct}%`,
-                  borderColor: box.color,
-                },
-              ]}
-            >
-              <View
-                style={[styles.bboxLabelPill, { backgroundColor: box.color }]}
-              >
-                <Text style={styles.bboxLabelText}>{box.label}</Text>
-              </View>
+          {showLiveCamera ? (
+            detections.map((box, idx) => {
+              const placeBelow = shouldPlacePillBelow(
+                mode,
+                idx,
+                inferenceResult.isSimulated
+              );
+              return (
+                <View
+                  key={box.id}
+                  style={[
+                    styles.bbox,
+                    {
+                      left: `${box.xPct}%`,
+                      top: `${box.yPct}%`,
+                      width: `${box.widthPct}%`,
+                      height: `${box.heightPct}%`,
+                      borderColor: box.color,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.bboxLabelPill,
+                      placeBelow
+                        ? styles.bboxLabelPillBottom
+                        : styles.bboxLabelPillTop,
+                      { backgroundColor: box.color },
+                    ]}
+                  >
+                    <Text numberOfLines={1} style={styles.bboxLabelText}>
+                      {box.label}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            <View style={styles.previewStage}>
+              <Image
+                source={SCANNER_PREVIEW_IMAGES[mode]}
+                style={styles.previewImage}
+                resizeMode="cover"
+                accessibilityLabel={`${mode} walnut detection sample preview`}
+              />
+              {detections.map((box, idx) => {
+                const placeBelow = shouldPlacePillBelow(
+                  mode,
+                  idx,
+                  inferenceResult.isSimulated
+                );
+                return (
+                  <View
+                    key={box.id}
+                    style={[
+                      styles.bbox,
+                      {
+                        left: `${box.xPct}%`,
+                        top: `${box.yPct}%`,
+                        width: `${box.widthPct}%`,
+                        height: `${box.heightPct}%`,
+                        borderColor: box.color,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.bboxLabelPill,
+                        placeBelow
+                          ? styles.bboxLabelPillBottom
+                          : styles.bboxLabelPillTop,
+                        { backgroundColor: box.color },
+                      ]}
+                    >
+                      <Text numberOfLines={1} style={styles.bboxLabelText}>
+                        {box.label}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-          ))}
+          )}
 
           {/* Bottom Viewfinder Live Telemetry Overlay */}
           <View style={styles.hudOverlayBottom}>
@@ -702,6 +789,36 @@ const createStyles = (Colors: AppColorPalette) =>
     justifyContent: 'space-between',
     marginBottom: 14,
   },
+  viewfinderPreviewMode: {
+    height: 'auto',
+    backgroundColor: '#11180F',
+    justifyContent: 'flex-start',
+  },
+  absoluteFillBox: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  previewStage: {
+    width: '100%',
+    maxWidth: 560,
+    aspectRatio: 4 / 3,
+    alignSelf: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#11180F',
+  },
+  previewImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
   viewfinderGround: {
     backgroundColor: '#2E261B',
     borderColor: Colors.visionHud.groundClean,
@@ -710,8 +827,10 @@ const createStyles = (Colors: AppColorPalette) =>
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingTop: 10,
+    paddingBottom: 8,
     gap: 6,
     zIndex: 2,
+    backgroundColor: 'rgba(17, 24, 15, 0.72)',
   },
   viewfinderWatermark: {
     fontSize: 10,
@@ -749,21 +868,36 @@ const createStyles = (Colors: AppColorPalette) =>
   },
   bbox: {
     position: 'absolute',
-    borderWidth: 2,
-    borderRadius: 8,
+    borderWidth: 2.5,
+    borderRadius: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.45,
+    shadowRadius: 3,
+    elevation: 3,
   },
   bboxLabelPill: {
     position: 'absolute',
-    top: -16,
     left: -2,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.4,
+    shadowRadius: 2,
+    elevation: 4,
+  },
+  bboxLabelPillTop: {
+    top: -19,
+  },
+  bboxLabelPillBottom: {
+    bottom: -19,
   },
   bboxLabelText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '900',
-    color: '#11180F',
+    color: '#0F1F0D',
   },
   hudOverlayBottom: {
     flexDirection: 'row',

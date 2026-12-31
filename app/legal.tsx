@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColorPalette } from '../src/theme/colors';
 import { useAppTheme } from '../src/providers/ThemeProvider';
+import { safeGoBack } from '../src/utils/safeGoBack';
 import {
   type JurisdictionSource,
   type PrivacyJurisdiction,
@@ -119,7 +120,7 @@ export default function LegalAndSafetyScreen() {
         <View style={styles.topRow}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => safeGoBack(router)}
           >
             <Ionicons
               name="arrow-back"

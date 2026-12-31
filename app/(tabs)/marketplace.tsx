@@ -2615,7 +2615,7 @@ export default function MarketplaceScreen() {
               </View>
             </View>
 
-            <Text style={styles.fieldLbl}>Published Phone * (E.164 with country code)</Text>
+            <Text style={styles.fieldLbl}>Published Phone * (with + and country code)</Text>
             <TextInput
               style={[
                 styles.modalInput,

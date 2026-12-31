@@ -18,6 +18,7 @@ import { useAppTheme } from '../src/providers/ThemeProvider';
 import { INITIAL_SHOP_PRODUCTS, ShopProduct } from '../src/data/walnutLifecycle';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
 import { getLaunchRingFlags } from '../src/config/launchRing';
+import { safeGoBack } from '../src/utils/safeGoBack';
 
 interface ShopOrderSummary {
   _id: string;
@@ -211,7 +212,7 @@ export default function OrchardHardwareShopScreen() {
                 borderRadius: 12,
                 alignItems: 'center',
               }}
-              onPress={() => router.back()}
+              onPress={() => safeGoBack(router)}
             >
               <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
                 Go Back
@@ -679,7 +680,7 @@ export default function OrchardHardwareShopScreen() {
         <View style={styles.topRow}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => safeGoBack(router)}
           >
             <Ionicons
               name="arrow-back"

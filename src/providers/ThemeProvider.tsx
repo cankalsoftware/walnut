@@ -32,7 +32,7 @@ interface AppThemeContextValue {
 }
 
 const AppThemeContext = createContext<AppThemeContextValue>({
-  themePreference: 'system',
+  themePreference: 'light',
   setThemePreference: () => {},
   resolvedTheme: 'light',
   systemTheme: 'light',
@@ -54,7 +54,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemTheme: ResolvedTheme =
     rawSystemScheme === 'dark' ? 'dark' : 'light';
   const [themePreference, setThemePreferenceState] =
-    useState<ThemePreference>('system');
+    useState<ThemePreference>('light');
 
   useEffect(() => {
     let active = true;

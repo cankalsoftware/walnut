@@ -21,8 +21,9 @@ export default function TabsLayout() {
 
   const isWholesaler = isSignedIn && userProfile.accountType === 'wholesaler';
   const isPureWholesaler = isWholesaler && !userProfile.enableOrchardTools;
-  const isDualRole = isWholesaler && userProfile.enableOrchardTools;
   const showOrchardTabs = !isPureWholesaler;
+  const useCompactTabSizing = showOrchardTabs;
+  const isBuyerDeskDisabledForProducer = isSignedIn && !isWholesaler;
   const launchRing = getLaunchRingFlags();
 
   const lockedTabListeners = {
@@ -30,6 +31,19 @@ export default function TabsLayout() {
       if (!isSignedIn) {
         e.preventDefault();
         router.push('/auth');
+      }
+    },
+  };
+
+  const buyerDeskListeners = {
+    tabPress: (e: { preventDefault: () => void }) => {
+      if (!isSignedIn) {
+        e.preventDefault();
+        router.push('/auth');
+        return;
+      }
+      if (!isWholesaler) {
+        e.preventDefault();
       }
     },
   };
@@ -52,7 +66,7 @@ export default function TabsLayout() {
             allowFontScaling={false}
             style={[
               styles.tabLabel,
-              isDualRole && styles.tabLabelCompact,
+              useCompactTabSizing && styles.tabLabelCompact,
               { color },
             ]}
           >
@@ -67,7 +81,7 @@ export default function TabsLayout() {
           options={{
             title: 'Orchard',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="leaf" size={isDualRole ? 20 : size} color={color} />
+              <Ionicons name="leaf" size={useCompactTabSizing ? 20 : size} color={color} />
             ),
           }}
         />
@@ -79,7 +93,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, size }) => (
               <Ionicons
                 name={isSignedIn ? 'calendar' : 'lock-closed'}
-                size={isDualRole ? 20 : size}
+                size={useCompactTabSizing ? 20 : size}
                 color={isSignedIn ? color : colors.text.muted}
               />
             ),
@@ -95,14 +109,14 @@ export default function TabsLayout() {
               <View
                 style={[
                   styles.centerScannerBtn,
-                  isDualRole && styles.centerScannerBtnCompact,
+                  useCompactTabSizing && styles.centerScannerBtnCompact,
                   focused && styles.centerScannerBtnActive,
                   !isSignedIn && styles.centerScannerBtnLocked,
                 ]}
               >
                 <Ionicons
                   name={isSignedIn ? 'camera' : 'lock-closed'}
-                  size={isDualRole ? 20 : 24}
+                  size={useCompactTabSizing ? 20 : 24}
                   color="#FFFFFF"
                 />
               </View>
@@ -118,7 +132,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name={isSignedIn ? 'storefront' : 'lock-closed'}
-              size={isDualRole ? 20 : size}
+              size={useCompactTabSizing ? 20 : size}
               color={isSignedIn ? color : colors.text.muted}
             />
           ),
@@ -137,7 +151,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, size }) => (
               <Ionicons
                 name={isSignedIn ? 'chatbubbles' : 'lock-closed'}
-                size={isDualRole ? 20 : size}
+                size={useCompactTabSizing ? 20 : size}
                 color={isSignedIn ? color : colors.text.muted}
               />
             ),
@@ -146,28 +160,28 @@ export default function TabsLayout() {
       </Tabs.Protected>
       <Tabs.Screen
         name="analytics"
-        listeners={lockedTabListeners}
+        listeners={buyerDeskListeners}
         options={{
-          title: !isSignedIn
-            ? 'Setup 🔒'
-            : isWholesaler
-              ? 'Buyer Desk'
-              : 'Setup & Data',
-          tabBarItemStyle: isWholesaler
-            ? [styles.tabItem, { flex: 1, display: 'flex' }]
-            : { display: 'none' },
-          tabBarButton: isWholesaler ? undefined : () => null,
+          title: !isSignedIn ? 'Buyer Desk 🔒' : 'Buyer Desk',
+          tabBarAccessibilityLabel: isBuyerDeskDisabledForProducer
+            ? 'Buyer Desk (Wholesalers only, disabled)'
+            : undefined,
+          tabBarItemStyle: [
+            styles.tabItem,
+            { flex: 1, display: 'flex' },
+            isBuyerDeskDisabledForProducer && styles.tabItemDisabled,
+          ],
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name={
                 !isSignedIn
                   ? 'lock-closed'
-                  : isWholesaler
-                    ? 'briefcase'
-                    : 'options'
+                  : isBuyerDeskDisabledForProducer
+                    ? 'briefcase-outline'
+                    : 'briefcase'
               }
-              size={isDualRole ? 20 : size}
-              color={isSignedIn ? color : colors.text.muted}
+              size={useCompactTabSizing ? 20 : size}
+              color={isWholesaler ? color : colors.text.muted}
             />
           ),
         }}
@@ -191,6 +205,9 @@ const createStyles = (Colors: AppColorPalette, bottomInset: number) =>
       paddingTop: 0,
       paddingBottom: 0,
       paddingHorizontal: 0,
+    },
+    tabItemDisabled: {
+      opacity: 0.38,
     },
     tabLabel: {
       fontSize: 11,

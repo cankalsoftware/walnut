@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
-  Modal,
   Image,
 } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
@@ -29,6 +28,7 @@ import {
   SensorColorLegend,
 } from '../../src/components/OrchardSensorCard';
 import { CareVisualGuideModal } from '../../src/components/CareVisualGuideModal';
+import { TopSheetPopup } from '../../src/components/TopSheetPopup';
 import { OverdueCareAlertModal } from '../../src/components/OverdueCareAlertModal';
 import {
   buildMobileNotificationAlerts,
@@ -268,7 +268,7 @@ export default function OrchardDashboardScreen() {
                 color="#FFFFFF"
               />
               <Text style={styles.walnutHeroCtaText}>
-                {isSignedIn ? 'Scan AI' : 'Sign In'}
+                {isSignedIn ? 'Scan' : 'Sign In'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -603,87 +603,96 @@ export default function OrchardDashboardScreen() {
         <LegalLinksRow />
       </ScrollView>
 
-      {/* Daily & Weekly Care Guidance Popup Modal */}
-      <Modal
+      {/* Daily & Weekly Care Guidance Popup */}
+      <TopSheetPopup
         visible={activePopup !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setActivePopup(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            {currentPopupData && (
-              <>
-                <View style={styles.modalBadgeRow}>
-                  <View style={styles.modalBadge}>
-                    <Text style={styles.modalBadgeText}>
-                      {currentPopupData.badge}
-                    </Text>
-                  </View>
-                  <TouchableOpacity onPress={() => setActivePopup(null)}>
-                    <Ionicons
-                      name="close-circle"
-                      size={24}
-                      color={Colors.walnutGreen[800]}
-                    />
-                  </TouchableOpacity>
+        onClose={() => setActivePopup(null)}
+        mode="overlay"
+        zIndex={105}
+        sheetBackgroundColor={Colors.walnutGreen[50]}
+        scrollResetKey={activePopup ?? 'none'}
+        contentContainerStyle={{ paddingBottom: 6 }}
+        header={
+          currentPopupData ? (
+            <>
+              <View style={styles.modalBadgeRow}>
+                <View style={styles.modalBadge}>
+                  <Text style={styles.modalBadgeText}>
+                    {currentPopupData.badge}
+                  </Text>
                 </View>
-
-                <Text style={styles.modalTitle}>{currentPopupData.title}</Text>
-                <Text style={styles.modalSub}>{currentPopupData.subtitle}</Text>
-
-                <View style={styles.modalCountdownHighlight}>
+                <TouchableOpacity
+                  onPress={() => setActivePopup(null)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
                   <Ionicons
-                    name="timer"
-                    size={18}
+                    name="close-circle"
+                    size={26}
                     color={Colors.walnutGreen[800]}
                   />
-                  <Text style={styles.modalCountdownText}>
-                    {currentPopupData.cycleHighlight}
-                  </Text>
-                </View>
+                </TouchableOpacity>
+              </View>
 
-                {currentPopupData.actionItems.map((item, idx) => (
-                  <View key={idx} style={styles.modalBulletRow}>
-                    <Text style={styles.modalBulletText}>{item}</Text>
-                  </View>
-                ))}
+              <Text style={styles.modalTitle}>{currentPopupData.title}</Text>
+              <Text style={styles.modalSub}>{currentPopupData.subtitle}</Text>
+            </>
+          ) : null
+        }
+        footer={
+          currentPopupData ? (
+            <View style={styles.modalFooterBtns}>
+              <TouchableOpacity
+                style={styles.modalSwitchBtn}
+                onPress={() =>
+                  setActivePopup(activePopup === 'daily' ? 'weekly' : 'daily')
+                }
+              >
+                <Text style={styles.modalSwitchBtnText}>
+                  Switch to {activePopup === 'daily' ? 'Weekly' : 'Daily'} Popup
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setActivePopup(null)}
+              >
+                <Text style={styles.modalCloseBtnText}>Got It</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null
+        }
+      >
+        {currentPopupData ? (
+          <>
+            <View style={styles.modalCountdownHighlight}>
+              <Ionicons
+                name="timer"
+                size={18}
+                color={Colors.walnutGreen[800]}
+              />
+              <Text style={styles.modalCountdownText}>
+                {currentPopupData.cycleHighlight}
+              </Text>
+            </View>
 
-                <View style={styles.modalSensorBox}>
-                  <Ionicons
-                    name="hardware-chip"
-                    size={16}
-                    color={Colors.walnutShell[700]}
-                  />
-                  <Text style={styles.modalSensorText}>
-                    {currentPopupData.sensorTip}
-                  </Text>
-                </View>
+            {currentPopupData.actionItems.map((item, idx) => (
+              <View key={idx} style={styles.modalBulletRow}>
+                <Text style={styles.modalBulletText}>{item}</Text>
+              </View>
+            ))}
 
-                <View style={styles.modalFooterBtns}>
-                  <TouchableOpacity
-                    style={styles.modalSwitchBtn}
-                    onPress={() =>
-                      setActivePopup(activePopup === 'daily' ? 'weekly' : 'daily')
-                    }
-                  >
-                    <Text style={styles.modalSwitchBtnText}>
-                      Switch to {activePopup === 'daily' ? 'Weekly' : 'Daily'}{' '}
-                      Popup
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.modalCloseBtn}
-                    onPress={() => setActivePopup(null)}
-                  >
-                    <Text style={styles.modalCloseBtnText}>Got It</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
+            <View style={styles.modalSensorBox}>
+              <Ionicons
+                name="hardware-chip"
+                size={16}
+                color={Colors.walnutShell[700]}
+              />
+              <Text style={styles.modalSensorText}>
+                {currentPopupData.sensorTip}
+              </Text>
+            </View>
+          </>
+        ) : null}
+      </TopSheetPopup>
 
       {/* Unified Mobile Notification Bell Center Modal */}
       <OrchardNotificationCenterModal
@@ -1221,19 +1230,6 @@ const createStyles = (Colors: AppColorPalette, isDark: boolean) =>
     fontWeight: '800',
     color: Colors.walnutGreen[900],
     marginTop: 2,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 24, 15, 0.65)',
-    justifyContent: 'center',
-    padding: 18,
-  },
-  modalCard: {
-    backgroundColor: Colors.walnutGreen[50],
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 2,
-    borderColor: Colors.walnutGreen[400],
   },
   modalBadgeRow: {
     flexDirection: 'row',

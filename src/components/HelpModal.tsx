@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,6 +8,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AppColorPalette } from '../theme/colors';
 import { useAppTheme } from '../providers/ThemeProvider';
+import { TopSheetPopup } from './TopSheetPopup';
 
 export interface MobileHelpContent {
   title: string;
@@ -44,59 +43,48 @@ export function HelpButton({
         />
       </TouchableOpacity>
 
-      <Modal
+      <TopSheetPopup
         visible={visible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={() => setVisible(false)}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            style={styles.card}
-            onPress={() => {}}
-          >
-            <View style={styles.header}>
-              <View style={styles.titleRow}>
-                <Ionicons
-                  name="help-circle"
-                  size={20}
-                  color={Colors.walnutGreen[700]}
-                />
-                <Text style={styles.title}>{help.title}</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setVisible(false)}
-                style={styles.closeBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.closeText}>Done</Text>
-              </TouchableOpacity>
+        onClose={() => setVisible(false)}
+        mode="modal"
+        zIndex={120}
+        sheetBackgroundColor={Colors.surface.card}
+        contentContainerStyle={{ paddingBottom: 8 }}
+        header={
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <Ionicons
+                name="help-circle"
+                size={20}
+                color={Colors.walnutGreen[700]}
+              />
+              <Text style={styles.title}>{help.title}</Text>
             </View>
+            <TouchableOpacity
+              onPress={() => setVisible(false)}
+              style={styles.closeBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text style={styles.closeText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      >
+        <Text style={styles.label}>What it does</Text>
+        <Text style={styles.paragraph}>{help.whatItDoes}</Text>
 
-            <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-              <Text style={styles.label}>What it does</Text>
-              <Text style={styles.paragraph}>{help.whatItDoes}</Text>
+        <Text style={styles.label}>How to do it</Text>
+        {help.howToDoIt.map((step, idx) => (
+          <Text key={idx} style={styles.step}>
+            {idx + 1}. {step}
+          </Text>
+        ))}
 
-              <Text style={styles.label}>How to do it</Text>
-              {help.howToDoIt.map((step, idx) => (
-                <Text key={idx} style={styles.step}>
-                  {idx + 1}. {step}
-                </Text>
-              ))}
-
-              <View style={styles.expectBox}>
-                <Text style={styles.expectLabel}>What to expect</Text>
-                <Text style={styles.expectText}>{help.whatToExpect}</Text>
-              </View>
-            </ScrollView>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        <View style={styles.expectBox}>
+          <Text style={styles.expectLabel}>What to expect</Text>
+          <Text style={styles.expectText}>{help.whatToExpect}</Text>
+        </View>
+      </TopSheetPopup>
     </>
   );
 }
@@ -113,23 +101,6 @@ const createStyles = (Colors: AppColorPalette) =>
       backgroundColor: Colors.walnutGreen[100],
       borderWidth: 1,
       borderColor: Colors.walnutGreen[200],
-    },
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(12, 18, 12, 0.62)',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 20,
-    },
-    card: {
-      width: '100%',
-      maxWidth: 420,
-      maxHeight: '80%',
-      backgroundColor: Colors.surface.card,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: Colors.walnutGreen[200],
-      padding: 18,
     },
     header: {
       flexDirection: 'row',
@@ -164,9 +135,6 @@ const createStyles = (Colors: AppColorPalette) =>
       fontSize: 13,
       fontWeight: '800',
       color: Colors.walnutGreen[800],
-    },
-    body: {
-      flexGrow: 0,
     },
     label: {
       fontSize: 12,

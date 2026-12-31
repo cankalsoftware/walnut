@@ -21,6 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppColorPalette } from '../src/theme/colors';
 import { useAppTheme } from '../src/providers/ThemeProvider';
 import { useWalnutCloud } from '../src/providers/ConvexClerkProvider';
+import { safeGoBack } from '../src/utils/safeGoBack';
 import { PRIVACY_CONTACT_EMAIL } from '../src/services/privacyConsentService';
 import { formatConnectionQualityLabel } from '../src/services/offlineSyncService';
 import {
@@ -112,7 +113,7 @@ export default function ContactSupportScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => safeGoBack(router)}
           >
             <Ionicons name="arrow-back" size={20} color={Colors.walnutGreen[900]} />
           </TouchableOpacity>
