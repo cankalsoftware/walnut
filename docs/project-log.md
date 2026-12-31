@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2026-12-31 — Stage 11 Live Operations & Observability Suite (`docs/operations/`, Tier 1 Full)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Created Stage 11 Tier 1 Full operations suite under `docs/operations/` (cross-linking `docs/transition/` without duplicating Stage 10 tables): `README.md`, `cutover-plan.md` (`CLOSED_TESTING_ONLY` lock & `AGPL-3.0` hold), `orr-checklist.md` (Vercel Pro ToS + AI-training opt-out, Convex backup/restore, Clerk auth/MFA, Stripe webhook status, `FEATURE_CLOUD_SYNC_ENABLED` kill switch, EXIF/DPIA continuity, `yolov11n` SHA-256 provenance), `slo-catalog.md`, `telemetry-schema.md` (zero-PII allowlist, `DPA 2018 s. 171` risk, prohibited fields), `hypercare-raci.md` (RACI, escalation roster, triage macros, legal-flagged complaints intake), `alert-routing.md` (`SEV-1`–`SEV-3` + read-only AI triage guardrails; external paging `Pending Pre-Commercial Setup`), `product-bi-spec.md`, 5 executable runbooks (`play-console-halt-rollback.md`, `offline-sync-backlog-check.md`, `stripe-webhook-mismatch.md`, `clerk-auth-outage.md`, `yolo11n-export-fallback.md`), and `gate-09-live-operations-signoff.md` (`Pending Human Sign-Off`; **HITL Gate 5 reserved for Chapter 15**). Registered `!docs/operations/` in `.gitignore`, `AGENTS.md`, and `.agents/rules/governance-and-workflow.md`.
+- **Outcome / Next Step**: Public GA remains `No-Go` (`CLOSED_TESTING_ONLY`). Live staging rehearsals, external alerting setup, Clerk MFA check, DPO/Open-Meteo/`AGPL-3.0` sign-offs, and HITL Gate 5 (Chapter 15) remain open.
+- **Related**: `docs/operations/README.md`, `docs/operations/gate-09-live-operations-signoff.md`, `docs/operations/runbooks/`, `.gitignore`, `AGENTS.md`, `.agents/rules/governance-and-workflow.md`
+
 ### 2026-12-30 — Help/FAQ Page, Animated First-Login Onboarding Tour & Setup Contact Page
 - **Type**: Request
 - **Status**: Implemented
