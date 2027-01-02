@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2027-01-02 — Chapter 16 Prompt-Asset & Context-Budget Governance (`docs/prompts/`, `docs/context/`, `audit:prompts`)
+- **Type**: Decision
+- **Status**: Implemented
+- **Summary**: Added `.pr_agent.toml` aligned to `gemini/gemini-4-neon` (`reasoning_effort = "high"`, fallback `gemini/gemini-4-hydrogen`), zero-dependency 5-invariant `scripts/audit-prompt-assets.mjs` (frontmatter + unexpired `review_date`, zero banned deprecated model IDs, static prefix marker stability, zero GPS/EXIF/email/PII fixtures, zero committed `.agents/mcp_config.json`), two durable flat-schema prompts under `docs/prompts/` with sanitized fixtures and pure app-side length validators (`src/domain/prompts/promptOutputSchemas.ts`), CI wiring in `.github/workflows/ci-quality-and-security.yml`, unit tests (`tests/auditPromptAssets.test.ts`), post-edit UTF-8 context-floor log (`docs/context/context-budget.md`), and one-page `docs/context/context-map.md`. Preserved `ADR-001`–`ADR-008` untouched and kept `CLOSED_TESTING_ONLY` / `AGPL_3_0_HOLD=ACTIVE` intact.
+- **Outcome / Next Step**: Verified via `pnpm run audit:prompts` and `npm run test:all`. UK GDPR/PECR/ICO guidance dates and `DPA 2018 s. 171` obligations remain flagged for qualified human legal/ICO verification.
+- **Related**: `.pr_agent.toml`, `scripts/audit-prompt-assets.mjs`, `src/domain/prompts/promptOutputSchemas.ts`, `docs/prompts/`, `docs/context/`, `tests/auditPromptAssets.test.ts`, `.github/workflows/ci-quality-and-security.yml`
+
 ### 2027-01-01 — Stage 12 Evolution, Continuous Improvement & Retirement (`docs/evolution/` & `ADR-008`)
 - **Type**: Decision
 - **Status**: Implemented *(Gate 10 / HITL Gate 5: `Pending Human Sign-Off`; `ADR-008`: `Proposed`)*

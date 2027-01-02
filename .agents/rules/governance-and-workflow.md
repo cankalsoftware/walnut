@@ -8,6 +8,7 @@
   - `backend/` — Pure Python domain contracts (`backend/domain/contracts.py`) and `backend/importlinter.toml`
   - `weights/` — Exported `.pt` / `.tflite` artifacts & `manifest.json`
   - `scripts/.dependency-cruiser.mjs` — Deterministic JS/TS module-boundary fitness functions (`npm run arch:check` / `arch:graph`)
+  - `scripts/audit-prompt-assets.mjs` & `.pr_agent.toml` — Zero-dependency 5-invariant prompt/fixture/model/MCP audit gate (`npm run audit:prompts` / `pnpm run audit:prompts`) aligned to `gemini/gemini-4-neon` (fallback `gemini/gemini-4-hydrogen`)
 - **Tests**:
   - `tests/` — Adversarial unit/integration suites (`tests/offlineSync.adr001.test.ts`, `tests/designTokens.test.ts`, `tests/moistureContract.test.ts`, `tests/yieldInference.test.ts`)
 - **Shared Version-Controlled Specs & Decisions (Tracked via `.gitignore` exceptions)**:
@@ -22,6 +23,7 @@
   - `docs/transition/` — Stage 10 Diátaxis/KCS v6 onboarding, ORR/PRR checklist, cutover plan, 5 executable runbooks (`runbooks/`), read-only dead-infra audit, RACI handoff, and ADKAR/Kotter/Bridges change management
   - `docs/operations/` — Stage 11 Live Operations & Observability (Tier 1 Full): `CLOSED_TESTING_ONLY` cutover lock, PRR/ORR checklist, SLO catalog, zero-PII telemetry schema, ELS/Hypercare RACI & complaints intake, `SEV-1`–`SEV-3` alert routing & read-only AI triage rules, privacy-safe product BI spec, 5 service-specific runbooks (`runbooks/`), and `gate-09-live-operations-signoff.md`
   - `docs/evolution/` — Stage 12 Evolution, Continuous Improvement & Retirement (Tier 1 Full, HITL Gate 5 / Gate 10): Cycle-01 retro (`knip`/model-ID/`expires_at` hygiene), Cycle-02 evolution-to-vision loop, `EXP-01` batch triage hints charter (`Not Run`), decommissioning protocols (legacy/model sunset, Play Console sunset, FinOps idle sweep), retention/erasure matrix (`DPA 2018 s. 171` risk), and `gate-10-evolution-and-retirement-signoff.md` *(paired with proposed `ADR-008`)*
+  - `docs/prompts/` & `docs/context/` — Chapter 16 structured-output prompts (`*.prompt.md` with static prefix markers & flat JSON Schemas), sanitized zero-GPS/EXIF/PII JSON fixtures (`fixtures/`), app-side length validators (`src/domain/prompts/promptOutputSchemas.ts`), UTF-8 static context budget (`context-budget.md`), and one-page context map (`context-map.md`)
   - `infra/` — Portable Coolify/Docker/Render reference blueprints (`reference-coolify/`, no live VPS) and reproducible ML export manifest/checksums (`ml-export/`, `AGPL-3.0` `CLOSED_TESTING_ONLY` hold)
   - `docs/test-results/` & `docs/security-results/` — Folder stubs only (`.gitkeep` tracked; generated reports ignored in `.gitignore`)
   - `docs/epic/` — Master project scope (`README.md`), `concepts-brief.md`, `EPIC-01..08`, and `stories/US-001..016`

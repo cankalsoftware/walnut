@@ -7,11 +7,12 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "test": "node --experimental-strip-types --test tests/offlineSync.adr001.test.ts tests/designTokens.test.ts tests/moistureContract.test.ts tests/yieldInference.test.ts tests/propertyAndBoundary.test.ts tests/sqliteWal.integration.test.ts tests/contractsValidation.test.ts tests/privacyConsent.test.ts tests/launchRingAndCsv.test.ts tests/exifStripper.test.ts tests/helpAndOnboarding.test.ts tests/authValidation.test.ts tests/scrollTrackMath.test.ts",
+    "test": "node --experimental-strip-types --test tests/offlineSync.adr001.test.ts tests/designTokens.test.ts tests/moistureContract.test.ts tests/yieldInference.test.ts tests/propertyAndBoundary.test.ts tests/sqliteWal.integration.test.ts tests/contractsValidation.test.ts tests/privacyConsent.test.ts tests/launchRingAndCsv.test.ts tests/exifStripper.test.ts tests/helpAndOnboarding.test.ts tests/authValidation.test.ts tests/scrollTrackMath.test.ts tests/auditPromptAssets.test.ts",
     "test:determinism": "node scripts/run-determinism-loop.mjs",
     "test:mutation": "stryker run tests/config/stryker.config.mjs",
     "test:python": "python -m unittest discover -s tests -p \"test_*.py\" -v",
     "test:all": "node scripts/run-all-tests.mjs",
+    "audit:prompts": "node scripts/audit-prompt-assets.mjs",
     "arch:check": "depcruise src app convex --config scripts/.dependency-cruiser.mjs",
     "arch:graph": "depcruise src --config scripts/.dependency-cruiser.mjs --include-only \"^src\" --output-type mermaid",
     "typecheck": "tsc --noEmit"

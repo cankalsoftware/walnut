@@ -1,0 +1,32 @@
+{
+  "fixture_id": "orchard-care-brief-valid-01",
+  "prompt_id": "orchard-care-brief",
+  "description": "Sanitized seasonal walnut care brief fixture with coarse agronomy facts only and zero personal or camera-location metadata.",
+  "input": {
+    "variety": "Chandler",
+    "tree_age_band": "mature_7_plus_years",
+    "soil_class": "clay_loam",
+    "season_stage": "hull_split",
+    "forecast_summary": "dry_mild_week",
+    "root_moisture_target_pct": 62
+  },
+  "expected_constraints": {
+    "flat_schema_required_keys": [
+      "stage_title",
+      "action_summary",
+      "weather_caution",
+      "safety_disclaimer"
+    ],
+    "app_side_length_bounds": {
+      "stage_title_min": 8,
+      "stage_title_max": 70,
+      "action_summary_min": 25,
+      "action_summary_max": 240,
+      "weather_caution_min": 15,
+      "weather_caution_max": 180,
+      "safety_disclaimer_min": 20,
+      "safety_disclaimer_max": 180
+    },
+    "forbid_pii": true
+  }
+}

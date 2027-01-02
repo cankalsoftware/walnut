@@ -1,0 +1,33 @@
+{
+  "fixture_id": "orchard-triage-summary-valid-01",
+  "prompt_id": "orchard-triage-summary",
+  "description": "Sanitized offline batch triage fixture containing aggregate lot fields only and zero personal or camera-location metadata.",
+  "input": {
+    "variety": "Chandler",
+    "moisture_pct": 8.2,
+    "grade_band": "extra_light",
+    "is_calibration_preview": true,
+    "sync_state": "SYNCED",
+    "lot_weight_bucket": "500-1000kg"
+  },
+  "expected_constraints": {
+    "flat_schema_required_keys": [
+      "headline",
+      "moisture_guidance",
+      "triage_hint",
+      "calibration_notice",
+      "priority_band"
+    ],
+    "app_side_length_bounds": {
+      "headline_min": 10,
+      "headline_max": 80,
+      "moisture_guidance_min": 20,
+      "moisture_guidance_max": 200,
+      "triage_hint_min": 20,
+      "triage_hint_max": 220,
+      "calibration_notice_min": 15,
+      "calibration_notice_max": 160
+    },
+    "forbid_pii": true
+  }
+}

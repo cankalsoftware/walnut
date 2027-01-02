@@ -1,0 +1,11 @@
+[config]
+model = "gemini/gemini-4-neon"
+fallback_models = ["gemini/gemini-4-hydrogen"]
+reasoning_effort = "high"
+
+[pr_reviewer]
+require_tests_review = true
+require_security_review = true
+extra_instructions = """
+Enforce WalnutIQ guardrails: preserve immutable Accepted ADRs (ADR-001..ADR-005) and proposed ADR-008, keep CLOSED_TESTING_ONLY and AGPL_3_0_HOLD=ACTIVE intact, reject any committed secrets/.env*/.agents/mcp_config.json, and require zero-PII/zero-GPS/EXIF fixtures.
+"""

@@ -32,6 +32,9 @@ jobs:
       - name: Run full Stage 7 verification suite
         run: npm run test:all
 
+      - name: Audit prompt assets, fixtures, and model hygiene
+        run: npm run audit:prompts
+
       - name: Check critical production dependency advisories
         run: npm audit --omit=dev --audit-level=critical
 
