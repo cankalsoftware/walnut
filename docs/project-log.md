@@ -37,6 +37,13 @@ Chronological decision, feature request, backlog, and referral ledger for **Waln
 
 ## Implemented Requests & Decisions
 
+### 2027-01-01 — Stage 12 Evolution, Continuous Improvement & Retirement (`docs/evolution/` & `ADR-008`)
+- **Type**: Decision
+- **Status**: Implemented *(Gate 10 / HITL Gate 5: `Pending Human Sign-Off`; `ADR-008`: `Proposed`)*
+- **Summary**: Created Stage 12 Tier 1 Full documentation suite under `docs/evolution/` plus immutable proposed ADR `docs/adrs/ADR-008-model-prototype-sunset-and-agpl-hold-boundary.md` (preserving `ADR-001`–`ADR-005` untouched; `ADR-006`/`ADR-007` unassigned in this repo): `README.md`, `retrospective-cycle-01.md` (`knip` noted `Not Installed Locally`, model-ID & `expires_at` flag hygiene), `evolution-to-vision-loop.md` (Cycle-02 feedback within `ADR-003` Negative Scope Fence), `experiments/exp-01-batch-triage-hints.md` (`Not Run`, `expires_at: 2027-03-31`), `decommissioning/legacy-prototype-and-model-sunset.md`, `decommissioning/play-console-sunset-plan.md`, `decommissioning/finops-decommission-log.md`, `retention-and-erasure-matrix.md` (`DPA 2018 s. 171` pseudonymization warning; TR KVKK/UK GDPR/DUAA flagged for legal/DPO counsel), and `gate-10-evolution-and-retirement-signoff.md`. Registered `!docs/evolution/` in `.gitignore`, `AGENTS.md`, and `.agents/rules/governance-and-workflow.md`.
+- **Outcome / Next Step**: `CLOSED_TESTING_ONLY` / `AGPL_3_0_HOLD=ACTIVE` remain locked. Complete human Gate 5 / Gate 10 sign-off, `AGPL-3.0` commercial decision, DPO review, live EAS/device/usability checks, and live FinOps review before any public GA promotion.
+- **Related**: `docs/evolution/README.md`, `docs/evolution/gate-10-evolution-and-retirement-signoff.md`, `docs/adrs/ADR-008-model-prototype-sunset-and-agpl-hold-boundary.md`, `.gitignore`, `AGENTS.md`, `.agents/rules/governance-and-workflow.md`
+
 ### 2026-12-31 — Stage 11 Live Operations & Observability Suite (`docs/operations/`, Tier 1 Full)
 - **Type**: Decision
 - **Status**: Implemented

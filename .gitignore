@@ -36,6 +36,7 @@ docs/security-results/*
 !docs/deployment/
 !docs/transition/
 !docs/operations/
+!docs/evolution/
 
 # Native mobile build outputs
 android/
